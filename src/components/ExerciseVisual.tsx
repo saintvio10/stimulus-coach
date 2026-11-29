@@ -7,13 +7,14 @@ import { ExerciseAnimation } from './ExerciseAnimation';
 import { cn } from '../lib/utils';
 
 /**
- * Große Übungsdarstellung: 3D-Render, falls vorhanden; per Umschalter die animierte Bewegungsanleitung.
+ * Große Übungsdarstellung: Bewegungsvideo spielt automatisch, falls vorhanden; sonst 3D-Render mit Umschalter zur Animation.
  * Eigene Übungen ohne Bild zeigen direkt die Animation.
  */
 export function ExerciseVisual({ ex, className, dark }: { ex: Exercise; className?: string; dark?: boolean }) {
   const src = exerciseImage(ex.id);
   const video = exerciseVideo(ex.id);
-  const [anim, setAnim] = useState(false);
+  // Mit Video: Bewegung startet sofort beim Öffnen (stumm, Schleife); „Bild“ schaltet aufs Standbild
+  const [anim, setAnim] = useState(!!video);
   const showImg = src && !anim;
   const showVideo = anim && !!video;
   return (
