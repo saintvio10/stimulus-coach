@@ -19,11 +19,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 2,
     fatigue: 1,
-    cues: [
-      'Achseln fest an die Polsterkante, Oberarm bleibt auf dem Polster.',
-      'Unten fast vollständig strecken – die gedehnte Position ist hier der wertvollste Teil.',
-      'Kontrolliert 2–3 s absenken, ohne unten abzulegen.',
-    ],
+    cues: ['Sitz so einstellen, dass deine Achseln oben an der Polsterkante anliegen und die Ellbogen etwa auf Höhe des Drehpunkts der Maschine sind.', 'Oberarme flach aufs Polster legen, Griffe mit den Handflächen nach oben fassen.', 'Hände Richtung Schultern beugen, bis die Unterarme fast senkrecht stehen – die Ellbogen bleiben dabei auf dem Polster.', 'In 2–3 s absenken, bis die Arme unten fast ganz gestreckt sind. Gewicht nicht ablegen, Oberkörper nicht vom Polster abheben.'],
   },
   {
     id: 'hammer-curl',
@@ -39,11 +35,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 1,
     fatigue: 1,
-    cues: [
-      'Neutraler Griff (Daumen oben), trainiert v. a. Brachialis und Brachioradialis.',
-      'Ellbogen bleiben seitlich am Körper, kein Schwung aus der Hüfte.',
-      'Volle Streckung unten, oben kurz halten.',
-    ],
+    cues: ['Aufrecht stehen, in jeder Hand eine Kurzhantel, Handflächen zeigen zueinander (Daumen oben).', 'Ellbogen seitlich am Körper lassen und die Hantel Richtung Schulter beugen – das Handgelenk dreht sich dabei nicht.', 'Oben kurz halten, dann langsam ablassen, bis der Arm unten ganz gestreckt ist.', 'Oberkörper ruhig halten – kein Schwung aus Hüfte oder Schultern. Abwechselnd oder beide Arme gleichzeitig.'],
   },
   {
     id: 'bayesian-curl',
@@ -59,11 +51,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 2,
     fatigue: 1,
-    cues: [
-      'Rücken zum Kabelturm, Arm leicht hinter dem Körper – Bizeps startet gedehnt.',
-      'Ellbogen bleibt hinten fixiert, nur der Unterarm bewegt sich.',
-      'Einarmig, beide Seiten gleiche Wiederholungen.',
-    ],
+    cues: ['Kabelzug ganz unten einstellen, Einzelgriff einhängen. Griff mit einer Hand nehmen und dich mit dem Rücken zum Gerät drehen.', 'Einen Schritt nach vorn in die Schrittstellung gehen, bis das Kabel den Arm leicht hinter den Körper zieht und du eine Dehnung im Bizeps spürst. Handfläche zeigt nach vorn.', 'Nur den Unterarm nach vorn-oben beugen – der Ellbogen bleibt hinter dem Körper und wandert nicht nach vorn.', 'Langsam zurück, bis der Arm wieder gestreckt hinter dir ist. Keine Dehnung? Einen Schritt weiter weg. Danach Seite wechseln.'],
   },
   {
     id: 'db-curl',
@@ -79,7 +67,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 1,
     fatigue: 1,
-    cues: ['Handgelenk supinieren (kleiner Finger nach oben drehen).', 'Kein Schwung, Ellbogen bleibt am Körper.', 'Unten vollständig strecken.'],
+    cues: ['Aufrecht stehen, Kurzhanteln seitlich neben dem Körper, Handflächen zeigen zum Körper.', 'Ellbogen am Körper lassen und die Hanteln hochbeugen. Dabei die Hand nach außen drehen, bis die Handfläche nach oben zeigt.', 'Oben kurz anspannen, dann langsam ablassen, bis die Arme unten ganz gestreckt sind.', 'Kein Schwung aus Hüfte oder Rücken, Ellbogen nicht nach vorn schieben. Musst du schwingen, ist das Gewicht zu schwer.'],
   },
   // Trizeps
   {
@@ -96,11 +84,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 2,
     fatigue: 1,
-    cues: [
-      'Arm über Kopf belastet den langen Trizepskopf in gedehnter Position.',
-      'Ellbogen zeigen nach vorne/oben und bleiben stabil.',
-      'Tief in die Dehnung, dann vollständig strecken.',
-    ],
+    cues: ['Seil am Kabelzug etwa auf Kopfhöhe oder höher einhängen. Seil mit beiden Händen greifen (Handflächen zueinander) und dich mit dem Rücken zum Gerät drehen.', 'Schrittstellung, Oberkörper leicht nach vorn geneigt. Oberarme neben dem Kopf, Ellbogen zeigen nach vorn, Hände sind hinter dem Kopf.', 'Nur die Unterarme nach vorn-oben strecken, bis die Arme gerade sind – die Ellbogen bleiben an Ort und Stelle.', 'Langsam zurück, bis die Hände tief hinter dem Kopf sind und der Trizeps deutlich gedehnt ist. Bauch fest, kein Hohlkreuz.'],
   },
   {
     id: 'pushdown',
@@ -116,7 +100,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 0,
     fatigue: 1,
-    cues: ['Oberarme bleiben am Körper.', 'Unten vollständig durchstrecken, oben bis ~90° beugen.', 'Oberkörper leicht nach vorne, Schultern tief.'],
+    cues: ['Kabelzug ganz oben, Stange oder Seil einhängen. Vor das Gerät stellen und den Griff etwa schulterbreit fassen.', 'Ellbogen seitlich an den Körper legen, Oberkörper leicht nach vorn neigen, Schultern tief.', 'Griff nach unten drücken, bis die Arme ganz gestreckt sind – nur die Unterarme bewegen sich.', 'Langsam zurück, bis die Unterarme etwa waagerecht sind. Die Ellbogen dürfen dabei nicht nach vorn oder zur Seite wandern.'],
   },
   {
     id: 'dip-machine',
@@ -132,7 +116,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 1,
     fatigue: 2,
-    cues: ['Schultern tief und zurück.', 'Kontrolliert in die Tiefe, ohne Schmerz in der Schulter.', 'Bis zur vollen Ellbogenstreckung drücken.'],
+    cues: ['Sitz so einstellen, dass die Griffe neben dem Körper etwa auf Brusthöhe sind. Rücken ans Polster, Füße auf die Fußstütze.', 'Griffe fassen, Schultern nach unten ziehen (weg von den Ohren), Ellbogen nah am Körper.', 'Griffe nach unten drücken, bis die Arme gestreckt sind – Ellbogen nicht hart einrasten.', 'Langsam zurück, so weit es in der Schulter angenehm bleibt (etwa 90° im Ellbogen). Schultern nicht nach vorn rollen lassen.'],
   },
   // Brust
   {
@@ -149,7 +133,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 1,
     fatigue: 2,
-    cues: ['Schulterblätter zusammen und nach unten.', 'Griffe auf Höhe der oberen Brust, tiefe Dehnung am Umkehrpunkt.', '1–2 s kontrolliert absenken.'],
+    cues: ['Sitz so einstellen, dass die Griffe etwa auf Höhe der oberen Brust starten. Füße fest auf den Boden.', 'Rücken ans Polster, Schulterblätter leicht nach hinten-unten ziehen und dort halten.', 'Griffe schräg nach oben drücken, bis die Arme fast gestreckt sind – Ellbogen nicht durchdrücken.', 'In 2 s zurück, bis du eine deutliche Dehnung in der Brust spürst. Schultern bleiben am Polster, Gewichte unten nicht absetzen.'],
   },
   {
     id: 'chest-press',
@@ -165,7 +149,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 1,
     fatigue: 2,
-    cues: ['Sitzhöhe so, dass Griffe auf Brustmitte sind.', 'Brust raus, Schultern stabil.', 'Volle Bewegungsamplitude, kein Abprallen.'],
+    cues: ['Sitz so einstellen, dass die Griffe auf Höhe der Brustmitte (etwa Brustwarzenhöhe) sind. Füße fest auf den Boden.', 'Rücken ans Polster, Schulterblätter nach hinten-unten ziehen und die ganze Zeit dort halten.', 'Griffe nach vorn drücken, bis die Arme fast gestreckt sind – Ellbogen nicht einrasten, Schultern bleiben am Polster.', 'Langsam zurück, bis die Brust gut gedehnt ist. Gewichte unten nicht aufsetzen lassen.'],
   },
   {
     id: 'butterfly',
@@ -181,7 +165,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 2,
     fatigue: 1,
-    cues: ['Leicht gebeugte, fixierte Ellbogen.', 'Weit öffnen bis zur deutlichen Dehnung der Brust.', 'Vorne zusammenführen und kurz halten.'],
+    cues: ['Sitz so einstellen, dass die Griffe etwa auf Brusthöhe sind. Rücken ans Polster, Füße fest auf den Boden.', 'Griffe fassen, Ellbogen leicht gebeugt und etwa auf Schulterhöhe – diese Beugung bleibt die ganze Bewegung gleich.', 'Arme in einem weiten Bogen vor der Brust zusammenführen und kurz zusammendrücken.', 'Langsam öffnen, bis die Brust deutlich gedehnt ist (Hände etwa auf Höhe des Körpers). Schultern nicht nach vorn ziehen, nicht zur Drückbewegung werden lassen.'],
   },
   // Rücken
   {
@@ -198,7 +182,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 2,
     fatigue: 2,
-    cues: ['Griffe breit fassen, oben voll ausstrecken lassen (Lat-Dehnung).', 'Ellbogen nach unten Richtung Hüfte ziehen, Brust raus.', 'Kein Zurücklehnen mit Schwung.'],
+    cues: ['Mit dem Gesicht vom Gerät weg hinsetzen (dieses Gerät hat kein Kniepolster), Füße fest auf den Boden. Sitz so einstellen, dass du die Griffe mit gestreckten Armen gerade noch erreichst.', 'Die beiden Griffe über dir fassen – die Hebelarme kreuzen sich. Arme oben lang werden lassen, bis du seitlich am Rücken eine Dehnung spürst.', 'Ellbogen nach unten Richtung Hüfte ziehen, bis die Hände etwa auf Kinn- bis Schulterhöhe sind. Brust bleibt oben, Oberkörper ruhig.', 'Langsam nach oben zurück bis zur vollen Streckung. Nicht mit Schwung nach hinten lehnen.'],
   },
   {
     // Zweites Gerät (Seilzug mit Stange): eigener Gewichtsverlauf, weil Gewichte zwischen Maschinen nicht vergleichbar sind.
@@ -216,7 +200,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 2,
     fatigue: 2,
-    cues: ['Stange breit im Obergriff fassen, Knie unter dem Polster fixieren.', 'Oben voll ausstrecken lassen, dann Ellbogen nach unten ziehen, Stange zur oberen Brust.', 'Gewichte nicht mit der Selection 900 vergleichen – eigener Verlauf.'],
+    cues: ['Kniepolster so einstellen, dass deine Oberschenkel fest darunter klemmen. Stange im Stehen breit im Obergriff fassen (Hände etwas außerhalb schulterbreit), dann hinsetzen.', 'Arme oben ganz strecken, Oberkörper minimal nach hinten geneigt, Brust raus.', 'Stange zur oberen Brust ziehen, indem du die Ellbogen nach unten und leicht nach hinten führst.', 'Langsam nach oben zurück, bis die Arme wieder gestreckt sind. Nie hinter den Nacken ziehen. Gewichte nicht mit dem Selection-900-Latzug vergleichen – eigener Verlauf.'],
   },
   {
     id: 'chest-supported-row',
@@ -232,7 +216,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 1,
     fatigue: 2,
-    cues: ['Brust bleibt am Polster – kein Abheben.', 'Schulterblätter vorne lösen (Dehnung), dann zurückziehen.', 'Ellbogen ca. 45° vom Körper.'],
+    cues: ['Sitz und Brustpolster so einstellen, dass du die Griffe mit gestreckten Armen gerade noch erreichst. Brust fest ans Polster, Füße fest.', 'Griffe fassen und die Arme lang werden lassen, sodass die Schulterblätter nach vorn gezogen werden (Dehnung im oberen Rücken).', 'Ellbogen nach hinten ziehen, etwa 45° vom Körper, und die Schulterblätter zusammenführen.', 'In 2 s zurück bis zur Dehnung. Die Brust bleibt die ganze Zeit am Polster – nicht mit dem Oberkörper abheben.'],
   },
   {
     id: 'cable-row',
@@ -248,7 +232,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 1,
     fatigue: 2,
-    cues: ['Aufrechter Oberkörper, leichte Vorlage in der Dehnung erlaubt.', 'Griff zum Bauchnabel ziehen.', 'Kein Schwung aus dem unteren Rücken.'],
+    cues: ['Hinsetzen, Füße auf die Fußplatten, Knie leicht gebeugt. V-Griff fassen (Handflächen zueinander) und aufrecht sitzen.', 'Arme lang werden lassen. In der Dehnung darf sich der Oberkörper leicht nach vorn neigen, der Rücken bleibt gerade.', 'Griff zum Bauchnabel ziehen, Ellbogen nah am Körper nach hinten, Brust raus, Schultern weg von den Ohren.', 'Langsam zurück bis zur Dehnung. Nicht mit dem unteren Rücken nach hinten reißen – der Oberkörper bewegt sich nur wenig.'],
   },
   // Schultern
   {
@@ -266,7 +250,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 2,
     fatigue: 1,
-    cues: ['Kabel auf Hüfthöhe oder tiefer, vor/hinter dem Körper geführt.', 'Arm seitlich bis knapp Schulterhöhe.', 'Kein Nachziehen mit dem Trapez.'],
+    cues: ['Kabelzug ganz unten, Einzelgriff einhängen. Seitlich zum Gerät stellen und den Griff mit der Hand nehmen, die weiter vom Gerät weg ist – das Kabel läuft vor dem Körper.', 'Einen kleinen Schritt weg, damit schon unten Spannung ist. Mit der freien Hand am Gerät festhalten, Ellbogen leicht gebeugt.', 'Arm seitlich anheben, bis er etwa waagerecht ist – mit dem Ellbogen führen, die Schulter bleibt unten.', 'Langsam ablassen, ohne das Gewicht abzusetzen. Danach Seite wechseln.'],
   },
   {
     id: 'db-lateral',
@@ -283,7 +267,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 0,
     fatigue: 1,
-    cues: ['Aufrecht oder minimal nach vorne geneigt, Ellbogen leicht gebeugt.', 'Führe mit dem Ellbogen, nicht mit der Hand.', 'Kontrolliert absenken.'],
+    cues: ['Aufrecht stehen, Kurzhanteln seitlich neben dem Körper, Ellbogen leicht gebeugt, Oberkörper minimal nach vorn geneigt.', 'Arme seitlich anheben – stell dir vor, du schiebst die Ellbogen nach außen. Die Hände folgen und sind nie höher als die Ellbogen.', 'Stoppen, wenn die Arme etwa waagerecht sind. Schultern nicht zu den Ohren hochziehen.', 'Langsam ablassen (2–3 s). Musst du mit dem Körper Schwung holen, ist das Gewicht zu schwer.'],
   },
   {
     id: 'reverse-cable-fly',
@@ -301,7 +285,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 1,
     fatigue: 1,
-    cues: ['Kabel über Kreuz, auf Schulterhöhe.', 'Arme weit nach außen-hinten führen.', 'Schulterblätter nicht maximal zusammenziehen – Fokus hintere Schulter.'],
+    cues: ['Beide Kabelrollen etwa auf Schulterhöhe, Einzelgriffe einhängen. In die Mitte stellen und über Kreuz greifen: linke Hand nimmt das rechte Kabel, rechte Hand das linke.', 'Einen Schritt zurück, Arme vor dem Körper auf Schulterhöhe, Ellbogen leicht gebeugt.', 'Arme in einem weiten Bogen nach außen-hinten ziehen, bis sie ein T bilden. Schultern bleiben unten, die Schulterblätter nicht maximal zusammenpressen.', 'Langsam zurück, bis sich die Hände vor dem Körper wieder kreuzen.'],
   },
   {
     id: 'shoulder-press',
@@ -317,7 +301,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 1,
     fatigue: 2,
-    cues: ['Rücken fest am Polster.', 'Griffe bis etwa Kinnhöhe absenken.', 'Nach oben drücken, ohne die Ellbogen hart zu sperren.'],
+    cues: ['Sitz so einstellen, dass die Griffe etwa auf Schulterhöhe sind. Rücken und Hinterkopf ans Polster, Füße fest auf den Boden.', 'Griffe fassen, Handgelenke gerade, Ellbogen unter den Händen.', 'Nach oben drücken, bis die Arme fast gestreckt sind – nicht ins Hohlkreuz gehen, Ellbogen nicht einrasten.', 'Langsam zurück, bis die Hände etwa auf Kinnhöhe sind.'],
   },
   // Beine
   {
@@ -334,7 +318,7 @@ const defs: Def[] = [
     targetRir: 2,
     stretch: 1,
     fatigue: 3,
-    cues: ['Füße schulterbreit, mittig auf der Platte.', 'Tief absenken, solange das Becken am Polster bleibt.', 'Knie nicht hart durchstrecken.'],
+    cues: ['Rücken und Gesäß fest ans Polster. Füße hüft- bis schulterbreit mittig auf die Plattform, Zehen leicht nach außen.', 'Plattform ein Stück wegdrücken und die Sicherung lösen.', 'Langsam absenken, so tief es geht, solange das Becken am Polster bleibt (meist etwas tiefer als 90° im Knie). Die Knie zeigen in Richtung der Zehen.', 'Über die ganze Fußsohle zurückdrücken, Knie oben nicht hart durchstrecken. Nach dem Satz die Sicherung wieder einrasten.'],
   },
   {
     id: 'seated-leg-curl',
@@ -350,7 +334,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 2,
     fatigue: 1,
-    cues: ['Rolle knapp über der Ferse, Oberschenkelpolster fest über den Knien.', 'Rücken am Polster, Hüfte bleibt im Sitz – sitzend arbeiten die Beinbeuger in längerer Muskellänge als liegend.', 'Ganz einrollen, dann kontrolliert zurück in die Streckung.'],
+    cues: ['Rückenlehne so einstellen, dass dein Kniegelenk auf Höhe des Drehpunkts der Maschine liegt (oft farbig markiert).', 'Beinpolster hinten an den Unterschenkel knapp über der Ferse. Oberschenkelpolster fest auf die Oberschenkel direkt über den Knien.', 'Fersen nach unten-hinten ziehen, so weit es geht. Gesäß bleibt im Sitz, Rücken am Polster.', 'Langsam zurück, bis die Beine fast gestreckt sind – die gedehnte Position ist hier der wertvollste Teil. Gewicht nicht aufschlagen lassen.'],
   },
   {
     id: 'leg-extension',
@@ -366,7 +350,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 1,
     fatigue: 1,
-    cues: ['Lehne eher zurückgestellt – mehr Dehnung des Rectus femoris.', 'Oben kurz halten.', 'Langsam absenken bis tief in die Beugung.'],
+    cues: ['Rückenlehne so einstellen, dass dein Kniegelenk auf Höhe des Drehpunkts der Maschine liegt. Fußpolster vorn auf das Schienbein knapp über dem Fußgelenk.', 'Rücken ans Polster (Lehne eher weiter zurück), Griffe neben dem Sitz festhalten.', 'Beine strecken, bis sie fast gerade sind, oben kurz halten.', 'In 2–3 s absenken, bis die Knie tief gebeugt sind. Nicht schwingen, das Gesäß bleibt auf dem Sitz.'],
   },
   {
     id: 'rdl',
@@ -382,7 +366,7 @@ const defs: Def[] = [
     targetRir: 2,
     stretch: 2,
     fatigue: 3,
-    cues: ['Hüfte nach hinten schieben, Knie leicht gebeugt.', 'Stange nah am Bein, neutraler Rücken.', 'Absenken bis zur deutlichen Dehnung der Beinbeuger.'],
+    cues: ['Aufrecht stehen, Füße hüftbreit, Langhantel im Obergriff knapp außerhalb der Beine vor den Oberschenkeln. Knie leicht gebeugt.', 'Gesäß nach hinten schieben, als wolltest du mit dem Po eine Tür hinter dir schließen. Der Oberkörper neigt sich nach vorn, der Rücken bleibt gerade, die Stange gleitet dicht an den Beinen nach unten.', 'Absenken, bis du eine starke Dehnung hinten im Oberschenkel spürst oder der Rücken rund werden würde – meist bis knapp unter die Knie.', 'Hüfte nach vorn schieben und das Gesäß anspannen, um dich aufzurichten. Die Knie bleiben die ganze Zeit leicht gebeugt.'],
   },
   {
     id: 'calf-raise',
@@ -398,7 +382,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 2,
     fatigue: 1,
-    cues: ['In der tiefsten Position 1–2 s pausieren (gedehnte Wade).', 'Volle Amplitude, kein Wippen.', 'Kniegelenk gestreckt für den Gastrocnemius.'],
+    cues: ['Schulterpolster auf deine Größe einstellen. Fußballen auf die Kante des Trittblocks, Fersen frei, Füße hüftbreit und gerade.', 'Unter die Polster stellen, Knie gestreckt (nicht überstreckt), Körper aufrecht.', 'Fersen langsam so tief wie möglich absenken und unten 1–2 s halten – nicht federn.', 'Auf die Fußballen hochdrücken, so hoch es geht, oben kurz anspannen.'],
   },
   // Bauch
   {
@@ -415,7 +399,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 1,
     fatigue: 1,
-    cues: ['Kniend, Seil neben dem Kopf.', 'Wirbelsäule einrollen, Hüfte bleibt ruhig.', 'Oben strecken bis zur Dehnung.'],
+    cues: ['Seil oben am Kabelzug einhängen. Mit Blick zum Gerät hinknien und die Seilenden neben dem Kopf an den Ohren halten.', 'Gesäß hoch über den Knien lassen (nicht auf die Fersen setzen). Die Hüfte bleibt die ganze Zeit an Ort und Stelle.', 'Oberkörper einrollen – Rippen Richtung Becken, Ellbogen Richtung Oberschenkel – und dabei ausatmen. Nicht mit den Armen ziehen.', 'Langsam wieder aufrollen, bis der Bauch oben gestreckt ist.'],
   },
   {
     id: 'ab-machine',
@@ -431,7 +415,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 0,
     fatigue: 1,
-    cues: ['Bewegung aus dem Rumpf, nicht aus den Armen.', 'Langsam zurück in die Streckung.', 'Ausatmen beim Einrollen.'],
+    cues: ['Sitz so einstellen, dass Polster bzw. Griffe gut an Brust oder Schultern anliegen. Füße unter die Rollen.', 'Griffe fassen – die Arme halten nur fest, sie ziehen nicht.', 'Oberkörper einrollen, als würdest du die Rippen zum Becken bringen, und dabei ausatmen.', 'Langsam zurück, bis der Bauch gestreckt ist, ohne das Gewicht abzulegen.'],
   },
   // Nicht verfügbar
   {
@@ -448,7 +432,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 1,
     fatigue: 1,
-    cues: ['Brust ans Polster, Griffe auf Schulterhöhe, Arme leicht gebeugt.', 'Arme in einem weiten Bogen nach hinten führen, bis sie etwa in Linie mit dem Körper sind – Schulterblätter nicht zusammenziehen.', 'Langsam zurück nach vorn, ohne die Gewichte abzulegen.'],
+    cues: ['Mit dem Gesicht zum Gerät hinsetzen, Brust ans Polster. Sitz so einstellen, dass die Griffe auf Schulterhöhe sind.', 'Griffe vor dir fassen, Arme leicht gebeugt – diese Beugung bleibt gleich.', 'Arme in einem weiten Bogen nach außen-hinten führen, bis sie etwa in Linie mit dem Körper sind. Schultern unten lassen, nicht ruckartig.', 'Langsam zurück nach vorn, ohne die Gewichte abzulegen.'],
   },
 ];
 
@@ -456,30 +440,30 @@ const defs: Def[] = [
 // Körpergewicht-Übungen: Gewicht = Zusatzgewicht (0 = ohne, sonst Flasche/Hantel). Gewichtsauswahl unterwegs: 1 Flasche, 2 Flaschen, deine Hantel (Einstellungen).
 const bw = (d: Omit<(typeof defs)[number], 'location'>) => ({ ...d, location: 'home' as const });
 const homeDefs: typeof defs = [
-  bw({ id: 'pushup', name: 'Liegestütze', muscles: { chest: 1, triceps: 0.5, frontDelts: 0.5 }, primary: 'chest', equipment: 'bodyweight', pattern: 'chestPress', compound: true, repMin: 10, repMax: 30, restSec: 120, targetRir: 1, stretch: 1, fatigue: 2, cues: ['Hände etwas breiter als schulterbreit, Körper bildet eine Linie.', 'Brust bis knapp über den Boden absenken.', 'Ellbogen ca. 45° vom Körper.'] }),
-  bw({ id: 'pushup-wide', homeLoad: 'none' as const, name: 'Breite Liegestütze (tief, z. B. zwischen Stühlen)', muscles: { chest: 1, frontDelts: 0.5, triceps: 0.25 }, primary: 'chest', equipment: 'bodyweight', pattern: 'fly', compound: true, repMin: 10, repMax: 30, restSec: 120, targetRir: 1, stretch: 2, fatigue: 2, cues: ['Hände breit, auf Erhöhungen (Bücher, Stühle) für mehr Tiefe.', 'Unten bewusst dehnen, 1 s Pause.', 'Ellbogen weiter außen als bei normalen Liegestützen.'] }),
-  bw({ id: 'pushup-decline', name: 'Liegestütze, Füße erhöht', muscles: { chest: 1, frontDelts: 0.5, triceps: 0.5 }, primary: 'chest', equipment: 'bodyweight', pattern: 'inclinePress', compound: true, repMin: 8, repMax: 25, restSec: 120, targetRir: 1, stretch: 1, fatigue: 2, cues: ['Füße auf Bett/Stuhl – schwerer und mehr obere Brust.', 'Rumpf fest, kein Hohlkreuz.', 'Kontrolliert absenken.'] }),
-  bw({ id: 'pushup-diamond', name: 'Enge Liegestütze (Trizeps)', muscles: { triceps: 1, chest: 0.5, frontDelts: 0.5 }, primary: 'triceps', equipment: 'bodyweight', pattern: 'pushdown', compound: true, repMin: 8, repMax: 25, restSec: 120, targetRir: 1, stretch: 0, fatigue: 2, cues: ['Hände eng unter der Brust (Daumen/Zeigefinger bilden ein Dreieck).', 'Ellbogen eng am Körper führen.', 'Oben Arme ganz strecken.'] }),
-  bw({ id: 'bench-dip', name: 'Dips an Stuhl/Bank', muscles: { triceps: 1, frontDelts: 0.5, chest: 0.25 }, primary: 'triceps', equipment: 'bodyweight', pattern: 'dip', compound: true, repMin: 10, repMax: 25, restSec: 90, targetRir: 1, stretch: 1, fatigue: 1, cues: ['Hände auf stabiler Kante, Po nah an der Bank.', 'Bis ca. 90° im Ellbogen absenken – nicht tiefer, wenn die Schulter zwickt.', 'Schwerer: Füße auf einen zweiten Stuhl legen.'] }),
-  bw({ id: 'pike-pushup', homeLoad: 'none' as const, name: 'Pike-Liegestütze (Schulter)', muscles: { frontDelts: 1, sideDelts: 0.5, triceps: 0.5 }, primary: 'frontDelts', equipment: 'bodyweight', pattern: 'shoulderPress', compound: true, repMin: 6, repMax: 20, restSec: 120, targetRir: 1, stretch: 0, fatigue: 2, cues: ['Hüfte hoch, Körper wie ein umgedrehtes V.', 'Kopf Richtung Boden vor die Hände absenken.', 'Schwerer: Füße auf einen Stuhl.'] }),
-  bw({ id: 'pullup', name: 'Klimmzüge (Stange/Spielplatz)', muscles: { lats: 1, upperBack: 0.5, biceps: 0.5, rearDelts: 0.25 }, primary: 'lats', equipment: 'bodyweight', pattern: 'pulldown', compound: true, repMin: 5, repMax: 15, restSec: 150, targetRir: 1, stretch: 2, fatigue: 2, cues: ['Aus ganz gestreckten Armen starten.', 'Brust zur Stange, Ellbogen nach unten ziehen.', 'Zu schwer? Nur langsam ablassen (Negativ-Wdh.).'] }),
-  bw({ id: 'inverted-row', name: 'Rudern unter Tisch/Stange', muscles: { upperBack: 1, lats: 0.5, biceps: 0.5, rearDelts: 0.5 }, primary: 'upperBack', equipment: 'bodyweight', pattern: 'row', compound: true, repMin: 8, repMax: 25, restSec: 120, targetRir: 1, stretch: 1, fatigue: 2, cues: ['Unter einen stabilen Tisch legen, Kante greifen.', 'Körper gerade, Brust zur Kante ziehen.', 'Schwerer: Beine strecken oder Füße erhöhen.'] }),
-  bw({ id: 'split-squat', name: 'Bulgarische Split Squats', muscles: { quads: 1, glutes: 1, hamstrings: 0.25 }, primary: 'quads', equipment: 'bodyweight', pattern: 'legPress', compound: true, repMin: 8, repMax: 20, restSec: 120, targetRir: 1, stretch: 2, fatigue: 2, unilateral: true, cues: ['Hinterer Fuß auf Bett/Stuhl.', 'Tief absenken, vorderes Knie darf nach vorn.', 'Schwerer: Hantel in die Hand auf der Seite des hinteren Beins.'] }),
-  bw({ id: 'lunge', name: 'Ausfallschritte', muscles: { quads: 1, glutes: 0.5 }, primary: 'quads', equipment: 'bodyweight', pattern: 'legPress', compound: true, repMin: 10, repMax: 25, restSec: 90, targetRir: 1, stretch: 1, fatigue: 2, unilateral: true, cues: ['Großer Schritt, hinteres Knie fast bis zum Boden.', 'Oberkörper aufrecht.', 'Abwechselnd oder pro Bein am Stück.'] }),
-  bw({ id: 'single-hip-thrust', name: 'Einbeiniger Hip Thrust (Sofa/Bett)', muscles: { glutes: 1, hamstrings: 0.5 }, primary: 'glutes', equipment: 'bodyweight', pattern: 'rdl', compound: false, repMin: 10, repMax: 25, restSec: 90, targetRir: 1, stretch: 0, fatigue: 1, unilateral: true, cues: ['Schulterblätter auf der Kante, ein Fuß am Boden.', 'Hüfte ganz strecken, oben 1 s halten.', 'Kinn leicht zur Brust.'] }),
-  bw({ id: 'nordic-curl', homeLoad: 'none' as const, name: 'Nordic Curls (Füße fixiert)', muscles: { hamstrings: 1 }, primary: 'hamstrings', equipment: 'bodyweight', pattern: 'legCurl', compound: false, repMin: 3, repMax: 10, restSec: 120, targetRir: 1, stretch: 2, fatigue: 2, cues: ['Fersen unter Sofa/Bett klemmen oder halten lassen.', 'So langsam wie möglich nach vorn absenken.', 'Mit den Händen abfangen und abdrücken.'] }),
-  bw({ id: 'single-calf', name: 'Einbeiniges Wadenheben (Treppe)', muscles: { calves: 1 }, primary: 'calves', equipment: 'bodyweight', pattern: 'calfRaise', compound: false, repMin: 10, repMax: 25, restSec: 60, targetRir: 1, stretch: 2, fatigue: 1, unilateral: true, cues: ['Ferse über der Stufenkante ganz absenken, 1 s Pause.', 'Ganz nach oben drücken.', 'Mit einer Hand festhalten.'] }),
-  bw({ id: 'leg-raise', homeLoad: 'none' as const, name: 'Beinheben liegend', muscles: { abs: 1 }, primary: 'abs', equipment: 'bodyweight', pattern: 'cableCrunch', compound: false, repMin: 10, repMax: 25, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, cues: ['Unterer Rücken bleibt am Boden.', 'Beine langsam absenken.', 'Am Ende das Becken leicht einrollen.'] }),
+  bw({ id: 'pushup', name: 'Liegestütze', muscles: { chest: 1, triceps: 0.5, frontDelts: 0.5 }, primary: 'chest', equipment: 'bodyweight', pattern: 'chestPress', compound: true, repMin: 10, repMax: 30, restSec: 120, targetRir: 1, stretch: 1, fatigue: 2, cues: ['Hände etwas breiter als schulterbreit unter die Schultern, Finger zeigen nach vorn. Beine nach hinten strecken – der Körper ist eine Linie von Kopf bis Ferse.', 'Bauch und Po anspannen, damit die Hüfte weder durchhängt noch nach oben geht.', 'Brust bis knapp über den Boden absenken, Ellbogen etwa 45° vom Körper (nicht seitlich abspreizen).', 'Hochdrücken, bis die Arme gestreckt sind. Zu schwer? Hände auf eine Erhöhung (Bett, Tisch) stellen.'] }),
+  bw({ id: 'pushup-wide', homeLoad: 'none' as const, name: 'Breite Liegestütze (tief, z. B. zwischen Stühlen)', muscles: { chest: 1, frontDelts: 0.5, triceps: 0.25 }, primary: 'chest', equipment: 'bodyweight', pattern: 'fly', compound: true, repMin: 10, repMax: 30, restSec: 120, targetRir: 1, stretch: 2, fatigue: 2, cues: ['Zwei stabile Stühle etwas weiter als schulterbreit aufstellen und je eine Hand auf eine Sitzfläche legen. Die Stühle dürfen nicht kippen oder rutschen.', 'Beine nach hinten strecken, der Körper ist eine Linie, Bauch und Po fest.', 'Brust langsam zwischen die Hände absenken, bis du eine starke Dehnung in der Brust spürst, unten 1 s halten. Nur so tief, wie die Schulter nicht zwickt.', 'Hochdrücken, bis die Arme gestreckt sind. Ellbogen dabei etwa 45° vom Körper.'] }),
+  bw({ id: 'pushup-decline', name: 'Liegestütze, Füße erhöht', muscles: { chest: 1, frontDelts: 0.5, triceps: 0.5 }, primary: 'chest', equipment: 'bodyweight', pattern: 'inclinePress', compound: true, repMin: 8, repMax: 25, restSec: 120, targetRir: 1, stretch: 1, fatigue: 2, cues: ['Füße auf Bett, Sofa oder Stuhl legen, Hände etwas breiter als schulterbreit unter den Schultern auf den Boden.', 'Der Körper ist eine Linie von Kopf bis Ferse – Bauch und Po anspannen, kein Hohlkreuz.', 'Brust kontrolliert Richtung Boden absenken, Ellbogen etwa 45° vom Körper.', 'Hochdrücken, Hüfte und Schultern kommen gleichzeitig hoch. Je höher die Füße, desto schwerer.'] }),
+  bw({ id: 'pushup-diamond', name: 'Enge Liegestütze (Trizeps)', muscles: { triceps: 1, chest: 0.5, frontDelts: 0.5 }, primary: 'triceps', equipment: 'bodyweight', pattern: 'pushdown', compound: true, repMin: 8, repMax: 25, restSec: 120, targetRir: 1, stretch: 0, fatigue: 2, cues: ['Hände eng unter der Brust zusammen: Daumen und Zeigefinger bilden ein Dreieck. Beine gestreckt, der Körper ist eine Linie.', 'Beim Absenken die Ellbogen eng am Körper nach hinten führen, nicht seitlich abspreizen.', 'Absenken, bis die Brust fast die Hände berührt.', 'Hochdrücken, bis die Arme ganz gestreckt sind. Zwickt das Handgelenk? Hände etwas weiter auseinander oder die Knie aufsetzen.'] }),
+  bw({ id: 'bench-dip', name: 'Dips an Stuhl/Bank', muscles: { triceps: 1, frontDelts: 0.5, chest: 0.25 }, primary: 'triceps', equipment: 'bodyweight', pattern: 'dip', compound: true, repMin: 10, repMax: 25, restSec: 90, targetRir: 1, stretch: 1, fatigue: 1, cues: ['Mit dem Rücken zu einem stabilen Stuhl oder einer Bank, Hände schulterbreit auf die vordere Kante, Finger zeigen nach vorn. Po dicht vor der Kante, Beine angewinkelt.', 'Schultern nach unten ziehen (weg von den Ohren), Brust raus.', 'Ellbogen nach hinten beugen und den Po senkrecht absenken, bis die Oberarme etwa waagerecht sind – nicht tiefer, wenn die Schulter zwickt.', 'Über die Handballen hochdrücken, bis die Arme gestreckt sind. Schwerer: Beine strecken oder die Füße auf einen zweiten Stuhl.'] }),
+  bw({ id: 'pike-pushup', homeLoad: 'none' as const, name: 'Pike-Liegestütze (Schulter)', muscles: { frontDelts: 1, sideDelts: 0.5, triceps: 0.5 }, primary: 'frontDelts', equipment: 'bodyweight', pattern: 'shoulderPress', compound: true, repMin: 6, repMax: 20, restSec: 120, targetRir: 1, stretch: 0, fatigue: 2, cues: ['Aus der Liegestützposition die Hüfte hochschieben und mit den Füßen näher an die Hände gehen, bis der Körper ein umgedrehtes V bildet. Hände schulterbreit.', 'Ellbogen beugen und den Kopf vor den Händen Richtung Boden senken – mit dem Scheitel voran, nicht mit dem Gesicht. Ellbogen etwa 45° vom Körper.', 'Absenken, bis der Kopf den Boden fast berührt.', 'Zurück nach oben drücken, die Hüfte bleibt oben. Schwerer: Füße auf einen Stuhl.'] }),
+  bw({ id: 'pullup', name: 'Klimmzüge (Stange/Spielplatz)', muscles: { lats: 1, upperBack: 0.5, biceps: 0.5, rearDelts: 0.25 }, primary: 'lats', equipment: 'bodyweight', pattern: 'pulldown', compound: true, repMin: 5, repMax: 15, restSec: 150, targetRir: 1, stretch: 2, fatigue: 2, cues: ['Stange im Obergriff etwas breiter als schulterbreit fassen und mit ganz gestreckten Armen hängen.', 'Zuerst die Schultern nach unten ziehen (weg von den Ohren). Körper ruhig halten, nicht schwingen.', 'Ellbogen nach unten an den Körper ziehen, bis das Kinn über der Stange ist.', 'Langsam ablassen, bis die Arme wieder ganz gestreckt sind. Noch keine Wiederholung möglich? Hochspringen und nur 3–5 s langsam ablassen.'] }),
+  bw({ id: 'inverted-row', name: 'Rudern unter Tisch/Stange', muscles: { upperBack: 1, lats: 0.5, biceps: 0.5, rearDelts: 0.5 }, primary: 'upperBack', equipment: 'bodyweight', pattern: 'row', compound: true, repMin: 8, repMax: 25, restSec: 120, targetRir: 1, stretch: 1, fatigue: 2, cues: ['Vorher prüfen: Der Tisch muss schwer und stabil sein und darf nicht kippen oder rutschen. Darunter legen, die Brust liegt unter der Tischkante.', 'Kante etwa schulterbreit greifen, Fersen auf dem Boden, Körper gerade von Kopf bis Ferse. Leichter: Knie anwinkeln, Füße flach aufstellen.', 'Brust zur Tischkante ziehen, Ellbogen nach hinten, Schulterblätter zusammen.', 'Langsam ablassen, bis die Arme gestreckt sind. Schwerer: Beine ganz strecken oder die Füße erhöhen.'] }),
+  bw({ id: 'split-squat', name: 'Bulgarische Split Squats', muscles: { quads: 1, glutes: 1, hamstrings: 0.25 }, primary: 'quads', equipment: 'bodyweight', pattern: 'legPress', compound: true, repMin: 8, repMax: 20, restSec: 120, targetRir: 1, stretch: 2, fatigue: 2, unilateral: true, cues: ['Etwa eine große Schrittlänge vor Bett oder Stuhl stellen und einen Fuß mit dem Spann (Schuhoberseite) hinten auf die Kante legen.', 'Das Gewicht liegt auf dem vorderen Fuß, der Oberkörper ist leicht nach vorn geneigt.', 'Gerade nach unten absenken, bis das hintere Knie fast den Boden berührt. Das vordere Knie darf über die Zehen nach vorn und zeigt in Zehenrichtung.', 'Über die ganze vordere Fußsohle hochdrücken. Musst du auf die Zehen gehen, stehst du zu nah. Schwerer: Hantel in die Hand auf der Seite des hinteren Beins.'] }),
+  bw({ id: 'lunge', name: 'Ausfallschritte', muscles: { quads: 1, glutes: 0.5 }, primary: 'quads', equipment: 'bodyweight', pattern: 'legPress', compound: true, repMin: 10, repMax: 25, restSec: 90, targetRir: 1, stretch: 1, fatigue: 2, unilateral: true, cues: ['Aufrecht stehen, Füße hüftbreit, Hände an der Hüfte.', 'Einen großen Schritt nach vorn machen, das Gewicht liegt auf dem vorderen Fuß.', 'Gerade nach unten absenken, bis das hintere Knie fast den Boden berührt. Oberkörper aufrecht, das vordere Knie zeigt in Zehenrichtung und knickt nicht nach innen.', 'Kräftig über die vordere Ferse zurück in den Stand drücken. Abwechselnd oder pro Bein am Stück. Knieschonender: Schritt nach hinten statt nach vorn.'] }),
+  bw({ id: 'single-hip-thrust', name: 'Einbeiniger Hip Thrust (Sofa/Bett)', muscles: { glutes: 1, hamstrings: 0.5 }, primary: 'glutes', equipment: 'bodyweight', pattern: 'rdl', compound: false, repMin: 10, repMax: 25, restSec: 90, targetRir: 1, stretch: 0, fatigue: 1, unilateral: true, cues: ['Mit dem Rücken vor Sofa oder Bett auf den Boden setzen und die Schulterblätter auf die Kante legen.', 'Einen Fuß flach auf den Boden, Knie gebeugt; das andere Bein strecken oder anziehen. Kinn leicht zur Brust.', 'Über die Ferse die Hüfte nach oben drücken, bis Schultern, Hüfte und Knie eine Linie bilden. Oben 1 s das Gesäß anspannen.', 'Langsam absenken, ohne den Po abzulegen. Nicht ins Hohlkreuz drücken – die Bewegung kommt aus der Hüfte.'] }),
+  bw({ id: 'nordic-curl', homeLoad: 'none' as const, name: 'Nordic Curls (Füße fixiert)', muscles: { hamstrings: 1 }, primary: 'hamstrings', equipment: 'bodyweight', pattern: 'legCurl', compound: false, repMin: 3, repMax: 10, restSec: 120, targetRir: 1, stretch: 2, fatigue: 2, cues: ['Weiche Unterlage (Kissen, Matte) unter die Knie. Fersen unter Sofa oder Bett klemmen oder festhalten lassen.', 'Aufrecht knien: Knie, Hüfte und Schultern bilden eine Linie, Po angespannt, Hände vor der Brust.', 'Den ganzen Körper so langsam wie möglich nach vorn absenken – die Hüfte bleibt gestreckt, nicht im Po abknicken.', 'Kurz vor dem Boden mit den Händen abfangen und dich leicht zurück nach oben drücken. Anfangs nur so weit nach vorn, wie du kontrolliert bremsen kannst.'] }),
+  bw({ id: 'single-calf', name: 'Einbeiniges Wadenheben (Treppe)', muscles: { calves: 1 }, primary: 'calves', equipment: 'bodyweight', pattern: 'calfRaise', compound: false, repMin: 10, repMax: 25, restSec: 60, targetRir: 1, stretch: 2, fatigue: 1, unilateral: true, cues: ['Mit dem Fußballen eines Fußes auf die Treppenstufe stellen, Ferse frei. Mit einer Hand am Geländer oder an der Wand festhalten.', 'Das andere Bein anwinkeln, das Knie des Standbeins locker gestreckt.', 'Ferse langsam so tief wie möglich unter die Stufenkante absenken, unten 1 s halten – nicht federn.', 'So hoch wie möglich auf den Fußballen drücken, oben kurz halten. Danach Seite wechseln.'] }),
+  bw({ id: 'leg-raise', homeLoad: 'none' as const, name: 'Beinheben liegend', muscles: { abs: 1 }, primary: 'abs', equipment: 'bodyweight', pattern: 'cableCrunch', compound: false, repMin: 10, repMax: 25, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, cues: ['Auf den Rücken legen, Arme neben dem Körper oder die Hände unter dem Po. Beine gestreckt nach oben Richtung Decke.', 'Unteren Rücken fest in den Boden drücken (Becken leicht kippen, Bauch fest).', 'Beine langsam absenken, so weit der untere Rücken am Boden bleibt – nicht bis ganz nach unten erzwingen.', 'Beine wieder nach oben führen und am Ende das Becken leicht vom Boden einrollen. Zu schwer? Knie anwinkeln.'] }),
   // mit deiner Hantel bzw. 1-l-Flaschen (je ~1 kg) – Gewichtsauswahl: 1 Flasche, 2 Flaschen, Hantel
-  bw({ id: 'home-curl', name: 'Bizeps-Curls einarmig (Hantel)', muscles: { biceps: 1 }, primary: 'biceps', equipment: 'dumbbell', pattern: 'curl', compound: false, repMin: 8, repMax: 20, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, unilateral: true, cues: ['Ein Arm nach dem anderen mit deiner Hantel – der andere Arm pausiert solange.', 'Ellbogen bleibt seitlich am Körper, Handfläche nach oben drehen.', 'Langsam ablassen, unten ganz strecken.'] }),
-  bw({ id: 'home-hammer', name: 'Hammer-Curls einarmig (Hantel)', muscles: { biceps: 1, forearms: 0.5 }, primary: 'biceps', equipment: 'dumbbell', pattern: 'curl', compound: false, repMin: 8, repMax: 20, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, unilateral: true, cues: ['Neutraler Griff (Daumen oben).', 'Ellbogen fixiert.', 'Gute Ergänzung, wenn normale Curls zu leicht werden.'] }),
-  bw({ id: 'home-oh-ext', name: 'Trizeps über Kopf einarmig (Hantel)', muscles: { triceps: 1 }, primary: 'triceps', equipment: 'dumbbell', pattern: 'overheadExt', compound: false, repMin: 10, repMax: 20, restSec: 60, targetRir: 1, stretch: 2, fatigue: 1, unilateral: true, cues: ['Hantel in einer Hand senkrecht über den Kopf, Oberarm neben dem Ohr; die andere Hand stützt den Ellbogen.', 'Unterarm langsam hinter den Kopf absenken, bis der Trizeps deutlich gedehnt ist – der Oberarm bleibt senkrecht.', 'Ohne Schwung ganz strecken, dann Seite wechseln. Einarmig ist deine Hantel schwer genug für den Bereich.'] }),
-  bw({ id: 'home-lateral', homeLoad: 'bottles' as const, upgradeTo: 'home-lateral-db', name: 'Seitheben (2 Flaschen)', muscles: { sideDelts: 1 }, primary: 'sideDelts', equipment: 'dumbbell', pattern: 'lateralRaise', compound: false, repMin: 12, repMax: 30, restSec: 90, targetRir: 1, stretch: 0, fatigue: 1, cues: ['Je eine 1-l-Flasche pro Hand, aufrecht stehen.', 'Arme seitlich bis Schulterhöhe, kein Schwung.', 'Zu leicht? Einarmig mit der Hantel (andere Hand festhalten).'] }),
-  bw({ id: 'home-lateral-db', name: 'Seitheben einarmig (Hantel)', muscles: { sideDelts: 1 }, primary: 'sideDelts', equipment: 'dumbbell', pattern: 'lateralRaise', compound: false, repMin: 10, repMax: 25, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, unilateral: true, cues: ['Mit der freien Hand seitlich festhalten (Stange, Wandkante, Türrahmen) und leicht wegkippen.', 'Mehr Dehnung unten als stehend.', 'Arm bis knapp Schulterhöhe.'] }),
-  bw({ id: 'home-row', name: 'Einarmiges Rudern (Hantel)', muscles: { upperBack: 1, lats: 0.5, biceps: 0.5, rearDelts: 0.5 }, primary: 'upperBack', equipment: 'dumbbell', pattern: 'row', compound: true, repMin: 8, repMax: 20, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, unilateral: true, cues: ['Eine Hand und ein Knie auf Bett/Stuhl.', 'Ellbogen zur Hüfte ziehen.', 'Unten ganz strecken lassen.'] }),
-  bw({ id: 'home-reverse-fly', homeLoad: 'bottles' as const, name: 'Reverse Flys vorgebeugt (2 Flaschen)', muscles: { rearDelts: 1, upperBack: 0.25 }, primary: 'rearDelts', equipment: 'dumbbell', pattern: 'reverseFly', compound: false, repMin: 12, repMax: 30, restSec: 60, targetRir: 1, stretch: 0, fatigue: 1, cues: ['Oberkörper fast waagerecht, je eine Flasche pro Hand.', 'Arme seitlich nach außen-hinten führen.', 'Oben kurz halten.'] }),
-  bw({ id: 'home-goblet', homeLoad: 'oneDumbbell' as const, name: 'Goblet Squats (Hantel)', muscles: { quads: 1, glutes: 0.5 }, primary: 'quads', equipment: 'dumbbell', pattern: 'legPress', compound: true, repMin: 10, repMax: 25, restSec: 90, targetRir: 1, stretch: 1, fatigue: 2, cues: ['Hantel senkrecht vor der Brust halten.', 'Tief runter, Knie folgen den Zehen.', 'Oberkörper aufrecht.'] }),
-  bw({ id: 'home-sl-rdl', name: 'Einbeiniges Rumänisches Kreuzheben (Hantel)', muscles: { hamstrings: 1, glutes: 0.5 }, primary: 'hamstrings', equipment: 'dumbbell', pattern: 'rdl', compound: true, repMin: 8, repMax: 20, restSec: 60, targetRir: 1, stretch: 2, fatigue: 2, unilateral: true, cues: ['Hantel in der Hand auf der Seite des Standbeins – so fällt die Balance leichter.', 'Hüfte nach hinten schieben, Rücken gerade, bis Dehnung im Beinbeuger.', 'Mit der freien Hand an der Wand stabilisieren.'] }),
+  bw({ id: 'home-curl', name: 'Bizeps-Curls einarmig (Hantel)', muscles: { biceps: 1 }, primary: 'biceps', equipment: 'dumbbell', pattern: 'curl', compound: false, repMin: 8, repMax: 20, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, unilateral: true, cues: ['Aufrecht stehen, Hantel in einer Hand, Arm hängt gestreckt neben dem Körper. Ein Arm nach dem anderen – der andere pausiert.', 'Ellbogen am Körper lassen und die Hantel hochbeugen. Dabei die Hand nach außen drehen, bis die Handfläche nach oben zeigt.', 'Oben kurz anspannen, dann langsam ablassen, bis der Arm unten ganz gestreckt ist.', 'Kein Schwung aus dem Körper. Danach Seite wechseln.'] }),
+  bw({ id: 'home-hammer', name: 'Hammer-Curls einarmig (Hantel)', muscles: { biceps: 1, forearms: 0.5 }, primary: 'biceps', equipment: 'dumbbell', pattern: 'curl', compound: false, repMin: 8, repMax: 20, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, unilateral: true, cues: ['Aufrecht stehen, Hantel in einer Hand, Handfläche zeigt zum Körper (Daumen oben).', 'Ellbogen seitlich am Körper lassen und die Hantel Richtung Schulter beugen – das Handgelenk dreht sich nicht.', 'Oben kurz halten, dann langsam ablassen, bis der Arm ganz gestreckt ist.', 'Kein Schwung, danach Seite wechseln. Gute Ergänzung, wenn normale Curls zu leicht werden.'] }),
+  bw({ id: 'home-oh-ext', name: 'Trizeps über Kopf einarmig (Hantel)', muscles: { triceps: 1 }, primary: 'triceps', equipment: 'dumbbell', pattern: 'overheadExt', compound: false, repMin: 10, repMax: 20, restSec: 60, targetRir: 1, stretch: 2, fatigue: 1, unilateral: true, cues: ['Aufrecht stehen, Hantel in einer Hand senkrecht über den Kopf strecken, der Oberarm ist neben dem Ohr. Die andere Hand stützt den Ellbogen.', 'Den Unterarm langsam hinter den Kopf absenken, bis der Trizeps deutlich gedehnt ist – der Oberarm bleibt senkrecht.', 'Ohne Schwung wieder ganz nach oben strecken.', 'Bauch fest, kein Hohlkreuz. Nach dem Satz Seite wechseln – einarmig ist deine Hantel schwer genug.'] }),
+  bw({ id: 'home-lateral', homeLoad: 'bottles' as const, upgradeTo: 'home-lateral-db', name: 'Seitheben (2 Flaschen)', muscles: { sideDelts: 1 }, primary: 'sideDelts', equipment: 'dumbbell', pattern: 'lateralRaise', compound: false, repMin: 12, repMax: 30, restSec: 90, targetRir: 1, stretch: 0, fatigue: 1, cues: ['Aufrecht stehen, je eine 1-l-Flasche pro Hand seitlich neben dem Körper, Ellbogen leicht gebeugt.', 'Arme seitlich anheben – mit den Ellbogen führen, die Hände sind nie höher als die Ellbogen.', 'Stoppen, wenn die Arme etwa waagerecht sind. Schultern nicht hochziehen.', 'Langsam ablassen, kein Schwung. Zu leicht? Einarmig mit der Hantel und angelehnt.'] }),
+  bw({ id: 'home-lateral-db', name: 'Seitheben einarmig (Hantel)', muscles: { sideDelts: 1 }, primary: 'sideDelts', equipment: 'dumbbell', pattern: 'lateralRaise', compound: false, repMin: 10, repMax: 25, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, unilateral: true, cues: ['Seitlich neben eine Stange, Wandkante oder einen Türrahmen stellen, die Füße dicht an deren Fuß. Mit der freien Hand etwa auf Schulterhöhe festhalten und dich mit gestrecktem Körper leicht davon weglehnen.', 'Die Hantel hängt in der äußeren Hand senkrecht nach unten, Ellbogen leicht gebeugt.', 'Arm seitlich anheben, bis er etwa waagerecht ist – mit dem Ellbogen führen. Nur der Arm bewegt sich, der Körper bleibt ruhig.', 'Langsam ablassen bis ganz nach unten (dort ist durch das Lehnen mehr Dehnung). Danach Seite wechseln.'] }),
+  bw({ id: 'home-row', name: 'Einarmiges Rudern (Hantel)', muscles: { upperBack: 1, lats: 0.5, biceps: 0.5, rearDelts: 0.5 }, primary: 'upperBack', equipment: 'dumbbell', pattern: 'row', compound: true, repMin: 8, repMax: 20, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, unilateral: true, cues: ['Eine Hand und das gleichseitige Knie auf Bett, Bank oder Stuhl, der andere Fuß steht fest am Boden. Rücken gerade, etwa waagerecht.', 'Hantel in die freie Hand nehmen, der Arm hängt gestreckt nach unten.', 'Ellbogen nach hinten-oben Richtung Hüfte ziehen, bis die Hantel neben dem Bauch ist. Der Oberkörper dreht sich nicht auf.', 'Langsam ablassen, bis der Arm ganz gestreckt ist. Danach Seite wechseln.'] }),
+  bw({ id: 'home-reverse-fly', homeLoad: 'bottles' as const, name: 'Reverse Flys vorgebeugt (2 Flaschen)', muscles: { rearDelts: 1, upperBack: 0.25 }, primary: 'rearDelts', equipment: 'dumbbell', pattern: 'reverseFly', compound: false, repMin: 12, repMax: 30, restSec: 60, targetRir: 1, stretch: 0, fatigue: 1, cues: ['Je eine Flasche pro Hand, Füße hüftbreit, Knie leicht gebeugt. Aus der Hüfte nach vorn beugen, bis der Oberkörper fast waagerecht ist, Rücken gerade.', 'Arme hängen unter den Schultern, Ellbogen leicht gebeugt.', 'Arme in einem weiten Bogen seitlich nach außen-hinten anheben, bis sie etwa auf Körperhöhe sind. Oben kurz halten.', 'Langsam ablassen. Oberkörper ruhig halten, nicht mit dem Rücken Schwung holen.'] }),
+  bw({ id: 'home-goblet', homeLoad: 'oneDumbbell' as const, name: 'Goblet Squats (Hantel)', muscles: { quads: 1, glutes: 0.5 }, primary: 'quads', equipment: 'dumbbell', pattern: 'legPress', compound: true, repMin: 10, repMax: 25, restSec: 90, targetRir: 1, stretch: 1, fatigue: 2, cues: ['Füße etwas breiter als hüftbreit, Zehen leicht nach außen. Hantel senkrecht mit beiden Händen dicht vor der Brust halten.', 'Bauch anspannen, Brust oben, das Gewicht auf dem ganzen Fuß.', 'Zwischen die Fersen nach unten setzen, so tief es mit geradem Rücken geht (mindestens Oberschenkel waagerecht). Die Knie zeigen in Richtung der Zehen.', 'Über die ganzen Füße wieder hochdrücken, Hantel bleibt dicht am Körper.'] }),
+  bw({ id: 'home-sl-rdl', name: 'Einbeiniges Rumänisches Kreuzheben (Hantel)', muscles: { hamstrings: 1, glutes: 0.5 }, primary: 'hamstrings', equipment: 'dumbbell', pattern: 'rdl', compound: true, repMin: 8, repMax: 20, restSec: 60, targetRir: 1, stretch: 2, fatigue: 2, unilateral: true, cues: ['Auf einem Bein stehen, Knie leicht gebeugt. Hantel in der Hand auf der Seite des Standbeins, die freie Hand stützt sich an der Wand ab.', 'Gesäß nach hinten schieben und den Oberkörper nach vorn neigen, das freie Bein geht gestreckt nach hinten – Rücken gerade, Hüfte bleibt waagerecht.', 'Absenken, bis du eine starke Dehnung hinten im Oberschenkel des Standbeins spürst.', 'Hüfte nach vorn schieben und das Gesäß anspannen, um dich aufzurichten. Danach Seite wechseln.'] }),
 ];
 defs.push(...homeDefs);
 

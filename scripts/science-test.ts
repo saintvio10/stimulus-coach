@@ -143,5 +143,16 @@ const sesOf = (day: string, exId: string, sets: SetLog[], targetRir = 1, extra: 
   ok(bad === 0, `Erholungsfarbe und „erholt ab“ widersprechen sich nie (${bad} Widersprüche in 40 Fällen)`);
 }
 
+// ── Übungsanleitungen: alte Standardtexte werden aktualisiert, eigene bleiben
+{
+  const d = defaultData();
+  const own = ['Mein eigener Hinweis'];
+  const old = ['Achseln fest an die Polsterkante, Oberarm bleibt auf dem Polster.', 'Unten fast vollständig strecken – die gedehnte Position ist hier der wertvollste Teil.', 'Kontrolliert 2–3 s absenken, ohne unten abzulegen.'];
+  d.exercises = d.exercises.map((e) => (e.id === 'preacher-curl' ? { ...e, cues: old } : e.id === 'pushdown' ? { ...e, cues: own } : e));
+  const m = migrate(JSON.parse(JSON.stringify(d)));
+  ok(m.exercises.find((e) => e.id === 'preacher-curl')!.cues.length === 4 && m.exercises.find((e) => e.id === 'preacher-curl')!.cues[0].startsWith('Sitz so einstellen'), 'Alter Standardtext (Preacher Curls) → neue Schritt-für-Schritt-Anleitung');
+  ok(m.exercises.find((e) => e.id === 'pushdown')!.cues[0] === own[0], 'Selbst bearbeitete Anleitung bleibt unverändert');
+}
+
 console.log(fails ? `${fails} Fehler` : 'Alle Prüfungen bestanden');
 if (fails) (globalThis as { process?: { exit: (n: number) => void } }).process?.exit(1);

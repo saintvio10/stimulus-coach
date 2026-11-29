@@ -4,6 +4,7 @@ import { produce } from 'immer';
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
 import type { Activity, AppData, Availability, BodyEntry, CheckIn, Exercise, FoodEntry, Session, SessionExercise, SetLog } from './types';
 import { DEFAULT_EXERCISES } from '../data/exercises';
+import { LEGACY_CUES, cueHash } from '../data/legacyCues';
 import { DEFAULT_PRIORITIES } from './muscles';
 import { addDays, dateKey, endOfWeek, uid } from './utils';
 import { optimalSetsFor, type PlannedSession } from '../engine/planner';
@@ -184,6 +185,12 @@ export function migrate(raw: Partial<AppData>): AppData {
   d.exercises = d.exercises.map((x) => {
     const def = DEFAULT_EXERCISES.find((e) => e.id === x.id);
     return def?.weights && !x.weights?.length && !x.custom ? { ...x, weights: [...def.weights] } : x;
+  });
+  // Anleitungen: unverändert übernommene frühere Standardtexte auf den aktuellen Stand bringen (selbst bearbeitete bleiben)
+  d.exercises = d.exercises.map((x) => {
+    const def = DEFAULT_EXERCISES.find((e) => e.id === x.id);
+    if (!def || x.custom || !x.cues?.length || cueHash(x.cues) === cueHash(def.cues)) return x;
+    return LEGACY_CUES.has(`${x.id}:${cueHash(x.cues)}`) ? { ...x, cues: [...def.cues] } : x;
   });
   // neue Standardübungen ergänzen, falls sie fehlen
   for (const e of DEFAULT_EXERCISES) {
