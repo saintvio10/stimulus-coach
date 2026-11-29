@@ -477,7 +477,7 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                   planned={null}
                   restNote={
                     !restHere.noAlternative && (restHere.kind === 'cap' || restHere.kind === 'consecutive')
-                      ? `„Ohne Gym“ ist gespeichert, aber ${relDayLabel(day).split(',')[0]} ist wegen deiner Limits gerade Ruhetag. Den Schwerpunkt kannst du schon wählen – er gilt, sobald du unten „Lieber … trainieren?“ antippst.`
+                      ? `„Ohne Gym“ ist gespeichert, aber ${relDayLabel(day).split(',')[0]} ist wegen deiner Limits gerade Ruhetag. Den Schwerpunkt kannst du schon wählen – er gilt, sobald du unten ${isToday ? '„Heute trotzdem trainieren“' : '„Lieber … trainieren?“'} antippst.`
                       : `„Ohne Gym“ ist gespeichert, aber ${relDayLabel(day).split(',')[0]} ist gerade Ruhetag (Grund unten). Dein Schwerpunkt bleibt gespeichert und gilt, sobald hier trainiert wird.`
                   }
                 />
@@ -501,9 +501,10 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                   : `Bei ${s.settings.sessionsPerWeek}× pro Woche wird dieser Tag gerade nicht gebraucht.${nextPlanned ? ` Nächste Einheit: ${relDayLabel(nextPlanned.date)}.` : ''}`}
             </p>
             <div className="flex flex-wrap gap-2">
-              {restHere && (restHere.kind === 'cap' || restHere.kind === 'consecutive') && !restHere.noAlternative && avail !== 'no' && (
+              {/* heute reicht „Heute trotzdem trainieren“ – kein doppelter Knopf */}
+              {!isToday && restHere && (restHere.kind === 'cap' || restHere.kind === 'consecutive') && !restHere.noAlternative && avail !== 'no' && (
                 <Button
-                  variant={isToday ? 'secondary' : 'primary'}
+                  variant="primary"
                   onClick={() => {
                     quick.preferDay(day);
                     toast(`${relDayLabel(day).split(',')[0]} wird trainiert – ein anderer Tag rückt dafür als Ruhetag nach`);

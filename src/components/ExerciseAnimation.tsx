@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import type { AnimPattern, MuscleId } from '../lib/types';
 import { DEFAULT_EXERCISES } from '../data/exercises';
-import { exerciseImage, IMAGE_BG } from '../data/exerciseImages';
+import { exerciseImage, exerciseThumb, IMAGE_BG } from '../data/exerciseImages';
 
 /**
  * Schematische, animierte Bewegungsanleitung. Zwei Posen (Start/Ende) werden sinusförmig interpoliert.
@@ -465,14 +465,14 @@ export function ExerciseAnimation({
 
 /** Kompaktes Übungs-Icon: 3D-Render, falls vorhanden, sonst statische Figur mit hervorgehobenem Zielmuskel */
 export function ExerciseIcon({ pattern, size = 44, className, muscles, id }: { pattern: AnimPattern; size?: number; className?: string; muscles?: MMap; id?: string }) {
-  const src = exerciseImage(id);
+  const src = exerciseThumb(id);
   return (
     <div
       className={'relative shrink-0 overflow-hidden rounded-[14px] ring-1 ring-line/[0.07] ' + (src ? '' : 'bg-[radial-gradient(circle_at_50%_35%,rgb(var(--raised)),rgb(var(--bg)))] ') + (className ?? '')}
       style={{ width: size, height: size, background: src ? IMAGE_BG : undefined }}
     >
       {src ? (
-        <img src={src} alt="" loading="lazy" draggable={false} className="h-full w-full scale-[1.12] object-cover" />
+        <img src={src} alt="" loading="lazy" draggable={false} className="h-full w-full object-contain" />
       ) : (
         <ExerciseAnimation pattern={pattern} still={0.85} muscles={muscles} className="h-full w-full scale-[1.3]" />
       )}

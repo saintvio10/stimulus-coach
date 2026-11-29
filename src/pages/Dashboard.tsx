@@ -1,15 +1,15 @@
 import { recoveryInfo } from '../engine/fatigue';
 import { useEffect, useMemo, useState } from 'react';
 import { Area, AreaChart, ResponsiveContainer, YAxis } from 'recharts';
-import { ArrowRight, BarChart3, Flame, Play, Trophy, TrendingUp, AlertTriangle, Moon } from 'lucide-react';
+import { ArrowRight, BarChart3, Flame, Play, Trophy, TrendingUp, AlertTriangle } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useMuscleStates, useNow, usePlan, useRouter } from '../lib/hooks';
-import { Badge, Bar, Button, Card, Ring, SectionTitle, Stat } from '../components/ui';
+import { Badge, Bar, Card, Ring, SectionTitle, Stat } from '../components/ui';
 import { DayHero, DayPicker, HomeHeader, QuickStart, SwipeDays, WeeklyNeed } from '../components/Home';
 import { MUSCLE, MUSCLES, RECOVERY_COLORS, minDose14, weeklyTarget } from '../lib/muscles';
 import { readinessLabel, readinessScore } from '../engine/readiness';
-import { avgDurationMin, doneSessions, exerciseSeries, personalRecords, sessionSets, weekStreak } from '../engine/stats';
-import { cn, dateKey, fmtDuration, fmtNum, fmtShortDay, parseKey, relDayLabel, WEEKDAYS_LONG, MONTHS, DAY, fmtMin } from '../lib/utils';
+import { avgDurationMin, doneSessions, personalRecords, weekStreak } from '../engine/stats';
+import { cn, dateKey, fmtDuration, fmtNum, parseKey, relDayLabel, WEEKDAYS_LONG, MONTHS, DAY, fmtMin } from '../lib/utils';
 import type { AppData } from '../lib/types';
 import { planToday, personalTarget } from '../engine/planner';
 import { WeightCard } from '../components/Extras';
@@ -50,18 +50,6 @@ export default function Dashboard() {
     return [...m.values()].map((v) => v.e1rm).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
   }, [s.sessions]);
 
-  const strength = useMemo(() => {
-    const counts = new Map<string, number>();
-    done.forEach((x) => x.exercises.forEach((e) => counts.set(e.exerciseId, (counts.get(e.exerciseId) ?? 0) + 1)));
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 3)
-      .map(([id]) => {
-        const ser = exerciseSeries(id, done);
-        const change = ser.length >= 2 ? (ser[ser.length - 1].e1rm / ser[0].e1rm - 1) * 100 : 0;
-        return { id, ser, change, name: s.exercises.find((e) => e.id === id)?.name ?? id };
-      });
-  }, [done, s.exercises]);
 
   const last30 = done.filter((x) => parseKey(x.date).getTime() > Date.now() - 30 * DAY).length;
   const avgDur = avgDurationMin(done);
@@ -149,34 +137,6 @@ export default function Dashboard() {
 
       <div className="grid gap-6 md:grid-cols-2 md:gap-4">
         <Card>
-          <SectionTitle action={<button className="text-[13px] text-muted hover:text-fg" onClick={() => go('fortschritt')}>Details</button>}>
-            Kraftentwicklung
-          </SectionTitle>
-          {strength.length ? (
-            <ul className="flex flex-col gap-3">
-              {strength.map((x) => (
-                <li key={x.id} className="flex items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13px] font-medium">{x.name}</div>
-                    <div className={cn('tnum text-[12px]', x.change >= 0 ? 'text-rec-green' : 'text-rec-orange')}>
-                      e1RM {x.change >= 0 ? '+' : ''}
-                      {fmtNum(x.change)} %
-                    </div>
-                  </div>
-                  <div className="h-10 w-28">
-                    <Spark data={x.ser.map((p) => ({ v: p.e1rm }))} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-[13px] text-muted">Nach den ersten Trainings erscheinen hier deine Kraftkurven.</p>
-          )}
-        </Card>
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-2 md:gap-4">
-        <Card>
           <SectionTitle>
             <span className="flex items-center gap-2">
               <Trophy size={16} className="text-rec-yellow" /> Persönliche Rekorde
@@ -197,45 +157,8 @@ export default function Dashboard() {
             <p className="text-[13px] text-muted">Noch keine Rekorde.</p>
           )}
         </Card>
-        <Card>
-          <SectionTitle action={<button className="text-[13px] text-muted hover:text-fg" onClick={() => go('kalender')}>Alle</button>}>Trainingshistorie</SectionTitle>
-          {done.length ? (
-            <ul className="flex flex-col divide-y divide-line/[0.06]">
-              {[...done]
-                .reverse()
-                .slice(0, 5)
-                .map((x) => (
-                  <li key={x.id} className="flex items-center justify-between gap-3 py-2 text-[13px]">
-                    <div className="min-w-0">
-                      <div className="truncate font-medium">{x.title}</div>
-                      <div className="text-[12px] text-muted">{fmtShortDay(x.date)}</div>
-                    </div>
-                    <span className="tnum shrink-0 text-muted">
-                      {sessionSets(x)} Sätze{x.endedAt ? ` · ${fmtMin((x.endedAt - x.startedAt) / 60000)}` : ''}
-                    </span>
-                  </li>
-                ))}
-            </ul>
-          ) : (
-            <EmptyHistory />
-          )}
-        </Card>
       </div>
 
-    </div>
-  );
-}
-
-function EmptyHistory() {
-  const go = useRouter((r) => r.go);
-  return (
-    <div className="flex flex-col gap-2 text-[13px] text-muted">
-      <p>Noch keine Trainings gespeichert. Starte dein erstes Training – oder lade Beispieldaten im Profil, um alle Funktionen auszuprobieren.</p>
-      <div>
-        <Button size="sm" variant="outline" onClick={() => go('profil')}>
-          <Moon size={14} /> Zu den Daten-Einstellungen
-        </Button>
-      </div>
     </div>
   );
 }

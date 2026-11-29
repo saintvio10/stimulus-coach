@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Check, ChevronRight, Trophy } from 'lucide-react';
 import { useStore } from '../lib/store';
 import type { Exercise, Session } from '../lib/types';
-import { exerciseImage, IMAGE_BG } from '../data/exerciseImages';
+import { exerciseImage, exerciseThumb, IMAGE_BG } from '../data/exerciseImages';
 import { ExerciseIcon } from './ExerciseAnimation';
 import { SessionComplete } from './SessionComplete';
 import { Sheet } from './ui';
@@ -22,7 +22,7 @@ function summary(s: Session, exercises: Exercise[]) {
   // Bild: Übung mit den meisten Sätzen, die ein Rendering hat
   const main = [...doneEx].sort((a, b) => b.sets.filter((x) => x.done).length - a.sets.filter((x) => x.done).length).map((e) => exMap.get(e.exerciseId)).filter((e): e is Exercise => !!e);
   const withImg = main.find((e) => exerciseImage(e.id));
-  return { sets, minutes, start: s.startedAt, end, ex: withImg ?? main[0], img: withImg ? exerciseImage(withImg.id) : undefined, prs: s.prs?.length ?? 0 };
+  return { sets, minutes, start: s.startedAt, end, ex: withImg ?? main[0], img: withImg ? exerciseThumb(withImg.id) : undefined, prs: s.prs?.length ?? 0 };
 }
 
 const hm = (t: number) => {
@@ -44,7 +44,7 @@ function WorkoutRow({ s, onOpen }: { s: Session; onOpen: () => void }) {
     <button onClick={onOpen} className="flex w-full items-center gap-3.5 rounded-3xl bg-raised p-2.5 pr-3.5 text-left transition active:scale-[0.99]">
       <div className="relative h-[68px] w-[68px] shrink-0 overflow-hidden rounded-2xl" style={{ background: IMAGE_BG }}>
         {sum.img ? (
-          <img src={sum.img} alt="" className="h-full w-full scale-[1.35] object-cover" draggable={false} />
+          <img src={sum.img} alt="" className="h-full w-full object-contain" draggable={false} />
         ) : sum.ex ? (
           <div className="grid h-full w-full place-items-center">
             <ExerciseIcon id={sum.ex.id} pattern={sum.ex.pattern} muscles={sum.ex.muscles} size={52} />
