@@ -90,7 +90,9 @@ export function liveAdjust(se: SessionExercise, ex: Exercise, settings: Settings
       if (to < w && allowed(-1) && (rir === 0 && reps >= se.repMin ? true : better(to)))
         return { ...base, dir: 'down', to, title: `Etwas zu schwer: ${fmtNum(to)} kg?`, reason: `${reps} Wdh. liegen unter deinem Ziel von ${se.repMin}–${se.repMax}. Eine Stufe leichter hält die restlichen Sätze im Zielbereich.` };
     }
-    if (isFirst && rir === 0 && reps <= se.repMin + 1 && doneSets.length < se.sets.length) {
+    // Ungeplantes Versagen schon im 1. Satz knapp am unteren Ende → eine Stufe leichter. Bei geplantem Versagen (Ziel MV,
+    // z. B. versagensorientierter Stil) ist RIR 0 kein Signal für „zu schwer“ – entscheidend sind dann nur die Wdh.
+    if (isFirst && rir === 0 && se.targetRir > 0 && reps <= se.repMin + 1 && doneSets.length < se.sets.length) {
       const to = step(1, -1);
       if (to < w && allowed(-1) && (rir === 0 && reps >= se.repMin ? true : better(to)))
         return { ...base, dir: 'down', to, title: `Schon im 1. Satz am Limit – ${fmtNum(to)} kg?`, reason: `Muskelversagen schon im ersten Satz bei nur ${reps} Wdh.: Die Wdh. fallen in den nächsten Sätzen meist stark ab. Eine Stufe leichter bringt mehr Gesamt-Wdh.` };

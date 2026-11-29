@@ -1,5 +1,5 @@
 // Prüft: Tag ohne Gym im Wochenplan + Skifahren am selben Tag wie das Training
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { buildPlan } from '../src/engine/planner';
 import { MUSCLE } from '../src/lib/muscles';
 import type { AppData } from '../src/lib/types';

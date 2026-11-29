@@ -1,5 +1,6 @@
 // Übungstausch: erledigte Sätze bleiben bei der alten Übung (Historie, Empfehlung), offene Sätze wandern zur neuen
-import { defaultData, useStore } from '../src/lib/store';
+import { useStore } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { exposures } from '../src/engine/progression';
 let fails = 0;
 const ok = (c: boolean, m: string) => {

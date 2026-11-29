@@ -1,6 +1,6 @@
 // Automatische Bewertung nach jeder Übung (App gibt Feedback anhand der Werte)
 import { exerciseVerdict, setFeedback } from '../src/engine/verdict';
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import type { Session, SetLog } from '../src/lib/types';
 const d = defaultData();
 const ex = d.exercises.find((e) => e.id === 'preacher-curl')!;

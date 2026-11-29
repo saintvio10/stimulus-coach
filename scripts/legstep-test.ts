@@ -1,4 +1,5 @@
-// P16: Beinstrecker, Beinbeuger, Beinpresse in 2,5-kg-Schritten – Standard + Migration bestehender Daten
+// P16: Beinstrecker, Beinbeuger, Beinpresse in 2,5-kg-Schritten – Migration bestehender Daten.
+// Neue Profile starten neutral (Geräte-Standard 5 kg) – persönliche Gerätestufen sind kein Standardwert.
 import { defaultData, migrate } from '../src/lib/store';
 import { nextWeight, prevWeight, snapWeight } from '../src/lib/utils';
 let fails = 0;
@@ -7,7 +8,13 @@ const ok = (c: boolean, m: string) => {
   console.log(`${c ? '✓' : '✗'} ${m}`);
 };
 const IDS = ['leg-extension', 'seated-leg-curl', 'leg-press'];
+const fresh = defaultData();
+for (const id of IDS) ok(fresh.exercises.find((e) => e.id === id)!.increment == null, `Neues Profil: ${id} ohne persönliche Schrittweite`);
+ok(migrate({}).exercises.every((e) => !IDS.includes(e.id) || e.increment == null), 'Neues Profil nach Migration: keine 2,5-kg-Vorgabe');
 const d = defaultData();
+d.version = 3;
+const dm = migrate(JSON.parse(JSON.stringify(d)));
+d.exercises = dm.exercises;
 for (const id of IDS) {
   const ex = d.exercises.find((e) => e.id === id)!;
   const up1 = nextWeight(40, ex, d.settings);

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, Cloud, Copy, Download, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Cloud, Copy, Download, Equal, Upload } from 'lucide-react';
 import { defaultData, exportData, migrate, useStore } from '../lib/store';
 import { backupNow } from '../lib/backup';
 import { useRouter, useToast } from '../lib/hooks';
 import { Button, Card, Chip, Confirm, Field, Input, PageHeader, SectionTitle, Segmented, Select, Sheet, Switch } from '../components/ui';
-import { GROUP_LABEL, weeklyTarget, MUSCLES } from '../lib/muscles';
+import { GROUP_LABEL, weeklyTarget, MUSCLES, allEqualPriority, movePriority, prioPlace } from '../lib/muscles';
 import { WEEKDAYS_SHORT, dateKey, downloadFile, fmtNum, fmtMin } from '../lib/utils';
 import { clearDemo, generateDemo, hasDemo } from '../lib/demo';
 import { mergeData, parseExport } from '../lib/merge';
@@ -95,11 +95,11 @@ export default function ProfilePage() {
             </Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Max. Einheiten pro 7 Tage" hint="Weitere Tage mit Zeit werden zu Ruhetagen">
+            <Field label="Max. Trainingstage pro 7 Tage" hint="Weitere Tage mit Zeit werden zu Ruhetagen · zwei Einheiten an einem Tag zählen als ein Tag">
               <Segmented value={String(st.maxSessionsPerWeek ?? 4)} onChange={(v) => setS({ maxSessionsPerWeek: +v })} options={['2', '3', '4', '5', '6'].map((v) => ({ value: v, label: `${v}×` }))} />
             </Field>
             <Field label="Max. Trainingstage am Stück" hint="Danach plant die App einen Ruhetag">
-              <Segmented value={String(st.maxConsecutive ?? 3)} onChange={(v) => setS({ maxConsecutive: +v })} options={['2', '3', '4'].map((v) => ({ value: v, label: `${v} Tage` }))} />
+              <Segmented value={String(st.maxConsecutive ?? 3)} onChange={(v) => setS({ maxConsecutive: +v })} options={['1', '2', '3', '4'].map((v) => ({ value: v, label: v === '1' ? '1 Tag' : `${v} Tage` }))} />
             </Field>
           </div>
           <div className="rounded-xl bg-raised p-3">
@@ -140,42 +140,62 @@ export default function ProfilePage() {
       </Card>
 
       <Card>
-        <SectionTitle>Muskelprioritäten</SectionTitle>
+        <div className="flex items-center justify-between gap-2">
+          <SectionTitle>Muskelprioritäten</SectionTitle>
+          <button
+            className="mb-3 text-[13px] font-medium text-accent"
+            onClick={() =>
+              s.mutate((d) => {
+                d.profile.priorityTies = allEqualPriority(d.profile) ? [] : d.profile.priorities.slice(1);
+              })
+            }
+          >
+            {allEqualPriority(p) ? 'Reihenfolge festlegen' : 'Alle gleich wichtig'}
+          </button>
+        </div>
         <ol className="flex flex-col gap-1.5">
           {p.priorities.map((g, i) => {
             const ms = MUSCLES.filter((m) => m.group === g);
+            const tied = i > 0 && (p.priorityTies ?? []).includes(g);
             return (
-              <li key={g} className="flex items-center gap-3 rounded-xl bg-raised px-3 py-2">
-                <span className="tnum w-5 text-[13px] font-semibold text-muted">{i + 1}</span>
+              <li key={g} className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2">
+                <span className="tnum w-5 text-[13px] font-semibold text-muted">{tied ? '' : prioPlace(g, p)}</span>
                 <span className="flex-1 text-[14px] font-medium">{GROUP_LABEL[g]}</span>
                 <span className="tnum hidden text-[12px] text-muted sm:inline">
-                  Ziel {ms.map((m) => fmtNum(weeklyTarget(m.id, p.priorities, st.sessionsPerWeek))).join(' / ')} Sätze/Woche
+                  Ziel {ms.map((m) => fmtNum(weeklyTarget(m.id, p, st.sessionsPerWeek))).join(' / ')} Sätze/Woche
                 </span>
+                {i > 0 && (
+                  <button
+                    className={`grid h-8 min-w-8 place-items-center rounded-full px-2 text-[12px] font-semibold ${tied ? 'bg-accent/15 text-accent' : 'text-muted'}`}
+                    aria-pressed={tied}
+                    aria-label={`${GROUP_LABEL[g]} gleich wichtig wie ${GROUP_LABEL[p.priorities[i - 1]]}`}
+                    onClick={() =>
+                      s.mutate((d) => {
+                        const t = new Set(d.profile.priorityTies ?? []);
+                        if (t.has(g)) t.delete(g);
+                        else t.add(g);
+                        d.profile.priorityTies = d.profile.priorities.filter((x) => t.has(x));
+                      })
+                    }
+                  >
+                    <Equal size={15} />
+                  </button>
+                )}
                 <Button
                   size="icon"
                   variant="ghost"
-                  disabled={i === 0}
-                  onClick={() =>
-                    s.mutate((d) => {
-                      const a = d.profile.priorities;
-                      [a[i - 1], a[i]] = [a[i], a[i - 1]];
-                    })
-                  }
-                  aria-label="Höher priorisieren"
+                  disabled={i === 0 && !(p.priorityTies ?? []).includes(p.priorities[1])}
+                  onClick={() => s.mutate((d) => Object.assign(d.profile, movePriority(d.profile, g, -1)))}
+                  aria-label={`${GROUP_LABEL[g]} höher priorisieren`}
                 >
                   <ArrowUp size={15} />
                 </Button>
                 <Button
                   size="icon"
                   variant="ghost"
-                  disabled={i === p.priorities.length - 1}
-                  onClick={() =>
-                    s.mutate((d) => {
-                      const a = d.profile.priorities;
-                      [a[i + 1], a[i]] = [a[i], a[i + 1]];
-                    })
-                  }
-                  aria-label="Niedriger priorisieren"
+                  disabled={i === p.priorities.length - 1 && !tied}
+                  onClick={() => s.mutate((d) => Object.assign(d.profile, movePriority(d.profile, g, 1)))}
+                  aria-label={`${GROUP_LABEL[g]} niedriger priorisieren`}
                 >
                   <ArrowDown size={15} />
                 </Button>
@@ -183,7 +203,9 @@ export default function ProfilePage() {
             );
           })}
         </ol>
-        <p className="mt-3 text-[12px] text-muted">Höhere Priorität = höheres Wochenziel, früher in der Einheit und mehr Gewicht bei der Auswahl. Kein Muskel fällt dabei komplett heraus.</p>
+        <p className="mt-3 text-[12px] text-muted">
+          Höhere Priorität = höheres Wochenziel, früher in der Einheit und mehr Gewicht bei der Auswahl. <Equal size={11} className="inline" /> = gleich wichtig wie darüber. Kein Muskel fällt dabei komplett heraus; Änderungen gelten für künftige Pläne, absolvierte Trainings bleiben unverändert.
+        </p>
       </Card>
 
       <Card>

@@ -1,6 +1,6 @@
 // Szenario-Regressionstests für die Trainingsplanung.
 // Nach jedem Fall müssen Wochenlimit, Tage am Stück, Satzsummen, Wiederholungsziele, Ziele und Zeit zusammenpassen.
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { generateDemo } from '../src/lib/demo';
 import { buildPlan, personalTarget, planToday, type Plan } from '../src/engine/planner';
 import { adviseExercise } from '../src/engine/progression';

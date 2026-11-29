@@ -1,5 +1,5 @@
 import type { AppData, Exercise, MuscleId, Session } from '../lib/types';
-import { MUSCLE } from '../lib/muscles';
+import { MUSCLE, prioText } from '../lib/muscles';
 import { dateKey, diffDays, fmtNum, relDayLabel } from '../lib/utils';
 import { allEvents } from './activities';
 import { computeAllStates, recoveryInfo } from './fatigue';
@@ -82,12 +82,12 @@ export function extraSuggestions(data: AppData, session: Session, minutes: numbe
     used += t;
     const st = states[m];
     const tgt = personalTarget(data, m, plan.spw);
-    const rank = MUSCLE[m].group ? data.profile.priorities.indexOf(MUSCLE[m].group!) + 1 : null;
+    const rank = prioText(MUSCLE[m].group, data.profile);
     items.push({
       ex,
       sets,
       minutes: Math.round(t),
-      why: `${MUSCLE[m].label}${rank ? ` (Priorität ${rank})` : ''}: ${fmtNum(st.vol7)}/${fmtNum(tgt)} Sätze in 7 Tagen · ${recoveryInfo(st, now).short}`,
+      why: `${MUSCLE[m].label}${rank ? ` (${rank})` : ''}: ${fmtNum(st.vol7)}/${fmtNum(tgt)} Sätze in 7 Tagen · ${recoveryInfo(st, now).short}`,
     });
   }
   return { items, minutes: Math.round(used), skipped: [...skipped].slice(0, 4) };

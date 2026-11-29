@@ -1,5 +1,5 @@
 // Zeitschätzung aus echten Satzzeiten: lernt Satzabstand & Wechselzeit je Übung, ignoriert Ausreißer
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { timeEstimator, learnedTimings } from '../src/engine/timing';
 import type { Session, SetLog } from '../src/lib/types';
 import { uid } from '../src/lib/utils';

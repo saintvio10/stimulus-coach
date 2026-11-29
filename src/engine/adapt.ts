@@ -3,6 +3,7 @@ import type { AppData, MuscleId, Session, VolumeAdjust } from '../lib/types';
 import { addDays, clamp, dateKey, diffDays, e1rm, fmtNum } from '../lib/utils';
 import { exposures, workingWeight } from './progression';
 import { readinessScore } from './readiness';
+import { confirmedRir } from './style';
 
 /**
  * Persönliche Volumenanpassung je Muskel (max. 1× pro Woche):
@@ -35,8 +36,8 @@ export function computeVolumeAdjust(data: AppData, now = Date.now()): { map: Par
     if (prev.updatedOn && diffDays(today, prev.updatedOn) < 7) continue;
 
     // Trend der Übungen mit diesem Zielmuskel – nur aus VERGLEICHBAREN Einheiten (Modellregel):
-    // • gleiche Übung, gleicher Wiederholungsbereich; Leistung = Mittel der e1RM-Schätzungen (inkl. RIR) der Sätze mit dem
-    //   Arbeitsgewicht – ein einzelner Spitzen- oder Ausreißersatz (z. B. 12,5 kg × 5 nach 10 kg × 9) bestimmt nicht den Wert
+    // • gleiche Übung, gleicher Wiederholungsbereich; Leistung = bester Satz am Arbeitsgewicht (e1RM, RIR nur wenn bestätigt) – Sätze mit
+    //   anderem Gewicht (z. B. 12,5 kg × 5 nach 10 kg × 9) zählen nicht; Folgesätze hängen stark von der Pause ab
     // • nach einer bewussten Gewichtskorrektur (Arbeitsgewicht > 5 % niedriger) oder einem anderen Wiederholungsbereich wird
     //   neu gesammelt: der Wechsel zu passenderen Gewichten ist kein Leistungsabfall
     // • schwache Tage (schweres Aufwärmen, Tagesform, Bereitschaft < 45) zählen nicht
@@ -66,9 +67,10 @@ export function computeVolumeAdjust(data: AppData, now = Date.now()): { map: Par
         prevW = w;
         prevRange = range;
         const atW = e.sets.filter((x) => (x.weight ?? 0) === w);
-        const ys = atW.map((x) => e1rm(w, x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0, x.rir)).filter((y) => y > 0);
+        const ys = atW.map((x) => e1rm(w, x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0, confirmedRir(x, e.targetRir))).filter((y) => y > 0);
         if (!ys.length) continue;
-        seg.push({ x: e.t / 86_400_000, y: ys.reduce((a, b) => a + b, 0) / ys.length });
+        // bester Satz am Arbeitsgewicht: misst die Kraft, nicht die Pausengestaltung (Folgesätze hängen stark von der Pause ab)
+        seg.push({ x: e.t / 86_400_000, y: Math.max(...ys) });
       }
       if (seg.length < 3 || seg[seg.length - 1].x - seg[0].x < 10) continue;
       // Lineare Regression e1RM ~ Tage, hochgerechnet auf 4 Wochen, relativ zum Mittelwert
@@ -94,6 +96,23 @@ export function computeVolumeAdjust(data: AppData, now = Date.now()): { map: Par
       continue;
     }
     const trend = tsum / wsum;
+    // Ursachen prüfen, bevor bei Stagnation Volumen ergänzt wird (mehr Sätze helfen nur, wenn Volumen der Engpass ist):
+    // • Anstrengung: bestätigter RIR im Schnitt deutlich über dem Ziel → erst näher ans Versagen, nicht mehr Sätze
+    // • Regelmäßigkeit: Lücken > 10 Tage zwischen Einheiten dieses Muskels → Frequenz/Anwesenheit ist der Engpass
+    // • Schlaf: Ø < 6,5 h laut Check-ins → Erholung ist der Engpass
+    const mSessions = recent.filter((s) => s.exercises.some((e) => !e.skipped && e.sets.some((x) => x.done) && exById.get(e.exerciseId)?.primary === m)).map((s) => s.date).sort();
+    const longGap = mSessions.slice(1).some((d, i) => diffDays(d, mSessions[i]) > 10);
+    const effort: number[] = [];
+    for (const s of recent)
+      for (const e of s.exercises)
+        if (!e.skipped && exById.get(e.exerciseId)?.primary === m)
+          for (const x of e.sets) {
+            const r = x.done ? confirmedRir(x, e.targetRir) : null;
+            if (r != null) effort.push(r - e.targetRir);
+          }
+    const farFromFailure = effort.length >= 4 && effort.reduce((a, b) => a + b, 0) / effort.length >= 1.5;
+    const sleepVals = ciDays.map(([, c]) => c.sleepHours).filter((x) => x > 0);
+    const lowSleep = sleepVals.length >= 3 && sleepVals.reduce((a, b) => a + b, 0) / sleepVals.length < 6.5;
     const sore = ciDays.map(([, c]) => c.soreness?.[m] ?? 0);
     const avgSore = sore.length ? sore.reduce((a, b) => a + b, 0) / sore.length : 0;
     let factor = prev.factor;
@@ -104,6 +123,8 @@ export function computeVolumeAdjust(data: AppData, now = Date.now()): { map: Par
     } else if (trend <= -2 || avgSore >= 2) {
       factor = clamp(+(prev.factor * 0.85).toFixed(2), 0.7, 1.3);
       reason = trend <= -2 ? `Leistung ${fmtNum(trend)} % in 4 Wochen → Volumen −15 % für bessere Erholung (Modellregel, Schwelle anpassbar)` : 'Häufig starker Muskelkater → Volumen −15 % (Modellregel)';
+    } else if (trend < 1.5 && (farFromFailure || longGap || lowSleep)) {
+      reason = `Stagnation (${trend >= 0 ? '+' : ''}${fmtNum(trend)} % in 4 Wochen), aber wahrscheinlich nicht wegen zu wenig Volumen: ${[farFromFailure ? 'Sätze endeten meist deutlich vor dem Ziel-RIR' : '', longGap ? 'Lücken über 10 Tage zwischen den Einheiten' : '', lowSleep ? 'wenig Schlaf (Ø < 6,5 h)' : ''].filter(Boolean).join(', ')} → Volumen bleibt`;
     } else if (trend < 1.5 && avgSore < 1.5 && (avgReady == null || avgReady >= 55)) {
       factor = clamp(+(prev.factor + 0.1).toFixed(2), 0.7, 1.3);
       reason = `Stagnation (${trend >= 0 ? '+' : ''}${fmtNum(trend)} % in 4 Wochen) bei guter Erholung → +10 % Volumen (Modellregel, Schwelle anpassbar)`;
@@ -113,7 +134,7 @@ export function computeVolumeAdjust(data: AppData, now = Date.now()): { map: Par
       reason = 'Stagnation, aber Erholung eingeschränkt → Volumen bleibt, Fokus auf Schlaf/Regeneration';
     }
     if (factor !== prev.factor) changes.push(`${MUSCLE[m].label}: ${factor > prev.factor ? '+' : '−'}${Math.round(Math.abs(factor - prev.factor) * 100)} % Volumen`);
-    map[m] = { factor, updatedOn: today, reason, trend: +trend.toFixed(1) };
+    map[m] = { factor, updatedOn: today, reason, trend: +trend.toFixed(1), ...(factor !== prev.factor ? { changedOn: today, change: +(factor - prev.factor).toFixed(2) } : prev.changedOn ? { changedOn: prev.changedOn, change: prev.change } : {}) };
   }
   return { map, changes };
 }

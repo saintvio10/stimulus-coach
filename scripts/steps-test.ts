@@ -1,6 +1,6 @@
 // Gewichtsstufen pro Gerät: Gewichtsblock → Liste; Empfehlungen nutzen nur einstellbare Gewichte
 import { stackWeights } from '../src/components/WeightSteps';
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { nextWeight, prevWeight, snapWeight } from '../src/lib/utils';
 let fails = 0;
 const ok = (c: boolean, m: string) => {

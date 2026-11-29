@@ -1,4 +1,4 @@
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { buildPlan, planHome } from '../src/engine/planner';
 import { adviseExercise } from '../src/engine/progression';
 import { MUSCLE } from '../src/lib/muscles';

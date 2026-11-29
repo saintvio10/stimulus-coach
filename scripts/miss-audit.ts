@@ -1,5 +1,5 @@
 // Prüft, ob die Pläne nach im Training entfernten Übungen sinnvoll bleiben (Volumen, Regeneration, Nachholen)
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { buildPlan } from '../src/engine/planner';
 import { computeVolumeAdjust } from '../src/engine/adapt';
 import { computeAllStates } from '../src/engine/fatigue';

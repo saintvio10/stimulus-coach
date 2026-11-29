@@ -97,6 +97,8 @@ export interface SetLog {
   weight: number | null;
   reps: number | null;
   rir: number | null;
+  /** RIR vom Nutzer aktiv gewählt/bestätigt (true) oder nur vorausgefüllt übernommen (false); fehlt bei älteren Einträgen */
+  rirSet?: boolean;
   failure: boolean;
   done: boolean;
   note: string;
@@ -269,6 +271,8 @@ export interface Profile {
   gym: string;
   goal: string;
   priorities: PriorityGroup[];
+  /** Gruppen, die genauso wichtig sind wie die Gruppe direkt darüber (Gleichstand). Fehlt = strenge Reihenfolge. */
+  priorityTies?: PriorityGroup[];
 }
 
 export interface Settings {
@@ -311,6 +315,8 @@ export interface Settings {
   lastBackupAt?: number;
   /** Erinnerung an die Sicherung bis dahin ausgeblendet */
   backupSnoozeUntil?: number;
+  /** Datum der letzten übernommenen Kalorienanpassung (Mindestabstand, Bewertung nur mit Messungen danach) */
+  kcalChangedOn?: string;
   targets: { kcalMin: number; kcalMax: number; protein: number; creatine: number; sleepMin: number; sleepMax: number };
   supabase: { url: string; anonKey: string; autoSync: boolean };
 }
@@ -341,6 +347,8 @@ export interface AppData {
   awayDays: string[];
   /** persönliche, gelernte Volumenanpassung je Muskel */
   volumeAdjust: Partial<Record<MuscleId, VolumeAdjust>>;
+  /** Löschmarkierungen für den Geräte-Sync (ID → Zeitpunkt) */
+  deleted?: Record<string, number>;
   updatedAt: number;
 }
 
@@ -349,4 +357,7 @@ export interface VolumeAdjust {
   updatedOn: string;
   reason: string;
   trend: number | null;
+  /** letzte tatsächliche Änderung des Faktors (Datum, Betrag) – damit Entlastungen nicht doppelt greifen */
+  changedOn?: string;
+  change?: number;
 }

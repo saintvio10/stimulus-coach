@@ -1,4 +1,4 @@
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { liveAdjust } from '../src/engine/liveAdjust';
 import type { SessionExercise } from '../src/lib/types';
 const d = defaultData();

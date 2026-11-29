@@ -12,6 +12,7 @@ const at = (d: string) => Date.parse(`${d}T17:00:00+01:00`);
 const today = '2026-12-31';
 const mk = (opts: { deficit?: boolean } = {}): AppData => {
   const d = defaultData();
+  d.profile.experience = 'advanced'; // Test prüft die Obergrenze für Erfahrene (Standardprofil ist neutral)
   const sessions: Session[] = [];
   // 6 Wochen, 2 Einheiten pro Woche
   for (let w = 0; w < 6; w++)

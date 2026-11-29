@@ -1,5 +1,5 @@
 // Persönliche Limits (max. Tage am Stück, max. Einheiten in 7 Tagen) – auch wenn kein verfügbarer Tag mehr zulässig ist
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { buildPlan } from '../src/engine/planner';
 import { addDays } from '../src/lib/utils';
 import type { AppData, Session } from '../src/lib/types';
@@ -41,14 +41,14 @@ ok(A.p.notes.some((n) => /passt gerade in deine Limits/.test(n)), 'A: Hinweis im
 const B = run([6, 4, 2, 1]);
 console.log('  B:', B.rest?.reason);
 ok(!B.todayS, 'B: kein Training heute (5. Einheit in 7 Tagen, Limit 4)');
-ok(B.rest?.kind === 'cap' && /5\. Einheit innerhalb von 7 Tagen/.test(B.rest.reason), 'B: Ruhetag „Wochenlimit“ mit Begründung');
+ok(B.rest?.kind === 'cap' && /5\. Trainingstag innerhalb von 7 Tagen/.test(B.rest.reason), 'B: Ruhetag „Wochenlimit“ mit Begründung');
 // C: nur gestern + vorgestern → dritter Tag erlaubt
 const C = run([2, 1]);
 ok(!!C.todayS && !C.rest, 'C: 3. Tag in Folge bleibt möglich');
 // D: beide Limits gleichzeitig → beide genannt
 const D = run([4, 3, 2, 1]);
 console.log('  D:', D.rest?.reason);
-ok(!D.todayS && /5\. Trainingstag in Folge/.test(D.rest?.reason ?? '') && /5\. Einheit innerhalb von 7 Tagen/.test(D.rest?.reason ?? ''), 'D: beide Limits verletzt → beide in der Begründung');
+ok(!D.todayS && /5\. Trainingstag in Folge/.test(D.rest?.reason ?? '') && /5\. Trainingstag innerhalb von 7 Tagen/.test(D.rest?.reason ?? ''), 'D: beide Limits verletzt → beide in der Begründung');
 // E: Block aus der Jahressimulation – So trainiert, Di–Do trainiert, Fr+Sa verfügbar, danach nichts eingetragen
 {
   const fr = '2027-06-04';

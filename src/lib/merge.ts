@@ -112,3 +112,128 @@ export function parseExport(text: string): AppData {
   if (!d || typeof d !== 'object' || !Array.isArray(d.sessions)) throw new Error('Kein gültiger Stimulus-Export');
   return d;
 }
+
+// ───────────────────────── Geräte-Sync: Zusammenführen pro Datensatz ─────────────────────────
+
+/** Löschmarkierungen (Tombstones): id → Zeitpunkt; verhindern, dass ein anderes Gerät Gelöschtes wieder einspielt */
+export type Tombstones = Record<string, number>;
+const TOMBSTONE_DAYS = 120;
+
+const lastActivity = (s: Session) => Math.max(s.endedAt ?? 0, s.startedAt, ...s.exercises.flatMap((e) => e.sets.map((x) => x.doneAt ?? 0)));
+
+/** Zwei Stände derselben Einheit zusammenführen: Übungen per uid, Sätze per id – erledigt schlägt offen, neuer schlägt älter */
+function mergeSession(a: Session, b: Session): Session {
+  const [base, other] = lastActivity(a) >= lastActivity(b) ? [a, b] : [b, a];
+  const out: Session = structuredClone(base);
+  // Offene (noch nicht erledigte) Sätze kommen nur vom zuletzt aktiven Gerät – dort entfernte/gekürzte Sätze
+  // tauchen so nicht wieder auf. Erledigte Sätze des anderen Geräts gehen nie verloren.
+  for (const oe of other.exercises) {
+    const be = out.exercises.find((e) => e.uid === oe.uid);
+    const doneOther = oe.sets.filter((x) => x.done);
+    if (!be) {
+      if (doneOther.length) out.exercises.push({ ...structuredClone(oe), sets: structuredClone(doneOther) });
+      continue;
+    }
+    for (const os of doneOther) {
+      const i = be.sets.findIndex((x) => x.id === os.id);
+      if (i < 0) be.sets.push(structuredClone(os));
+      else {
+        const bs = be.sets[i];
+        const better = (os.done && !bs.done) || (os.done && bs.done && (os.doneAt ?? 0) > (bs.doneAt ?? 0));
+        if (better) be.sets[i] = structuredClone(os);
+      }
+    }
+  }
+  if (a.status === 'done' || b.status === 'done') {
+    out.status = 'done';
+    out.endedAt = Math.max(a.endedAt ?? 0, b.endedAt ?? 0) || out.endedAt;
+    // abgeschlossene Einheiten enthalten nur erledigte Sätze
+    out.exercises.forEach((e) => (e.sets = e.sets.filter((x) => x.done)));
+    out.exercises = out.exercises.filter((e) => e.sets.length || e.skipped);
+  }
+  return out;
+}
+
+/**
+ * Führt den lokalen Stand mit dem Serverstand zusammen – ohne Datenverlust und ohne Duplikate:
+ * • Trainings, Körperdaten, Aktivitäten, Mahlzeiten: Vereinigung per ID; Gelöschtes (Tombstone) bleibt gelöscht
+ * • gleiche Einheit auf zwei Geräten: Satz für Satz zusammengeführt
+ * • zwei verschiedene laufende Trainings: das zuletzt aktive läuft weiter, das andere wird mit seinen erledigten Sätzen abgeschlossen
+ * • Einstellungen/Profil/Übungen (keine Einzel-Zeitstempel): der neuere Gesamtstand gewinnt; Sync-Zugangsdaten bleiben lokal
+ * Uhrzeitabweichungen zwischen Geräten können dadurch nur die Einstellungen betreffen, nie Trainingsdaten löschen.
+ */
+export function syncMerge(local: AppData, remote: AppData, now = Date.now()): AppData {
+  const newer = (remote.updatedAt ?? 0) > (local.updatedAt ?? 0) ? remote : local;
+  const d: AppData = structuredClone(newer);
+  d.settings = { ...structuredClone(newer.settings), supabase: { ...local.settings.supabase } };
+  const tomb: Tombstones = {};
+  for (const t of [local.deleted ?? {}, remote.deleted ?? {}]) for (const [k, v] of Object.entries(t)) if (now - v < TOMBSTONE_DAYS * 86400_000) tomb[k] = Math.max(tomb[k] ?? 0, v);
+  d.deleted = tomb;
+  const alive = (id: string) => !(id in tomb);
+
+  // Übungen: Stand des neueren Geräts + eigene Übungen des anderen ergänzen
+  const older = newer === remote ? local : remote;
+  for (const ex of older.exercises ?? []) if (!d.exercises.some((x) => x.id === ex.id)) d.exercises.push(structuredClone(ex));
+
+  // Trainings
+  const byId = new Map<string, Session>();
+  for (const s of [...(local.sessions ?? []), ...(remote.sessions ?? [])]) {
+    if (!alive(s.id)) continue;
+    const cur = byId.get(s.id);
+    byId.set(s.id, cur ? mergeSession(cur, s) : structuredClone(s));
+  }
+  let sessions = [...byId.values()];
+  // Duplikate mit anderer ID (gleicher Tag, Start < 1 min auseinander) – z. B. doppelter Import
+  sessions.sort((a, b) => a.startedAt - b.startedAt);
+  sessions = sessions.filter((s, i) => !sessions.some((o, j) => j !== i && o.id !== s.id && o.date === s.date && Math.abs(o.startedAt - s.startedAt) < 60_000 && (doneSets(o) > doneSets(s) || (doneSets(o) === doneSets(s) && o.id < s.id))));
+  // höchstens ein laufendes Training
+  const active = sessions.filter((s) => s.status === 'active').sort((a, b) => lastActivity(b) - lastActivity(a));
+  for (const s of active.slice(1)) {
+    if (!doneSets(s)) {
+      sessions = sessions.filter((x) => x.id !== s.id);
+      continue;
+    }
+    s.status = 'done';
+    s.endedAt = lastActivity(s);
+    s.exercises = s.exercises.map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) })).filter((e) => e.sets.length || e.skipped);
+  }
+  d.sessions = sessions.sort((a, b) => a.startedAt - b.startedAt);
+
+  // Körperdaten: per ID; gleicher Tag mit anderer ID → Eintrag des neueren Stands
+  const body = new Map<string, AppData['body'][number]>();
+  for (const b of [...(older.body ?? []), ...(newer.body ?? [])]) {
+    if (!alive(b.id)) continue;
+    for (const [k, v] of body) if (v.date === b.date && k !== b.id) body.delete(k);
+    body.set(b.id, structuredClone(b));
+  }
+  d.body = [...body.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+
+  // Aktivitäten
+  const acts = new Map<string, NonNullable<AppData['activities']>[number]>();
+  for (const a of [...(older.activities ?? []), ...(newer.activities ?? [])]) if (alive(a.id)) acts.set(a.id, structuredClone(a));
+  d.activities = [...acts.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+
+  // Ernährung: Einträge je Tag vereinigen
+  d.nutrition = {};
+  for (const src of [older.nutrition ?? {}, newer.nutrition ?? {}])
+    for (const [day, n] of Object.entries(src)) {
+      const cur = d.nutrition[day] ?? { entries: [], creatine: false };
+      const entries = [...cur.entries];
+      for (const e of n.entries) if (alive(e.id) && !entries.some((x) => x.id === e.id)) entries.push(structuredClone(e));
+      d.nutrition[day] = { entries: entries.filter((e) => alive(e.id)), creatine: cur.creatine || n.creatine, sleep: n.sleep ?? cur.sleep };
+    }
+
+  // Check-ins & Verfügbarkeit: je Tag; bei Konflikt gewinnt der neuere Stand
+  d.checkIns = { ...(older.checkIns ?? {}), ...(newer.checkIns ?? {}) };
+  d.availability = { ...(older.availability ?? {}), ...(newer.availability ?? {}) };
+  d.awayDays = [...new Set([...(newer.awayDays ?? []), ...(older.awayDays ?? [])])].filter((x) => (d.availability[x] ?? 'yes') === 'yes');
+  d.timer = local.timer ?? null; // Pausentimer ist gerätebezogen
+  d.updatedAt = Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0);
+  return d;
+}
+
+/** Inhaltlich gleich? (für „muss hochgeladen werden?“) */
+export function sameContent(a: AppData, b: AppData): boolean {
+  const strip = (x: AppData) => JSON.stringify({ ...x, updatedAt: 0, timer: null, settings: { ...x.settings, supabase: null } });
+  return strip(a) === strip(b);
+}

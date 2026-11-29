@@ -1,4 +1,4 @@
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { adviseExercise } from '../src/engine/progression';
 import type { Session } from '../src/lib/types';
 const d = defaultData();

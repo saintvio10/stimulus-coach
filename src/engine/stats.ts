@@ -22,7 +22,8 @@ export function personalRecords(sessions: Session[]): Map<string, { e1rm: PR; we
     for (const se of s.exercises) {
       for (const set of se.sets) {
         if (!set.done || !set.weight || !set.reps) continue;
-        const est = e1rm(set.weight, set.reps, set.rir);
+        // Rekorde aus tatsächlicher Leistung (ohne RIR-Zuschlag)
+        const est = e1rm(set.weight, set.reps);
         const cur = out.get(se.exerciseId);
         const mk = (kind: PR['kind'], value: number): PR => ({ exerciseId: se.exerciseId, kind, value, weight: set.weight!, reps: set.reps!, date: s.date });
         if (!cur) out.set(se.exerciseId, { e1rm: mk('e1rm', est), weight: mk('weight', set.weight) });
@@ -45,8 +46,8 @@ export function detectPRs(session: Session, history: Session[], exercises: Exerc
     const done = se.sets.filter((x) => x.done && x.weight && x.reps);
     if (!done.length) continue;
     const prev = before.get(se.exerciseId);
-    const bestSet = done.reduce((b, x) => (e1rm(x.weight!, x.reps!, x.rir) > e1rm(b.weight!, b.reps!, b.rir) ? x : b));
-    const est = e1rm(bestSet.weight!, bestSet.reps!, bestSet.rir);
+    const bestSet = done.reduce((b, x) => (e1rm(x.weight!, x.reps!) > e1rm(b.weight!, b.reps!) ? x : b));
+    const est = e1rm(bestSet.weight!, bestSet.reps!);
     const maxW = Math.max(...done.map((x) => x.weight!));
     if (!prev) continue; // erstes Mal = kein Rekord
     if (maxW > prev.weight.value) out.push(`${name.get(se.exerciseId)}: neues Höchstgewicht ${fmtNum(maxW)} kg`);
@@ -145,53 +146,90 @@ export function weeklyBuckets(sessions: Session[], range: RangeKey, today = date
 }
 
 /** Lineare Regression Gewicht ~ Zeit, kg pro Woche */
-export function weightTrend(data: AppData, days = 21, today = dateKey()) {
+/**
+ * Gewichtstrend als robuste Steigung (Theil-Sen: Median aller Paar-Steigungen) – einzelne Ausreißer
+ * (Wasser, Salz, späte Mahlzeit) verschieben ihn kaum, anders als eine einfache Regression.
+ * `since`: nur Messungen ab diesem Datum (z. B. nach einer Kalorienänderung).
+ */
+export function weightTrend(data: AppData, days = 21, today = dateKey(), since?: string) {
+  const from = parseKey(today).getTime() - days * DAY;
   const pts = data.body
-    .filter((b) => b.weight && parseKey(b.date).getTime() >= parseKey(today).getTime() - days * DAY)
-    .map((b) => ({ x: parseKey(b.date).getTime() / DAY, y: b.weight! }));
+    .filter((b) => b.weight && parseKey(b.date).getTime() >= from && b.date <= today && (!since || b.date >= since))
+    .map((b) => ({ x: parseKey(b.date).getTime() / DAY, y: b.weight! }))
+    .sort((a, b) => a.x - b.x);
   if (pts.length < 3) return null;
   const span = pts[pts.length - 1].x - pts[0].x;
   if (span < 10) return null;
-  const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
+  const slopes: number[] = [];
+  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) if (pts[j].x - pts[i].x >= 1) slopes.push((pts[j].y - pts[i].y) / (pts[j].x - pts[i].x));
+  if (!slopes.length) return null;
+  slopes.sort((a, b) => a - b);
+  const slopeDay = slopes.length % 2 ? slopes[(slopes.length - 1) / 2] : (slopes[slopes.length / 2 - 1] + slopes[slopes.length / 2]) / 2;
   const my = pts.reduce((a, p) => a + p.y, 0) / pts.length;
-  const num = pts.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0);
-  const den = pts.reduce((a, p) => a + (p.x - mx) ** 2, 0);
-  const slopeDay = den ? num / den : 0;
   return { perWeek: slopeDay * 7, pctPerWeek: ((slopeDay * 7) / my) * 100, mean: my, n: pts.length, span };
 }
 
-export function calorieAdvice(data: AppData) {
-  const tr = weightTrend(data);
-  if (!tr)
+/**
+ * Zielkorridor der Gewichtszunahme (% Körpergewicht/Woche) im Aufbau:
+ * Einsteiger/Fortgeschrittene 0,25–0,5 %, Erfahrene am unteren Ende (Iraki et al. 2019: ~10–20 % Überschuss,
+ * Erfahrene konservativer). Die Grenze für Erfahrene (0,1–0,3 %) ist eine Modellannahme der App.
+ */
+export function gainCorridor(exp: AppData['profile']['experience'] | undefined): [number, number] {
+  return exp === 'advanced' ? [0.1, 0.3] : [0.25, 0.5];
+}
+
+/** Mindestabstand zwischen zwei Kalorienänderungen und Mindest-Datenbasis */
+export const KCAL_MIN_DAYS = 14;
+export const KCAL_MIN_POINTS = 6;
+
+export function calorieAdvice(data: AppData, today = dateKey()) {
+  const [lo, hi] = gainCorridor(data.profile.experience);
+  const changed = data.settings.kcalChangedOn;
+  const sinceChange = changed ? Math.round((parseKey(today).getTime() - parseKey(changed).getTime()) / DAY) : Infinity;
+  // Nach einer Änderung nur Messungen danach werten (das Gewicht reagiert verzögert) und mind. 14 Tage abwarten
+  const tr = weightTrend(data, 28, today, changed && sinceChange < 28 ? changed : undefined);
+  const corridorTxt = `${fmtNum(lo, 2)}–${fmtNum(hi, 2)} %/Woche`;
+  if (!tr || tr.n < KCAL_MIN_POINTS || tr.span < KCAL_MIN_DAYS || sinceChange < KCAL_MIN_DAYS)
     return {
       status: 'unknown' as const,
-      title: 'Noch zu wenige Daten',
-      text: 'Trage mindestens 3 Körpergewichtsmessungen über ≥ 10 Tage ein (am besten morgens nüchtern). Danach berechnet die App einen Trend.',
+      title: sinceChange < KCAL_MIN_DAYS ? 'Neues Ziel wirkt noch' : 'Noch zu wenige Daten',
+      text:
+        sinceChange < KCAL_MIN_DAYS
+          ? `Dein Kalorienziel wurde vor ${sinceChange} Tagen angepasst. Das Gewicht reagiert verzögert – die nächste Bewertung kommt frühestens nach ${KCAL_MIN_DAYS} Tagen mit neuen Messungen.`
+          : `Für eine verlässliche Empfehlung braucht die App mind. ${KCAL_MIN_POINTS} Messungen über ≥ ${KCAL_MIN_DAYS} Tage (am besten morgens nüchtern, gern täglich). Einzelne Messungen schwanken um ±1 kg durch Wasser und Salz.`,
       delta: 0,
-      trend: null,
+      trend: tr,
     };
   const pct = tr.pctPerWeek;
-  // Fortgeschrittene: langsame Zunahme ~0,1–0,3 % Körpergewicht pro Woche (praktische Empfehlung)
-  if (pct < 0.1)
+  const w = tr.mean;
+  // Größe der Anpassung aus der Abweichung zur Korridormitte: 1 kg Körpermasse ≈ 7700 kcal (grobe Näherung), gerundet,
+  // begrenzt auf 100–250 kcal pro Schritt – lieber in kleinen Schritten nachsteuern als pendeln
+  const step = (devPct: number) => Math.round(Math.min(250, Math.max(100, ((Math.abs(devPct) / 100) * w * 7700) / 7)) / 50) * 50;
+  const mid = (lo + hi) / 2;
+  if (pct < lo - 0.05) {
+    const d = step(mid - pct);
     return {
       status: 'low' as const,
       title: 'Zunahme zu langsam',
-      text: `Trend ${fmtNum(tr.perWeek, 2)} kg/Woche (${fmtNum(pct, 2)} %). Für Muskelaufbau mit minimalem Fettzuwachs werden ~0,1–0,3 %/Woche angepeilt. Empfehlung: +150–200 kcal pro Tag.`,
-      delta: 175,
+      text: `Trend ${fmtNum(tr.perWeek, 2)} kg/Woche (${fmtNum(pct, 2)} %, aus ${tr.n} Messungen über ${Math.round(tr.span)} Tage). Zielkorridor für dein Trainingsniveau: ${corridorTxt}. Empfehlung: +${d} kcal pro Tag, dann ${KCAL_MIN_DAYS} Tage beobachten.`,
+      delta: d,
       trend: tr,
     };
-  if (pct > 0.35)
+  }
+  if (pct > hi + 0.05) {
+    const d = step(pct - mid);
     return {
       status: 'high' as const,
       title: 'Zunahme recht schnell',
-      text: `Trend +${fmtNum(tr.perWeek, 2)} kg/Woche (${fmtNum(pct, 2)} %). Größere Überschüsse erhöhen vor allem den Fettzuwachs. Empfehlung: −150 kcal pro Tag.`,
-      delta: -150,
+      text: `Trend +${fmtNum(tr.perWeek, 2)} kg/Woche (${fmtNum(pct, 2)} %, aus ${tr.n} Messungen über ${Math.round(tr.span)} Tage). Zielkorridor: ${corridorTxt} – darüber steigt vor allem der Fettanteil. Empfehlung: −${d} kcal pro Tag, dann ${KCAL_MIN_DAYS} Tage beobachten.`,
+      delta: -d,
       trend: tr,
     };
+  }
   return {
     status: 'ok' as const,
     title: 'Im Zielkorridor',
-    text: `Trend +${fmtNum(tr.perWeek, 2)} kg/Woche (${fmtNum(pct, 2)} %) – passt zu einem moderaten Aufbau. Kalorien beibehalten.`,
+    text: `Trend ${pct >= 0 ? '+' : ''}${fmtNum(tr.perWeek, 2)} kg/Woche (${fmtNum(pct, 2)} %) – passt zum Korridor ${corridorTxt}. Kalorien beibehalten.`,
     delta: 0,
     trend: tr,
   };

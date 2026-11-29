@@ -2,6 +2,7 @@ import { readinessScore } from './readiness';
 import type { CheckIn, Exercise, ProgressionAdvice, Session, SetLog, Settings } from '../lib/types';
 import { e1rm, fmtNum, fmtShortDay, nextWeight, prevWeight, weightSteps } from '../lib/utils';
 import { DEFAULT_EXERCISES } from '../data/exercises';
+import { confirmedRir } from './style';
 
 export interface Exposure {
   date: string;
@@ -34,8 +35,12 @@ export function exposures(exerciseId: string, sessions: Session[]): Exposure[] {
   return out.sort((a, b) => b.t - a.t);
 }
 
-export function bestE1rm(sets: SetLog[]): number {
-  return sets.reduce((b, s) => Math.max(b, e1rm(s.weight ?? 0, s.reps ?? 0, s.rir)), 0);
+/**
+ * Beste e1RM-Schätzung einer Einheit. RIR fließt nur ein, wenn er bestätigt wurde (aktiv gewählt, MV, Versagen) –
+ * ein vorausgefüllter, unveränderter Wert ist unbekannt und würde die Leistung künstlich erhöhen.
+ */
+export function bestE1rm(sets: SetLog[], targetRir?: number): number {
+  return sets.reduce((b, s) => Math.max(b, e1rm(s.weight ?? 0, s.reps ?? 0, targetRir == null ? s.rir : confirmedRir(s, targetRir))), 0);
 }
 
 /** Arbeitsgewicht = häufigstes (bei Gleichstand höchstes) Gewicht der erledigten Sätze */
@@ -121,7 +126,8 @@ function adviseExerciseCore(
   const w = workingWeight(last.sets);
   const atW = last.sets.filter((s) => s.weight === w);
   const reps = atW.map((s) => s.reps ?? 0);
-  const rirs = atW.map((s) => s.rir).filter((r): r is number => r != null);
+  // nur bestätigte RIR-Angaben – vorausgefüllte Werte sind „unbekannt“ (nicht Versagen, nicht Reserve)
+  const rirs = atW.map((s) => confirmedRir(s, last.targetRir)).filter((r): r is number => r != null);
   const avgRir = rirs.length ? rirs.reduce((a, b) => a + b, 0) / rirs.length : null;
   const res: ProgressionAdvice = { ...base, from: { sessionId: last.sessionId, uid: last.uid }, lastWeight: w, lastReps: last.sets.map((s) => s.reps ?? 0), lastDate: last.date, weight: w };
 
@@ -276,7 +282,7 @@ function adviseExerciseCore(
 
   // Stagnations- und Leistungsabfall-Erkennung über e1RM
   // Stagnation nie aus einem einzelnen schwachen Tag ableiten: solche Einheiten zählen nicht
-  const series = hist.filter((h) => !(h.warmup === 'hard' || h.declineReason === 'dayform' || (readinessScore(ctx.checkIns[h.date]) ?? 100) < 45)).slice(0, 4).map((h) => bestE1rm(h.sets));
+  const series = hist.filter((h) => !(h.warmup === 'hard' || h.declineReason === 'dayform' || (readinessScore(ctx.checkIns[h.date]) ?? 100) < 45)).slice(0, 4).map((h) => bestE1rm(h.sets, h.targetRir));
   // Am schwersten verfügbaren Gewicht mit allen Sätzen am oberen Ende begrenzt das Equipment, nicht die Erholung → keine „Stagnation“
   const equipmentCap = res.type === 'extend' && nextWeight(w, ex, ctx.settings) <= w;
   if (series.length >= 3 && !equipmentCap) {

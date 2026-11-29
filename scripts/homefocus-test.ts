@@ -1,5 +1,5 @@
 // Training ohne Gym: Muskelgruppen einzeln wählbar, passend zu Historie, Wochenziel und den nächsten Einheiten
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { buildPlan, planHome, planHomeWithNext } from '../src/engine/planner';
 import { focusGroups, focusLabel, focusMuscles } from '../src/engine/homeFocus';
 import { focusStatus } from '../src/engine/homeFocus';

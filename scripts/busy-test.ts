@@ -2,7 +2,8 @@
 // @ts-expect-error – Node-Typen sind im Projekt nicht installiert
 import { readFileSync, existsSync } from 'node:fs';
 import { parseExport } from '../src/lib/merge';
-import { defaultData, migrate } from '../src/lib/store';
+import { migrate } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { busyAlternatives } from '../src/engine/alternatives';
 import type { AppData, Session, SetLog } from '../src/lib/types';
 import { uid } from '../src/lib/utils';

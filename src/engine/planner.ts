@@ -1,6 +1,6 @@
 import { JOINT_LABEL, painConflict } from './joints';
 import { REGION_LABEL } from '../data/exercises';
-import { MUSCLE, MUSCLE_IDS, priorityWeight, weeklyTarget, GROUP_LABEL, frequencyFactor } from '../lib/muscles';
+import { MUSCLE, MUSCLE_IDS, priorityWeight, weeklyTarget, GROUP_LABEL, frequencyFactor, isTopPriority, prioText, allEqualPriority, topGroupsLabel } from '../lib/muscles';
 import type { AppData, Exercise, HomeFocusValue, MuscleId, ProgressionAdvice, Session } from '../lib/types';
 import { focusLabel, focusMuscles } from './homeFocus';
 import { DAY, HOUR, addDays, clamp, dateKey, diffDays, endOfWeek, fmtDate, fmtNum, parseKey, relDayLabel, startOfWeek, weekdayOf, minutesFor, fmtMin, homeFeasible } from '../lib/utils';
@@ -9,6 +9,8 @@ import { ACTIVITY_TYPES, activityLoad, activityMuscles, allEvents } from './acti
 import { adviseExercise, exposures, bestE1rm, maxedOut } from './progression';
 import { readinessAdjust, readinessScore } from './readiness';
 import { timeEstimator } from './timing';
+import { exerciseStyle, styleTarget } from './style';
+import { learnedRest } from './rest';
 
 // ───────────────────────── Vorlagen (Masken) ─────────────────────────
 
@@ -198,7 +200,7 @@ function scoreMuscles(
   for (const m of MUSCLE_IDS) {
     const st = states[m];
     const target = personalTarget(data, m, sessionsPerWeek);
-    const prio = priorityWeight(m, data.profile.priorities);
+    const prio = priorityWeight(m, data.profile);
     const need7 = clamp(1 - (carry ? carry[m] ?? 0 : st.vol7) / target, 0, 1);
     const need14 = clamp(1 - st.vol14 / (2 * target), 0, 1);
     const need = 0.6 * need7 + 0.4 * need14;
@@ -350,7 +352,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
   const progressing = new Set<string>();
   for (const e of candidates) {
     const h = exposures(e.id, data.sessions);
-    if (h.length >= 2 && bestE1rm(h[0].sets) > bestE1rm(h[1].sets) * 1.005) progressing.add(e.id);
+    if (h.length >= 2 && bestE1rm(h[0].sets, h[0].targetRir) > bestE1rm(h[1].sets, h[1].targetRir) * 1.005) progressing.add(e.id);
   }
   /** Modellregel (Schwellen anpassbar): nur sanfter Ausgleich, wenn ein Bereich deutlich länger nicht dran war */
   const regionFactor = (ex: Exercise) => {
@@ -391,7 +393,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
   // Zusatzsätze (4./5.) nur gezielt (Modellregel, s. Pelland 2025: mehr Wochensätze → mehr Wachstum, aber abnehmend;
   // kein belegtes Optimum pro Übung): Standard 3 Sätze; ein weiterer nur, wenn der Muskel zu deinen Top-2-Prioritäten zählt
   // (bis ~110 % Wochenziel) oder ihm im 7-Tage-Fenster sonst noch Sätze fehlen.
-  const isTop2 = (m: MuscleId) => MUSCLE[m].group != null && data.profile.priorities.indexOf(MUSCLE[m].group!) >= 0 && data.profile.priorities.indexOf(MUSCLE[m].group!) < 2;
+  const isTop2 = (m: MuscleId) => isTopPriority(MUSCLE[m].group, data.profile);
   const extraBlock = (m: MuscleId): string | null => {
     if (o.noExtra?.has(m)) return 'Wochenziel wird im 7-Tage-Fenster schon mit 3 Sätzen je Übung erreicht';
     const have = (carry[m] ?? 0) + sSets[m];
@@ -409,7 +411,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
   // ── Grundabdeckung bei seltenen Terminen (Modellregel): Ist heute der einzige sichere Termin im 7-Tage-Fenster,
   // bekommen Ziehen, Drücken, Quadrizeps und Beinbeuger zuerst je eine Übung mit 2 Sätzen – sofern der Muskel erholt ist,
   // sein Wochenziel noch offen ist und die Übung ins Zeitbudget passt. Danach verteilt die normale Bewertung
-  // (Priorität × Bedarf pro Minute) die restliche Zeit, v. a. auf deine Armprioritäten. Nichts wird über das Budget hinaus erzwungen.
+  // (Priorität × Bedarf pro Minute) die restliche Zeit, v. a. auf deine Prioritäten. Nichts wird über das Budget hinaus erzwungen.
   const covered: string[] = [];
   const missing: { label: string; why: string; min?: number }[] = [];
   // Sehr kurze Einheiten (< 45 min): Grundabdeckung nutzt höchstens ~60 % der Zeit, damit deine Top-Prioritäten nicht ganz fehlen
@@ -482,9 +484,8 @@ export function buildSession(o: BuildOpts): PlannedSession {
           apply: () => {
             if (it.sets >= 3) {
               const m = it.ex.primary;
-              const rank = data.profile.priorities.indexOf(MUSCLE[m].group!) + 1;
               it.why4 = isTop2(m)
-                ? `${it.sets + 1}. Satz: ${MUSCLE[m].label} ist Priorität ${rank} und liegt im 7-Tage-Fenster bei ${fmtNum((carry[m] ?? 0) + sSets[m])}/${fmtNum(scores[m].target)} Sätzen.`
+                ? `${it.sets + 1}. Satz: ${MUSCLE[m].label} ist ${prioText(MUSCLE[m].group, data.profile)} und liegt im 7-Tage-Fenster bei ${fmtNum((carry[m] ?? 0) + sSets[m])}/${fmtNum(scores[m].target)} Sätzen.`
                 : `${it.sets + 1}. Satz: ${MUSCLE[m].label} fehlen im 7-Tage-Fenster sonst noch Sätze (${fmtNum((carry[m] ?? 0) + sSets[m])}/${fmtNum(scores[m].target)}).`;
             }
             it.sets += 1;
@@ -528,8 +529,8 @@ export function buildSession(o: BuildOpts): PlannedSession {
             : 1;
         // Ganzkörper: erste Übung einer noch fehlenden Muskelgruppe bevorzugen (Abdeckung vor Tiefe; Beine ab 45 min) – Modellregel
         const grp = GROUP_OF[ex.primary];
-        // Top-2-Prioritäten (bei dir Bizeps/Trizeps) bekommen eine eigene Übung bevorzugt, auch wenn Zugübungen sie schon indirekt treffen
-        const top2 = (m: MuscleId) => MUSCLE[m].group != null && data.profile.priorities.indexOf(MUSCLE[m].group!) < 2;
+        // Top-Prioritäten (z. B. Bizeps/Trizeps, falls so gewählt) bekommen eine eigene Übung bevorzugt, auch wenn Zugübungen sie schon indirekt treffen
+        const top2 = (m: MuscleId) => isTopPriority(MUSCLE[m].group, data.profile);
         const COVER: Record<string, number> = { chest: 1.6, back: 1.6, legs: o.minutes >= 45 ? 1.6 : 1, biceps: top2('biceps') ? 1.9 : 1.4, triceps: top2('triceps') ? 1.9 : 1.4, shoulders: o.minutes >= 60 ? 1.2 : 1 };
         const coverage = isFull && grp && !items.some((i) => GROUP_OF[i.ex.primary] === grp) ? COVER[grp] ?? 1 : 1;
         const ratio = (v / t) * varietyBonus * coverage;
@@ -556,23 +557,37 @@ export function buildSession(o: BuildOpts): PlannedSession {
   const planned: PlannedExercise[] = items.map((it) => {
     const st = states[it.ex.primary];
     const tgt = scores[it.ex.primary].target;
-    const advice = adviseExercise(it.ex, data.sessions, {
-      settings: data.settings,
-      checkIns: data.checkIns,
-      volumeRatio: tgt ? st.vol7 / tgt : undefined,
-    });
-    const sets = Math.max(2, it.sets + advice.setDelta);
+    // Trainingsstil der Übung (bestätigte RIR-Angaben, neuere stärker gewichtet) bestimmt das Ziel-RIR
+    const style = styleTarget(it.ex, it.ex.targetRir, exerciseStyle(it.ex.id, data.sessions));
+    const advice = adviseExercise(
+      it.ex,
+      data.sessions,
+      {
+        settings: data.settings,
+        checkIns: data.checkIns,
+        volumeRatio: tgt ? st.vol7 / tgt : undefined,
+      },
+      undefined,
+      undefined,
+      style.targetRir,
+    );
+    // Keine Doppel-Entlastung: wurde das Wochenvolumen dieses Muskels in den letzten 14 Tagen schon gesenkt,
+    // entfällt der zusätzliche −1 Satz der Übungs-Entlastung (Gewicht/RIR-Anpassung bleibt).
+    const va = data.volumeAdjust?.[it.ex.primary];
+    const volCut = !!va?.changedOn && (va.change ?? 0) < 0 && diffDays(o.today ?? dateKey(at), va.changedOn) <= 14;
+    const setDelta = volCut && advice.setDelta < 0 ? 0 : advice.setDelta;
+    const sets = Math.max(2, it.sets + setDelta);
     const pm = it.ex.primary;
     const capTxt = MUSCLE[pm].sessionCap;
     const setsReason = MUSCLE[pm].indirectOnly
       ? `${sets} Arbeitssätze: Mehrgelenksübung, deckt ${Object.keys(it.ex.muscles).length} Muskeln ab.`
-      : `${sets} Arbeitssätze geplant. Begründung: ${MUSCLE[pm].label} steht bei ${fmtNum(st.vol7)}/${fmtNum(tgt)} Sätzen in 7 Tagen, heute plant die App ${fmtNum(sDirect[pm])} direkte Sätze dafür${sSets[pm] - sDirect[pm] >= 0.5 ? ` (+~${fmtNum(sSets[pm] - sDirect[pm])} indirekt aus anderen Übungen)` : ''}. Pro Einheit höchstens ~${capTxt} direkte Sätze für diesen Muskel – Modellregel, weil der Zusatznutzen pro Satz abnimmt (Pelland 2026); die genaue Grenze ist individuell.${sets >= 4 && it.why4 ? ` ${it.why4}` : sets <= 3 && it.sets <= 3 ? ' Standard 3 Sätze: ein 4. Satz nur bei Top-Priorität oder wenn dem Muskel sonst Wochensätze fehlen (Modellregel).' : ''}${advice.setDelta < 0 ? ' −1 Satz wegen Stagnation/Ermüdung (Modellregel).' : ''}`;
-    const targetRir = it.ex.targetRir + radj.rir + advice.rirDelta;
+      : `${sets} Arbeitssätze geplant. Begründung: ${MUSCLE[pm].label} steht bei ${fmtNum(st.vol7)}/${fmtNum(tgt)} Sätzen in 7 Tagen, heute plant die App ${fmtNum(sDirect[pm])} direkte Sätze dafür${sSets[pm] - sDirect[pm] >= 0.5 ? ` (+~${fmtNum(sSets[pm] - sDirect[pm])} indirekt aus anderen Übungen)` : ''}. Pro Einheit höchstens ~${capTxt} direkte Sätze für diesen Muskel – Modellregel, weil der Zusatznutzen pro Satz abnimmt (Pelland 2026); die genaue Grenze ist individuell.${sets >= 4 && it.why4 ? ` ${it.why4}` : sets <= 3 && it.sets <= 3 ? ' Standard 3 Sätze: ein 4. Satz nur bei Top-Priorität oder wenn dem Muskel sonst Wochensätze fehlen (Modellregel).' : ''}${setDelta < 0 ? ' −1 Satz wegen Stagnation/Ermüdung (Modellregel).' : volCut && advice.setDelta < 0 ? ' Kein zusätzlicher Satz weniger: das Wochenvolumen wurde kürzlich schon gesenkt.' : ''}`;
+    const targetRir = style.targetRir + radj.rir + advice.rirDelta;
     const sc = scores[it.ex.primary];
     const parts: string[] = [];
     if (!MUSCLE[it.ex.primary].indirectOnly) {
-      const rank = data.profile.priorities.indexOf(MUSCLE[it.ex.primary].group!) + 1;
-      parts.push(`${MUSCLE[it.ex.primary].label}: Priorität ${rank}, 7 Tage ${fmtNum(st.vol7)}/${fmtNum(sc.target)} Sätze, ${recoveryInfo(st, at).short} (Schätzung)`);
+      const pt = prioText(MUSCLE[it.ex.primary].group, data.profile);
+      parts.push(`${MUSCLE[it.ex.primary].label}: ${pt ? `${pt}, ` : ''}7 Tage ${fmtNum(st.vol7)}/${fmtNum(sc.target)} Sätze, ${recoveryInfo(st, at).short} (Schätzung)`);
     } else {
       parts.push(`Mehrgelenkig: trainiert ${Object.keys(it.ex.muscles).map((m) => MUSCLE[m as MuscleId].short).join(', ')}`);
     }
@@ -582,7 +597,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
     // Kurze, verständliche Begründung „Warum genau diese Übung?“
     const mates = items.filter((x) => x.ex.primary === it.ex.primary);
     const pos = mates.indexOf(it);
-    const rankTxt = MUSCLE[pm].group ? `Priorität ${data.profile.priorities.indexOf(MUSCLE[pm].group!) + 1}` : '';
+    const rankTxt = prioText(MUSCLE[pm].group, data.profile);
     const whyParts: string[] = [];
     if (MUSCLE[pm].indirectOnly) whyParts.push('Mehrgelenksübung, die mehrere Muskeln gleichzeitig trifft.');
     else if (pos === 1) {
@@ -603,6 +618,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
     if (sc.neglect > 0.2) whyParts.push(`Seit ${sc.daysSince == null ? 'langem' : Math.round(sc.daysSince) + ' Tagen'} kein direkter Reiz – wird nachgeholt.`);
     else if (history.has(it.ex.id)) whyParts.push('Bekannte Übung – dein Fortschritt bleibt direkt vergleichbar.');
     if (advice.rangeNote) whyParts.push(advice.rangeNote);
+    if (style.note) whyParts.push(style.note);
     return {
       why: whyParts.join(' '),
       exerciseId: it.ex.id,
@@ -624,7 +640,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
   const exById = new Map(data.exercises.map((e) => [e.id, e]));
   const orderKey = (p: PlannedExercise) => {
     const ex = exById.get(p.exerciseId)!;
-    const pw = priorityWeight(ex.primary, data.profile.priorities);
+    const pw = priorityWeight(ex.primary, data.profile);
     const last = ex.primary === 'abs' || ex.primary === 'calves' ? -2 : 0;
     if (data.settings.orderMode === 'compound') return (ex.compound ? 2 : 0) + pw + last;
     // Prioritäts-Modus: Prioritätsmuskeln zuerst; schwere Mehrgelenksübungen für Beine trotzdem früh,
@@ -633,7 +649,11 @@ export function buildSession(o: BuildOpts): PlannedSession {
   };
   planned.sort((a, b) => orderKey(b) - orderKey(a));
   if (data.settings.orderMode !== 'compound' && planned.length >= 3)
-    reasonsPre.push('Reihenfolge: deine Prioritäten zuerst (Arme, dann Brust/Rücken), solange du frisch bist; schwere Beinübungen vor kleinen Isolationsübungen, damit sie nicht ermüdet ausgeführt werden; Bauch/Waden zum Schluss.');
+    reasonsPre.push(
+      allEqualPriority(data.profile)
+        ? 'Reihenfolge: alle Muskelgruppen sind dir gleich wichtig – Mehrgelenksübungen und schwere Beinübungen zuerst, solange du frisch bist; Isolation danach, Bauch/Waden zum Schluss.'
+        : `Reihenfolge: deine Prioritäten zuerst (${topGroupsLabel(data.profile)}), solange du frisch bist; schwere Beinübungen vor kleinen Isolationsübungen, damit sie nicht ermüdet ausgeführt werden; Bauch/Waden zum Schluss.`,
+    );
 
   // Supersätze im Zeitmodus
   if (short) {
@@ -721,31 +741,27 @@ export function buildSession(o: BuildOpts): PlannedSession {
     decisions.push({ muscle: m, status, sets, score: sc.score, recovery: st.recovery, vol7: st.vol7, target: sc.target, reason });
   }
 
-  // Pausen anhand von Belastung und Leistungsverlauf verlängern – freie Zeit macht es nur möglich, sie ist nicht der Grund.
-  // Kriterien (Modellregel): Wdh. fielen in der letzten Einheit bei gleichem Gewicht um ≥ 3, oder ≥ 2 Sätze am Versagen.
+  // Individuelle Pausen aus deinem Verlauf (learnedRest): länger, wenn die Wdh. trotz eingehaltener Pause stark fallen,
+  // kürzer, wenn du regelmäßig kürzer pausierst und die Wdh. hältst. Versagen allein ist kein Grund (keine Doppelzählung
+  // mit der Satzpause); freie Zeit macht eine Verlängerung nur möglich, sie ist nicht der Grund.
   const reasons: string[] = [...reasonsPre];
   let slack = budget - planned.reduce((a, p) => a + p.minutes, 0);
   for (const p of planned) {
     const ex = data.exercises.find((e) => e.id === p.exerciseId);
-    const lastExp = ex ? exposures(ex.id, data.sessions)[0] : undefined;
-    if (!ex || !lastExp) continue;
-    const w0 = lastExp.sets[0]?.weight;
-    const same = lastExp.sets.filter((x) => x.weight === w0).map((x) => x.reps ?? 0);
-    const drop = same.length >= 2 ? same[0] - Math.min(...same.slice(1)) : 0;
-    const failures = lastExp.sets.filter((x) => x.failure || x.rir === 0).length;
-    if (drop < 3 && failures < 2) continue;
-    const capRest = ex.compound ? 240 : 180;
-    const extra = Math.min(30, capRest - p.restSec);
+    if (!ex || p.superset) continue;
+    const lr = learnedRest(ex, data.sessions);
+    const extra = lr.sec - p.restSec;
+    if (!extra || !lr.reason) continue;
     const cost = (p.sets * extra) / 60;
-    if (extra <= 0) continue;
-    if (cost > slack) {
-      reasons.push(`${ex.name}: längere Pausen wären sinnvoll (${drop >= 3 ? `Wdh. fielen zuletzt von ${same[0]} auf ${Math.min(...same.slice(1))}` : `${failures} Sätze am Versagen`}), passen aber nicht ins Zeitbudget.`);
+    if (extra > 0 && cost > slack) {
+      reasons.push(`${ex.name}: längere Pausen wären sinnvoll (${lr.reason.split(' – ')[0]}), passen aber nicht ins Zeitbudget.`);
       continue;
     }
-    p.restSec += extra;
+    const before = p.restSec;
+    p.restSec = lr.sec;
     p.minutes += cost;
     slack -= cost;
-    const txt = `Pause ${Math.floor(p.restSec / 60)}:${String(p.restSec % 60).padStart(2, '0')} statt ${Math.floor((p.restSec - extra) / 60)}:${String((p.restSec - extra) % 60).padStart(2, '0')} min: ${drop >= 3 ? `Wdh. fielen letztes Mal von ${same[0]} auf ${Math.min(...same.slice(1))}` : `${failures} Sätze waren am Versagen`} – längere Pausen erhalten die Wiederholungsleistung (Schoenfeld 2016). Modellregel, Zeit war vorhanden.`;
+    const txt = `Pause ${Math.floor(p.restSec / 60)}:${String(p.restSec % 60).padStart(2, '0')} statt ${Math.floor(before / 60)}:${String(before % 60).padStart(2, '0')} min: ${lr.reason}`;
     p.why = `${p.why} ${txt}`;
     reasons.push(`${ex.name}: ${txt}`);
   }
@@ -760,9 +776,9 @@ export function buildSession(o: BuildOpts): PlannedSession {
     if (covered.length) parts.push(`Grundabdeckung (einziger sicherer Termin in 7 Tagen): ${covered.join(', ')} zuerst eingeplant, danach deine Prioritäten.`);
     const noTime = missing.filter((x) => x.why === 'passt nicht ins Zeitbudget');
     if (noTime.length)
-      parts.push(`Abstrich: ${noTime.map((x) => x.label).join(', ').replace(/, ([^,]*)$/, ' und $1')} ${noTime.length > 1 ? 'passen' : 'passt'} heute nicht in ${fmtMin(o.minutes)} (~${Math.max(...noTime.map((x) => x.min ?? 0))} min mehr nötig${o.minutes < 45 ? '; bei unter 45 min bekommt die Grundabdeckung nur ~60 % der Zeit, damit deine Armprioritäten nicht ganz fehlen' : ''}) – kommt beim nächsten Termin zuerst dran.`);
+      parts.push(`Abstrich: ${noTime.map((x) => x.label).join(', ').replace(/, ([^,]*)$/, ' und $1')} ${noTime.length > 1 ? 'passen' : 'passt'} heute nicht in ${fmtMin(o.minutes)} (~${Math.max(...noTime.map((x) => x.min ?? 0))} min mehr nötig${o.minutes < 45 ? '; bei unter 45 min bekommt die Grundabdeckung nur ~60 % der Zeit, damit deine Prioritäten nicht ganz fehlen' : ''}) – kommt beim nächsten Termin zuerst dran.`);
     for (const x of missing.filter((y) => y.why !== 'passt nicht ins Zeitbudget')) parts.push(`${x.label}: ${x.why}.`);
-    const top = data.profile.priorities.slice(0, 2).filter((g) => g === 'biceps' || g === 'triceps') as MuscleId[];
+    const top = (['biceps', 'triceps'] as const).filter((g) => isTopPriority(g, data.profile)) as MuscleId[];
     const armsIndirect = top.filter((m) => planned.every((p) => (data.exercises.find((e) => e.id === p.exerciseId)?.muscles[m] ?? 0) < 0.75));
     if (armsIndirect.length && covered.length) parts.push(`${armsIndirect.map((m) => MUSCLE[m].label).join(' und ')} heute nur indirekt – die Zeit reicht nach der Grundabdeckung nicht für eine eigene Übung.`);
     coverageNote = parts.join(' ');
@@ -956,42 +972,65 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
     return ds;
   };
 
+  const restDays: Plan['restDays'] = [];
+  // ───── Limits (gelten in allen Planungsarten, auch „unsicher“) ─────
+  // max. maxConsecutive Trainingstage am Stück (inkl. bereits absolvierter Tage und schwerer Aktivitäten),
+  // max. maxSessionsPerWeek Trainingstage in jedem rollierenden 7-Tage-Fenster. Gezählt werden Tage, nicht Einheiten:
+  // eine zweite Einheit am selben Tag (z. B. „Noch Zeit?“) verlängert weder die Kette noch das Wochenlimit.
+  const maxCons = Math.max(1, data.settings.maxConsecutive || 3);
+  const doneDates = new Set([...countedSessions.map((s) => s.date), ...(data.activities ?? []).filter((a) => activityLoad(a) >= 4).map((a) => a.date)]);
+  const sessionDates = [...new Set(countedSessions.map((s) => s.date))];
+  const cap = Math.max(1, data.settings.maxSessionsPerWeek || 4);
+  /** größte Zahl an Trainingstagen (absolviert + geplant) in irgendeinem 7-Tage-Fenster, das einen geplanten Tag enthält */
+  const worstWindow = (pick: string[]) => {
+    const all = [...new Set([...sessionDates, ...pick])];
+    let worst = { n: 0, from: '', to: '' };
+    // Fenster, die am geplanten Tag enden, zuerst – liest sich in der Begründung natürlicher („Freitag bis heute“)
+    for (const d of pick)
+      for (let k = 6; k >= 0; k--) {
+        const from = addDays(d, -k);
+        const to = addDays(from, 6);
+        const n = all.filter((x) => x >= from && x <= to).length;
+        if (n > worst.n) worst = { n, from, to };
+      }
+    return worst;
+  };
+  /** längste Kette von Trainingstagen um d (absolviert + gewählt + d) */
+  const runAt = (d: string, chosen: string[]) => {
+    const set = new Set([...chosen, ...doneDates, d]);
+    let run = 1;
+    for (let k = 1; set.has(addDays(d, -k)); k++) run++;
+    for (let k = 1; set.has(addDays(d, k)); k++) run++;
+    return run;
+  };
+
   if (opts.forceToday) {
     dates = [today];
   } else if (uncertain) {
-    const first = horizon.find((d) => availOf(d) !== 'no');
+    // Unsichere Woche: nur der nächste mögliche Tag – aber nur, wenn er in die Limits passt
+    const cands = horizon.filter((d) => availOf(d) !== 'no');
+    const first = cands.find((d) => runAt(d, []) <= maxCons && worstWindow([d]).n <= cap);
     if (first) dates = [first];
+    for (const d of cands) {
+      if (d === first || (first && d > first)) break;
+      const run = runAt(d, []);
+      const ww = worstWindow([d]);
+      const t = d === today ? 'Heute' : relDayLabel(d, today).split(',')[0];
+      restDays.push({
+        date: d,
+        kind: run > maxCons ? 'consecutive' : 'cap',
+        reason: `Ruhetag: ${t} wäre ${run > maxCons ? `der ${run}. Trainingstag in Folge (Limit ${maxCons})` : `der ${ww.n}. Trainingstag innerhalb von 7 Tagen (Limit ${cap})`} – absolvierte Einheiten zählen mit.${first ? ` Nächster möglicher Tag: ${relDayLabel(first, today).split(',')[0]}.` : ''}`,
+        noAlternative: !first || undefined,
+      });
+    }
   } else {
     dates = pickWindow(horizon, lastDone ? [lastDone] : []);
     dates2 = [];
   }
 
   // ───── Sinnvolle Ruhetage ─────
-  // Regeln: max. maxConsecutive Trainingstage am Stück (inkl. bereits absolvierter Tage davor),
-  // max. maxSessionsPerWeek Einheiten in den 7 Tagen (inkl. Trainings der letzten Tage im rollierenden Fenster).
-  const restDays: Plan['restDays'] = [];
   if (!opts.forceToday && !uncertain && dates.length >= 1) {
-    const maxCons = Math.max(2, data.settings.maxConsecutive || 3);
-    // Trainingstage (inkl. schwerer Aktivitäten) für die Regel „max. Tage am Stück“
-    const doneDates = new Set([...countedSessions.map((s) => s.date), ...(data.activities ?? []).filter((a) => activityLoad(a) >= 4).map((a) => a.date)]);
-    // Für das Wochenlimit zählen absolvierte Einheiten (Studio + unterwegs)
-    const sessionDates = [...new Set(countedSessions.map((s) => s.date))];
     const recentDone = Array.from({ length: 6 }, (_, i) => addDays(start, -(i + 1))).filter((d) => doneDates.has(d));
-    const cap = Math.max(1, data.settings.maxSessionsPerWeek || 4);
-    /** größte Zahl an Einheiten (absolviert + geplant) in irgendeinem 7-Tage-Fenster, das einen geplanten Tag enthält */
-    const worstWindow = (pick: string[]) => {
-      const all = [...new Set([...sessionDates, ...pick])];
-      let worst = { n: 0, from: '', to: '' };
-      // Fenster, die am geplanten Tag enden, zuerst – liest sich in der Begründung natürlicher („Freitag bis heute“)
-      for (const d of pick)
-        for (let k = 6; k >= 0; k--) {
-          const from = addDays(d, -k);
-          const to = addDays(from, 6);
-          const n = all.filter((x) => x >= from && x <= to).length;
-          if (n > worst.n) worst = { n, from, to };
-        }
-      return worst;
-    };
     const fixedTentative = new Set(dates.filter((d) => tentativeSet.has(d)));
     const preferSet = new Set((data.planOptions.preferDates ?? []).filter((d) => d >= today));
     const n = dates.length;
@@ -1034,14 +1073,6 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
         pick.filter((d) => fixedTentative.has(d)).length * 5;
       if (score > bestScore) (bestScore = score), (best = pick);
     }
-    /** längste Kette von Trainingstagen um d (absolviert + gewählt + d) */
-    const runAt = (d: string, chosen: string[]) => {
-      const set = new Set([...chosen, ...doneDates, d]);
-      let run = 1;
-      for (let k = 1; set.has(addDays(d, -k)); k++) run++;
-      for (let k = 1; set.has(addDays(d, k)); k++) run++;
-      return run;
-    };
     /** frühester Tag nach d, an dem eine Einheit mit beiden Limits vereinbar wäre (nur absolvierte + gewählte Tage zählen) */
     const nextAllowed = (d: string) => {
       for (let k = 1; k <= 14; k++) {
@@ -1070,7 +1101,7 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
       const dayTxt = d === today ? 'Heute' : relDayLabel(d, today).split(',')[0];
       const parts = [
         overRun ? `der ${run}. Trainingstag in Folge (Limit ${maxCons})` : '',
-        overCap ? `die ${ww.n}. Einheit innerhalb von 7 Tagen (${relIn(ww.from)} bis ${relIn(ww.to)}, Limit ${cap})` : '',
+        overCap ? `der ${ww.n}. Trainingstag innerhalb von 7 Tagen (${relIn(ww.from)} bis ${relIn(ww.to)}, Limit ${cap})` : '',
       ].filter(Boolean);
       const limitTxt = `${dayTxt} wäre ${parts.join(' und ')}`;
       const nx = overCap || overRun ? nextAllowed(d) : null;
@@ -1098,7 +1129,7 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
   // Wochenlimit ("Diese Woche nur 1×")
   if (!opts.forceToday && weekCap && weekCap.until >= start) {
     const from = startOfWeek(today);
-    const done = doneSessions.filter((s) => s.date >= from && s.date <= weekCap.until).length;
+    const done = new Set(countedSessions.filter((s) => s.date >= from && s.date <= weekCap.until).map((s) => s.date)).size;
     let remaining = Math.max(0, weekCap.count - done);
     const inWeek = dates.filter((d) => d <= weekCap.until);
     const prefer = [...inWeek].sort((a, b) => (tentativeSet.has(a) ? 1 : 0) - (tentativeSet.has(b) ? 1 : 0) || (a < b ? -1 : 1));
@@ -1202,7 +1233,7 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
       // Begründung auf Einheitsebene
       const focus = best.decisions.filter((x) => x.status === 'focus').map((x) => MUSCLE[x.muscle].short);
       const skippedTired = best.decisions.filter((x) => x.status === 'skipped' && x.reason.startsWith('Noch ermüdet')).map((x) => MUSCLE[x.muscle].short);
-      if (onlySure) best.reasons.unshift('Nur ein fester Termin – die „Vielleicht“-Tage werden nicht fest eingeplant. Darum heute Ganzkörper: erst Grundabdeckung, dann deine Armprioritäten.');
+      if (onlySure) best.reasons.unshift('Nur ein fester Termin – die „Vielleicht“-Tage werden nicht fest eingeplant. Darum heute Ganzkörper: erst Grundabdeckung, dann deine Prioritäten.');
       else if (strat.templates.length > 1) best.reasons.unshift(`„${best.label}“ gewählt: höchster erwarteter Nutzen unter den Optionen ${strat.templates.map((t) => TEMPLATES[t].label).join(', ')}.`);
       if (i >= dates.length) best.reasons.unshift(`Woche 2 (${strategy2.label}): wird bei jedem Training neu berechnet.`);
       if (focus.length) best.reasons.push(`Schwerpunkt: ${focus.join(', ')}.`);
@@ -1250,7 +1281,7 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
   const extraCaps = (plan: PlannedSession[], actual = false, prev?: Map<string, Set<MuscleId>>) => {
     const real = allEvents(data, now).filter((e) => !e.virtual);
     const exM = new Map(data.exercises.map((e) => [e.id, e]));
-    const top2 = (m: MuscleId) => MUSCLE[m].group != null && data.profile.priorities.indexOf(MUSCLE[m].group!) >= 0 && data.profile.priorities.indexOf(MUSCLE[m].group!) < 2;
+    const top2 = (m: MuscleId) => isTopPriority(MUSCLE[m].group, data.profile);
     const baseOf = plan.map((ps) => {
       const out: Partial<Record<MuscleId, number>> = {};
       for (const pe of ps.exercises) {
@@ -1399,9 +1430,13 @@ export function optimalSetsFor(data: AppData, ex: Exercise, sessionId?: string):
   }
   const need = target - st.vol7 - planned;
   const room = MUSCLE[ex.primary].sessionCap - today;
-  const sets = clamp(Math.round(Math.min(need, room)), 2, 4);
+  // Wochenziel schon erreicht oder Tagesgrenze voll → 1 Satz (du wolltest die Übung; mehr bringt kaum Zusatznutzen)
+  const done = need <= 0.5 || room <= 0.5;
+  const sets = done ? 1 : clamp(Math.round(Math.min(need, room)), 2, 4);
   const reason =
-    need <= 1
+    done
+      ? `1 Satz: ${MUSCLE[ex.primary].label} hat ${room <= 0.5 ? `heute schon ~${fmtNum(today)} Sätze (Grenze pro Einheit ~${MUSCLE[ex.primary].sessionCap})` : `das Wochenziel (${fmtNum(target)}) bereits erreicht`} – weitere Sätze bringen kaum Zusatznutzen. Mehr Sätze kannst du jederzeit hinzufügen.`
+      : need <= 1
       ? `${sets} Sätze: ${MUSCLE[ex.primary].label} hat das Wochenziel (${fmtNum(target)}) fast erreicht – Minimum zum Erhalten des Reizes.`
       : `${sets} Sätze optimal: ${MUSCLE[ex.primary].label} braucht diese Woche noch ~${fmtNum(Math.max(0, need))} Sätze, heute sind bereits ${fmtNum(today)} eingeplant (Obergrenze ~${MUSCLE[ex.primary].sessionCap}).`;
   return { sets, reason };
@@ -1410,5 +1445,5 @@ export function optimalSetsFor(data: AppData, ex: Exercise, sessionId?: string):
 /** Persönliches Wochenziel: Basisziel × gelernter Anpassungsfaktor */
 export function personalTarget(data: AppData, m: MuscleId, sessionsPerWeek: number): number {
   const f = data.volumeAdjust?.[m]?.factor ?? 1;
-  return Math.round(weeklyTarget(m, data.profile.priorities, sessionsPerWeek, data.settings) * f * 2) / 2;
+  return Math.round(weeklyTarget(m, data.profile, sessionsPerWeek, data.settings) * f * 2) / 2;
 }

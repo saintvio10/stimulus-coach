@@ -150,25 +150,26 @@ export function computeMuscleState(
   const fatigueEff = fatigue + soreness * 1.2;
   const recovery = Math.round(100 * clamp((F_RED + 0.5 - fatigueEff) / (F_RED + 0.5 - 1.0), 0, 1));
 
-  let color: RecoveryColor;
+  // Eine Regel für Farbe UND geschätzten Zeitpunkt (vorher konnte ein Muskel gelb sein, aber „jetzt erholt“ heißen):
+  // „noch nicht erholt“ = Ermüdung ≥ Grün-Schwelle ODER in den ersten 24 h nach einer nennenswerten Belastung (≥ 0,8).
+  // „Erholt“ heißt hier „wieder normal trainierbar“, nicht „jede Anpassung abgeschlossen“ – Zeitpunkte sind Schätzungen.
   const hoursSince = lastAny == null ? Infinity : (at - lastAny) / HOUR;
+  const notReady = (f: number, h: number) => f >= F_GREEN || (h < 24 && f >= 0.8);
+  let color: RecoveryColor;
   if (lastAny == null || hoursSince > 10 * 24) color = 'gray';
   else if (fatigueEff >= F_RED) color = 'red';
   else if (fatigueEff >= 3) color = 'orange';
-  else if (fatigueEff >= F_GREEN || (hoursSince < 24 && fatigueEff >= 0.8)) color = 'yellow';
+  else if (notReady(fatigueEff, hoursSince)) color = 'yellow';
   else color = 'green';
 
-  // Projektion: wann fällt die Ermüdung unter die "grün"-Schwelle?
+  // Projektion: ab wann gilt der Muskel nach derselben Regel als erholt?
   let readyAt = at;
-  if (fatigueEff >= F_GREEN) {
+  if (notReady(fatigueEff, hoursSince)) {
     const tau = MUSCLE[m].tau;
     for (let h = 1; h <= 24 * 8; h++) {
       const f = fatigue * Math.exp(-h / tau) + soreness * 1.2 * Math.exp(-h / 24);
-      if (f < F_GREEN) {
-        readyAt = at + h * HOUR;
-        break;
-      }
       readyAt = at + h * HOUR;
+      if (!notReady(f, hoursSince + h)) break;
     }
   }
 

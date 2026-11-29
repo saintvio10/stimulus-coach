@@ -1,4 +1,4 @@
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { generateDemo } from '../src/lib/demo';
 import { buildPlan } from '../src/engine/planner';
 import { addDays, dateKey } from '../src/lib/utils';

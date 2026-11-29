@@ -361,7 +361,7 @@ function ExerciseCard({
     // Einseitig: für Fortschritt & Progression zählt der schwächere Arm
     const doneReps = uni ? Math.min(repL ?? advice.repTarget, repR ?? advice.repTarget) : st.reps ?? advice.repTarget;
     const doneRir = st.rir ?? se.targetRir;
-    const rest = restAfterSet(se, doneReps, doneRir, st.failure);
+    const rest = restAfterSet(se, doneReps, doneRir, st.failure, { compound: ex.compound, weight });
     const pr = setPR(s.sessions, session, ex, { id: setId, w: weight ?? 0, reps: doneReps, rir: st.failure ? 0 : doneRir });
     if (pr) setTimeout(() => usePRCelebration.getState().show({ title: pr.title, sub: pr.sub, exercise: ex.name }), 150);
     else {
@@ -373,6 +373,7 @@ function ExerciseCard({
       weight,
       reps: doneReps,
       rir: doneRir,
+      rirSet: st.rirSet ?? false,
       ...(uni ? { repsL: repL ?? advice.repTarget, repsR: repR ?? advice.repTarget } : {}),
     });
     const isLast = idx === se.sets.length - 1;
@@ -810,7 +811,7 @@ function ExerciseCard({
                       {[0, 1, 2, 3, 4].map((r) => (
                         <button
                           key={r}
-                          onClick={() => s.updateSet(session.id, se.uid, st.id, { rir: r, failure: r === 0 ? st.failure : false })}
+                          onClick={() => s.updateSet(session.id, se.uid, st.id, { rir: r, rirSet: true, failure: r === 0 ? st.failure : false })}
                           className={cn('tnum h-9 min-w-9 flex-1 rounded-lg text-[14px] font-semibold', (st.rir ?? se.targetRir) === r ? 'bg-fg text-bg' : 'bg-bg text-muted')}
                         >
                           {r}
@@ -819,7 +820,7 @@ function ExerciseCard({
                       <button
                         aria-label="Muskelversagen"
                         aria-pressed={st.failure}
-                        onClick={() => s.updateSet(session.id, se.uid, st.id, { failure: !st.failure, rir: !st.failure ? 0 : st.rir })}
+                        onClick={() => s.updateSet(session.id, se.uid, st.id, { failure: !st.failure, rir: !st.failure ? 0 : st.rir, rirSet: true })}
                         className={cn('h-9 rounded-lg px-2.5 text-[12px] font-semibold', st.failure ? 'bg-rec-red/20 text-rec-red' : 'bg-bg text-muted')}
                       >
                         MV

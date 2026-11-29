@@ -1,5 +1,5 @@
 // Kürzere/längere Tage: passt sich der Plan an und gleichen die Folgetage aus?
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { buildPlan } from '../src/engine/planner';
 import { MUSCLE } from '../src/lib/muscles';
 import type { AppData } from '../src/lib/types';

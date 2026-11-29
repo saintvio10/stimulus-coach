@@ -95,7 +95,7 @@ export function planTrim(data: AppData, session: Session, minutes: number, now =
       const need = clamp(1 - have / target, 0.15, 1);
       const today = (doneToday[m] ?? 0) + (added[m] ?? 0);
       // Priorität quadratisch: deine Top-Muskeln setzen sich bei knapper Zeit klar durch (Modellregel)
-      v += c * priorityWeight(m, data.profile.priorities) ** 2 * need * (1 / (1 + today / 3)) * (soonFor(m) ? 0.8 : 1);
+      v += c * priorityWeight(m, data.profile) ** 2 * need * (1 / (1 + today / 3)) * (soonFor(m) ? 0.8 : 1);
     }
     // laufende bzw. aktuelle Übung bevorzugt abschließen (du stehst schon am Gerät)
     return v * (it.uid === currentUid ? 1.5 : it.started && it.keep === 0 ? 1.15 : 1);
@@ -111,7 +111,7 @@ export function planTrim(data: AppData, session: Session, minutes: number, now =
   const gaps = gapInfo
     .filter((g) => g.gap)
     // länger vernachlässigte Gruppen (auch in 14 Tagen kaum trainiert) zuerst, sonst nach Priorität
-    .map((g) => ({ g, k: Math.max(...g.muscles.map((m) => priorityWeight(m, data.profile.priorities))) * (g.last14 < 2 ? 1.5 : 1) }))
+    .map((g) => ({ g, k: Math.max(...g.muscles.map((m) => priorityWeight(m, data.profile))) * (g.last14 < 2 ? 1.5 : 1) }))
     .sort((a, b) => b.k - a.k)
     .map((x) => x.g);
   for (const g of gaps) {

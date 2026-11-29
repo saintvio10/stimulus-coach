@@ -61,14 +61,120 @@ export const DEFAULT_PRIORITIES: PriorityGroup[] = [
   'absCalves',
 ];
 
-export function groupRank(group: PriorityGroup | null, priorities: PriorityGroup[]): number {
-  if (!group) return priorities.length + 1;
-  const i = priorities.indexOf(group);
-  return i < 0 ? priorities.length : i;
+/**
+ * Prioritäten: Reihenfolge + optional „gleich wichtig wie darüber“ (priorityTies).
+ * Gleich wichtige Gruppen teilen sich einen Rang = Mittelwert ihrer Positionen. Dadurch bleibt das Gesamtvolumen gleich,
+ * egal ob man eine strenge Reihenfolge oder Gleichstände wählt; nur die Verteilung ändert sich.
+ */
+export type PrioInput = PriorityGroup[] | { priorities: PriorityGroup[]; priorityTies?: PriorityGroup[] };
+
+const prioList = (p: PrioInput) => (Array.isArray(p) ? p : p.priorities);
+const prioTies = (p: PrioInput) => new Set(Array.isArray(p) ? [] : p.priorityTies ?? []);
+
+/** Block (Start, Ende) gleich wichtiger Gruppen um Position i */
+function block(i: number, list: PriorityGroup[], ties: Set<PriorityGroup>): [number, number] {
+  let a = i;
+  while (a > 0 && ties.has(list[a])) a--;
+  let b = i;
+  while (b + 1 < list.length && ties.has(list[b + 1])) b++;
+  return [a, b];
+}
+
+/** effektiver Rang (0 = wichtigste; Gleichstand = mittlere Position des Blocks) */
+export function groupRank(group: PriorityGroup | null, p: PrioInput): number {
+  const list = prioList(p);
+  if (!group) return list.length + 1;
+  const i = list.indexOf(group);
+  if (i < 0) return list.length;
+  const [a, b] = block(i, list, prioTies(p));
+  return (a + b) / 2;
+}
+
+/** Platz für die Anzeige („Priorität 2“): Gleichstände teilen sich denselben Platz */
+export function prioPlace(group: PriorityGroup | null, p: PrioInput): number | null {
+  const list = prioList(p);
+  if (!group) return null;
+  const i = list.indexOf(group);
+  if (i < 0) return null;
+  const ties = prioTies(p);
+  let place = 1;
+  for (let k = 1; k <= i; k++) if (!ties.has(list[k])) place++;
+  return place;
+}
+
+/** alle Gruppen gleich wichtig? */
+export function allEqualPriority(p: PrioInput): boolean {
+  const list = prioList(p);
+  const ties = prioTies(p);
+  return list.slice(1).every((g) => ties.has(g));
+}
+
+/** gehört zu den wichtigsten Gruppen (Rang < 1,5) – bei lauter Gleichständen niemand */
+export function isTopPriority(group: PriorityGroup | null, p: PrioInput): boolean {
+  if (!group || allEqualPriority(p)) return false;
+  return groupRank(group, p) < 1.5;
+}
+
+/**
+ * Gruppe eine Stufe höher/niedriger: aus einem Gleichstand heraus wird sie zur eigenen Stufe direkt über/unter dem Block,
+ * sonst springt sie über die benachbarte Stufe. Übrige Gleichstände bleiben erhalten.
+ */
+export function movePriority(p: { priorities: PriorityGroup[]; priorityTies?: PriorityGroup[] }, g: PriorityGroup, dir: -1 | 1): { priorities: PriorityGroup[]; priorityTies: PriorityGroup[] } {
+  const list = [...p.priorities];
+  const ties = new Set(p.priorityTies ?? []);
+  const i = list.indexOf(g);
+  if (i < 0) return { priorities: list, priorityTies: [...ties] };
+  const [a, b] = block(i, list, ties);
+  // g verlässt seinen Block: war g der Blockanfang, wird der Nachfolger im Block zum neuen Anfang
+  if (a === i && b > i) ties.delete(list[i + 1]);
+  ties.delete(g);
+  list.splice(i, 1);
+  let to: number;
+  if (dir < 0) {
+    if (a < i) to = a; // direkt über den eigenen Block
+    else {
+      if (a === 0) return { priorities: p.priorities, priorityTies: p.priorityTies ?? [] };
+      const [pa] = block(a - 1, list, ties);
+      to = pa;
+    }
+  } else {
+    const bb = b - 1; // Index des Blockendes nach dem Entfernen
+    if (b > i) to = bb + 1; // direkt unter den eigenen Block
+    else {
+      if (i >= list.length) return { priorities: p.priorities, priorityTies: p.priorityTies ?? [] };
+      const [, nb] = block(i, list, ties);
+      to = nb + 1;
+    }
+  }
+  list.splice(to, 0, g);
+  // Gruppe direkt unter g war bisher evtl. „gleich wie darüber“ → bleibt bei ihrem eigenen Block
+  if (to + 1 < list.length && ties.has(list[to + 1]) && (to === 0 || !ties.has(g))) {
+    // Nachfolger gehörte zum Block oberhalb von g → wird Anfang einer eigenen Stufe
+    ties.delete(list[to + 1]);
+    // und der Rest des alten Blocks bleibt mit ihm verbunden (ties der folgenden Mitglieder unverändert)
+  }
+  return { priorities: list, priorityTies: list.filter((x) => ties.has(x)) };
+}
+
+/** Bezeichnung der wichtigsten Stufe, z. B. „Bizeps, Trizeps“ */
+export function topGroupsLabel(p: PrioInput): string {
+  const list = prioList(p);
+  if (!list.length) return '';
+  const [, b] = block(0, list, prioTies(p));
+  // strenge Reihenfolge: die ersten zwei; Gleichstand oben: die gleich wichtigen (max. 3)
+  const n = b === 0 ? Math.min(2, list.length) : Math.min(b + 1, 3);
+  return list.slice(0, n).map((g) => GROUP_LABEL[g]).join(', ');
+}
+
+/** „Priorität 2“ – leer, wenn alle Gruppen gleich wichtig sind */
+export function prioText(group: PriorityGroup | null, p: PrioInput): string {
+  if (!group || allEqualPriority(p)) return '';
+  const n = prioPlace(group, p);
+  return n ? `Priorität ${n}` : '';
 }
 
 /** Prioritätsgewicht 1.0 (Rang 1) bis ~0.5 (Rang 8); nur-indirekte Muskeln 0.3 */
-export function priorityWeight(m: MuscleId, priorities: PriorityGroup[]): number {
+export function priorityWeight(m: MuscleId, priorities: PrioInput): number {
   const meta = MUSCLE[m];
   if (meta.indirectOnly) return 0.3;
   return Math.max(0.45, 1 - groupRank(meta.group, priorities) * 0.07);
@@ -91,7 +197,7 @@ export function frequencyFactor(sessionsPerWeek: number, f: FreqFactors = {}): n
 }
 
 /** Wöchentliches Zielvolumen (fraktionale Sätze, rollierende 7 Tage) */
-export function weeklyTarget(m: MuscleId, priorities: PriorityGroup[], sessionsPerWeek: number, f: FreqFactors = {}): number {
+export function weeklyTarget(m: MuscleId, priorities: PrioInput, sessionsPerWeek: number, f: FreqFactors = {}): number {
   const meta = MUSCLE[m];
   if (meta.indirectOnly) return meta.baseTarget;
   const rank = groupRank(meta.group, priorities);
@@ -100,7 +206,7 @@ export function weeklyTarget(m: MuscleId, priorities: PriorityGroup[], sessionsP
 }
 
 /** Mindestdosis über 14 Tage, damit kein Muskel dauerhaft vernachlässigt wird */
-export function minDose14(m: MuscleId, priorities: PriorityGroup[], sessionsPerWeek: number, f: FreqFactors = {}): number {
+export function minDose14(m: MuscleId, priorities: PrioInput, sessionsPerWeek: number, f: FreqFactors = {}): number {
   return Math.round(weeklyTarget(m, priorities, sessionsPerWeek, f) * 0.7 * 2) / 2;
 }
 

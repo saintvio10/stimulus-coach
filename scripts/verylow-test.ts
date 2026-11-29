@@ -1,6 +1,6 @@
 // Hinweis bei ≤ 4 Wdh.: leichter oder Übung beenden (live)
 import { liveAdjust } from '../src/engine/liveAdjust';
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import type { SessionExercise, SetLog } from '../src/lib/types';
 const d = defaultData();
 const ex = d.exercises.find((e) => e.id === 'preacher-curl')!;

@@ -1,4 +1,4 @@
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { buildPlan } from '../src/engine/planner';
 import { computeVolumeAdjust } from '../src/engine/adapt';
 import { eventsFromSessions } from '../src/engine/fatigue';

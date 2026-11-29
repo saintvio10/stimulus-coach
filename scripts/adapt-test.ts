@@ -1,4 +1,4 @@
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import { generateDemo } from '../src/lib/demo';
 import { computeVolumeAdjust, calibrateTime } from '../src/engine/adapt';
 import { personalTarget } from '../src/engine/planner';

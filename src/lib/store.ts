@@ -9,8 +9,11 @@ import { addDays, dateKey, endOfWeek, uid } from './utils';
 import { optimalSetsFor, type PlannedSession } from '../engine/planner';
 import { calibrateTime, computeVolumeAdjust } from '../engine/adapt';
 import { adviseExercise } from '../engine/progression';
+import { exerciseStyle, styleTarget } from '../engine/style';
 
-const DATA_VERSION = 4;
+const DATA_VERSION = 5;
+/** Geräte mit 2,5-kg-Stufen aus der Angabe vom 28.11. – nur Migration bestehender Daten, kein Standard für neue Profile */
+const LEG_25 = ['leg-extension', 'seated-leg-curl', 'leg-press'];
 /** Pausenzeiten vor Version 2 – werden nur ersetzt, wenn sie unverändert vom Standard sind */
 /** Standard-Pausenzeiten früherer Versionen – nur unveränderte Werte werden auf den neuen Standard gesetzt */
 const REST_V1: Record<string, number> = {"preacher-curl": 90, "hammer-curl": 90, "bayesian-curl": 90, "db-curl": 90, "overhead-ext": 90, "pushdown": 75, "dip-machine": 120, "incline-press": 150, "chest-press": 150, "butterfly": 90, "lat-pulldown": 120, "chest-supported-row": 120, "cable-row": 120, "cable-lateral": 75, "db-lateral": 75, "reverse-cable-fly": 75, "shoulder-press": 150, "leg-press": 180, "seated-leg-curl": 90, "leg-extension": 90, "rdl": 180, "calf-raise": 60, "cable-crunch": 60, "ab-machine": 60, "reverse-butterfly": 75};
@@ -19,25 +22,28 @@ const REST_V2: Record<string, number> = {"preacher-curl": 90, "hammer-curl": 90,
 export function defaultData(): AppData {
   return {
     version: DATA_VERSION,
+    // Neutrale Startwerte – keine persönlichen Daten. Alles Persönliche lernt die App aus deinen Eingaben.
     profile: {
-      name: 'Dominic',
-      age: 29,
-      weight: 74,
-      height: 176,
-      experience: 'advanced',
-      gym: 'Clever Fit',
+      name: '',
+      age: 30,
+      weight: 75,
+      height: 175,
+      experience: 'intermediate',
+      gym: '',
       goal: 'Maximaler Muskelaufbau',
       priorities: [...DEFAULT_PRIORITIES],
+      // Start: alle Muskelgruppen gleich wichtig – Schwerpunkte setzt du selbst im Profil
+      priorityTies: DEFAULT_PRIORITIES.slice(1),
     },
     settings: {
-      preferredDays: [3, 4, 5, 6, 0],
-      sessionsPerWeek: 2,
+      preferredDays: [1, 3, 5],
+      sessionsPerWeek: 3,
       maxSessionsPerWeek: 4,
       maxConsecutive: 3,
-      defaultMinutes: 90,
+      defaultMinutes: 60,
       orderMode: 'priority',
       autoSuperset: true,
-      homeDumbbell: 7.5,
+      homeDumbbell: 10,
       homeDumbbellSet: true,
       homeDumbbellCount: 1,
       homeBottleCount: 2,
@@ -54,7 +60,8 @@ export function defaultData(): AppData {
       onboarded: false,
       timeFactor: 1,
       timeSamples: 0,
-      targets: { kcalMin: 2800, kcalMax: 3000, protein: 150, creatine: 5, sleepMin: 7, sleepMax: 9 },
+      // allgemeine Startschätzung (~75 kg, leichter Überschuss, 1,8 g/kg Protein) – wird über den Gewichtstrend angepasst
+      targets: { kcalMin: 2500, kcalMax: 2700, protein: 135, creatine: 5, sleepMin: 7, sleepMax: 9 },
       supabase: { url: '', anonKey: '', autoSync: false },
     },
     exercises: DEFAULT_EXERCISES.map((e) => ({ ...e })),
@@ -62,7 +69,7 @@ export function defaultData(): AppData {
     availability: {},
     planOptions: { uncertain: false, weekCap: null, todayMinutes: null },
     checkIns: {},
-    body: [{ id: uid(), date: dateKey(), weight: 74 }],
+    body: [],
     nutrition: {},
     timer: null,
     volumeAdjust: {},
@@ -132,14 +139,17 @@ export function migrate(raw: Partial<AppData>): AppData {
     sessions: raw.sessions ?? [],
     availability: raw.availability ?? {},
     checkIns: raw.checkIns ?? {},
-    body: raw.body ?? def.body,
+    body: raw.body ?? [],
     nutrition: raw.nutrition ?? {},
     volumeAdjust: raw.volumeAdjust ?? {},
     activities: raw.activities ?? [],
     awayDays: raw.awayDays ?? [],
+    deleted: raw.deleted ?? {},
     version: DATA_VERSION,
   };
-  if (!d.profile.name) d.profile.name = 'Dominic';
+  // Bestehende Profile ohne Gleichstand-Angabe behalten ihre strenge Reihenfolge (nur neue Profile starten gleich gewichtet)
+  if (raw.profile && raw.profile.priorityTies === undefined) d.profile.priorityTies = [];
+  d.profile.priorityTies = (d.profile.priorityTies ?? []).filter((g) => d.profile.priorities.includes(g) && d.profile.priorities[0] !== g);
   // Migration v3: studienbasierte Pausenzeiten (Mehrgelenk 3 min, Isolation 2 min, kleine Muskeln 90 s)
   // für alle Standardübungen, deren Pause noch dem alten Standard entspricht (selbst geänderte bleiben)
   const fromVersion = raw.version ?? 1;
@@ -154,14 +164,11 @@ export function migrate(raw: Partial<AppData>): AppData {
   }
   // Migration v4: Beinstrecker, Beinbeuger und Beinpresse in 2,5-kg-Schritten (Angabe vom 28.11.) –
   // nur wenn noch keine eigene Schrittweite eingetragen ist; danach bleibt deine Einstellung unangetastet
-  if (fromVersion < 4) {
-    d.exercises = d.exercises.map((x) => {
-      const def = DEFAULT_EXERCISES.find((e) => e.id === x.id);
-      return def?.increment && !x.custom && x.increment == null && !x.weights?.length ? { ...x, increment: def.increment } : x;
-    });
+  if (fromVersion < 4 && raw.exercises?.length) {
+    d.exercises = d.exercises.map((x) => (LEG_25.includes(x.id) && !x.custom && x.increment == null && !x.weights?.length ? { ...x, increment: 2.5 } : x));
   }
   // Heim-Hantel: deine Hantel wiegt 7,5 kg (Angabe vom 27.11.) – alter Standard 10 kg einmalig korrigiert, eigene Werte bleiben
-  if (!raw.settings?.homeDumbbellSet) {
+  if (raw.settings && !raw.settings.homeDumbbellSet) {
     if ((raw.settings?.homeDumbbell ?? 10) === 10) d.settings.homeDumbbell = 7.5;
     d.settings.homeDumbbellSet = true;
   }
@@ -252,6 +259,10 @@ function emptySets(n: number, weight: number | null, reps: number | null = null,
   return Array.from({ length: n }, () => ({ id: uid(), weight, reps, rir, failure: false, done: false, note: '' }));
 }
 
+const tombstone = (d: AppData, id: string) => {
+  d.deleted = { ...(d.deleted ?? {}), [id]: Date.now() };
+};
+
 export const useStore = create<Store>()(
   persist(
     (set, get) => {
@@ -325,6 +336,7 @@ export const useStore = create<Store>()(
               })),
           };
           mutate((d) => {
+            for (const x of d.sessions) if (x.status === 'active') tombstone(d, x.id);
             d.sessions = d.sessions.filter((s) => s.status !== 'active');
             d.sessions.push(session);
           });
@@ -402,19 +414,21 @@ export const useStore = create<Store>()(
             const opt0 = optimalSetsFor(get() as unknown as AppData, exercise, sid);
             const opt = setsOverride ? { ...opt0, sets: setsOverride, reason: 'Zusatzübung („Noch Zeit?“) – passend zu Plan und Erholung.' } : opt0;
             // Gewicht vom letzten Mal (bzw. empfohlene Steigerung) direkt eintragen
-            const adv = adviseExercise(exercise, get().sessions.filter((x) => x.id !== sid), { settings: get().settings, checkIns: get().checkIns });
+            const prior = get().sessions.filter((x) => x.id !== sid);
+            const tr = styleTarget(exercise, exercise.targetRir, exerciseStyle(exercise.id, prior)).targetRir;
+            const adv = adviseExercise(exercise, prior, { settings: get().settings, checkIns: get().checkIns }, undefined, undefined, tr);
             mutSession(sid, (s) => {
             const se: SessionExercise = {
               uid: uid(),
               exerciseId: exercise.id,
-              sets: emptySets(opt.sets, adv.weight, adv.repTarget, exercise.targetRir),
+              sets: emptySets(opt.sets, adv.weight, adv.repTarget, tr),
               setsReason: opt.reason,
               adviceText: adv.text,
               adviceType: adv.type,
               lastWeight: adv.lastWeight,
               repMin: exercise.repMin,
               repMax: adv.repMax ?? exercise.repMax,
-              targetRir: exercise.targetRir,
+              targetRir: tr,
               restSec: exercise.restSec,
               recWeight: adv.weight,
               skipped: false,
@@ -427,7 +441,9 @@ export const useStore = create<Store>()(
           });
           },
         swapExercise: (sid, xu, exercise) => {
-          const adv = adviseExercise(exercise, get().sessions.filter((x) => x.id !== sid), { settings: get().settings, checkIns: get().checkIns });
+          const prior = get().sessions.filter((x) => x.id !== sid);
+          const tr = styleTarget(exercise, exercise.targetRir, exerciseStyle(exercise.id, prior)).targetRir;
+          const adv = adviseExercise(exercise, prior, { settings: get().settings, checkIns: get().checkIns }, undefined, undefined, tr);
           let outUid = xu;
           mutSession(sid, (s) => {
             const i = s.exercises.findIndex((e) => e.uid === xu);
@@ -442,7 +458,7 @@ export const useStore = create<Store>()(
               superset: done.length ? undefined : old.superset,
               repMin: exercise.repMin,
               repMax: adv.repMax ?? exercise.repMax,
-              targetRir: exercise.targetRir,
+              targetRir: tr,
               restSec: exercise.restSec,
               recWeight: adv.weight,
               adviceText: adv.text,
@@ -457,7 +473,7 @@ export const useStore = create<Store>()(
                 ...x,
                 weight: adv.weight,
                 reps: adv.repTarget,
-                rir: exercise.targetRir,
+                rir: tr,
                 repsL: undefined,
                 repsR: undefined,
               })),
@@ -514,11 +530,13 @@ export const useStore = create<Store>()(
         },
         discardSession: (sid) =>
           mutate((d) => {
+            tombstone(d, sid);
             d.sessions = d.sessions.filter((s) => s.id !== sid);
             d.timer = null;
           }),
         deleteSession: (sid) =>
           mutate((d) => {
+            tombstone(d, sid);
             d.sessions = d.sessions.filter((s) => s.id !== sid);
           }),
         saveCheckIn: (date, c) =>
@@ -536,6 +554,7 @@ export const useStore = create<Store>()(
           }),
         removeBody: (id) =>
           mutate((d) => {
+            tombstone(d, id);
             d.body = d.body.filter((b) => b.id !== id);
           }),
         addActivity: (a) =>
@@ -545,6 +564,7 @@ export const useStore = create<Store>()(
           }),
         removeActivity: (id) =>
           mutate((d) => {
+            tombstone(d, id);
             d.activities = d.activities.filter((x) => x.id !== id);
           }),
         addFood: (date, f) =>
@@ -554,6 +574,7 @@ export const useStore = create<Store>()(
           }),
         removeFood: (date, id) =>
           mutate((d) => {
+            tombstone(d, id);
             const n = d.nutrition[date];
             if (n) n.entries = n.entries.filter((e) => e.id !== id);
           }),

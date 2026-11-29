@@ -65,14 +65,21 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
   const [noWeight, setNoWeight] = useState(false);
   const [reps, setReps] = useState<number>(10);
   const [repsR, setRepsR] = useState<number>(10);
-  const [rir, setRir] = useState<number>(1);
+  const [rir, setRirRaw] = useState<number>(1);
+  // RIR aktiv gewählt? (sonst gilt der vorausgefüllte Wert als „unbekannt“ – wichtig für die Stilerkennung)
+  const [rirTouched, setRirTouched] = useState(false);
+  const setRir = (r: number) => {
+    setRirRaw(r);
+    setRirTouched(true);
+  };
   useEffect(() => {
     if (!se) return;
     const lastDone = [...se.sets].reverse().find((x) => x.done);
     setW(cur?.weight ?? lastDone?.weight ?? rec ?? null);
     setReps(cur?.repsL ?? cur?.reps ?? advice?.repTarget ?? se.repMin);
     setRepsR(cur?.repsR ?? cur?.reps ?? advice?.repTarget ?? se.repMin);
-    setRir(cur?.rir ?? se.targetRir);
+    setRirRaw(cur?.rir ?? se.targetRir);
+    setRirTouched(!!cur?.rirSet);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [se?.uid, setIndex]);
 
@@ -149,9 +156,9 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
       useSetPopup.getState().show({ ...fb, exercise: ex.name, set: setIndex + 1 });
     }
     s.setWeightFrom(session.id, se.uid, cur.id, w);
-    s.updateSet(session.id, se.uid, cur.id, { done: true, weight: w, reps: effReps, ...(uni ? { repsL: reps, repsR } : {}), rir, failure: rir === 0 ? cur.failure : false });
+    s.updateSet(session.id, se.uid, cur.id, { done: true, weight: w, reps: effReps, ...(uni ? { repsL: reps, repsR } : {}), rir, rirSet: rirTouched, failure: rir === 0 ? cur.failure : false });
     const last = setIndex === se.sets.length - 1;
-    const rest = restAfterSet(se, effReps, rir, rir === 0);
+    const rest = restAfterSet(se, effReps, rir, rir === 0 && cur.failure, { compound: ex.compound, weight: w });
     if (last) {
       const nextSe = list[idx + 1];
       const nextEx = nextSe ? s.exercises.find((e) => e.id === nextSe.exerciseId) : undefined;

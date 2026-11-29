@@ -7,7 +7,7 @@ import { Badge, Bar, Card, PageHeader, SectionTitle, Segmented } from '../compon
 import { FigureFrame, MuscleFigure } from '../components/MuscleFigure';
 import { RecoveryBars } from '../components/RecoveryBars';
 import { GrowthCard } from '../components/GrowthCard';
-import { MUSCLE, MUSCLES, RECOVERY_COLORS, RECOVERY_LABEL, minDose14, priorityWeight, weeklyTarget, type RecoveryColor } from '../lib/muscles';
+import { MUSCLE, MUSCLES, RECOVERY_COLORS, RECOVERY_LABEL, minDose14, prioText, priorityWeight, weeklyTarget, type RecoveryColor } from '../lib/muscles';
 import type { AppData, MuscleId } from '../lib/types';
 import { personalTarget } from '../engine/planner';
 import { weeklySeries } from '../engine/fatigue';
@@ -96,7 +96,7 @@ export default function MusclesPage() {
                 <span className="tnum flex-1 text-[12px] text-muted">
                   {fmtNum(x.vol7)} Sätze · {recoveryInfo(x).short}
                 </span>
-                <span className="tnum text-[11px] text-muted">P {fmtNum(priorityWeight(m.id, s.profile.priorities), 2)}</span>
+                <span className="tnum text-[11px] text-muted">P {fmtNum(priorityWeight(m.id, s.profile), 2)}</span>
               </button>
             );
           })}
@@ -127,12 +127,12 @@ function MuscleDetails({ sel, states, events, plan }: { sel: MuscleId; states: R
   const now = Date.now();
   const lastTxt = st.lastAny ? `${relDayLabel(dateKey(st.lastAny))} (vor ${Math.round((now - st.lastAny) / HOUR)} h)` : 'noch nie';
   const readyTxt = st.readyAt <= now ? 'jetzt' : `${relDayLabel(dateKey(st.readyAt))}, ~${new Date(st.readyAt).getHours()} Uhr`;
-  const rank = meta.group ? s.profile.priorities.indexOf(meta.group) + 1 : null;
+  const rank = meta.group ? prioText(meta.group, s.profile) || 'Gleiche Priorität wie alle' : null;
   return (
         <Card className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="label">{rank ? `Priorität ${rank}` : 'Nur indirekt trainiert'}</div>
+          <div className="label">{rank ?? 'Nur indirekt trainiert'}</div>
           <h2 className="mt-1 text-[22px] font-semibold">{meta.label}</h2>
         </div>
         <Badge tone={st.color}>{RECOVERY_LABEL[st.color]}</Badge>
@@ -169,7 +169,7 @@ function MuscleDetails({ sel, states, events, plan }: { sel: MuscleId; states: R
             {fmtNum(st.vol7)} / {fmtNum(target)} Sätze
           </span>
         </div>
-        <Bar value={st.vol7 / target} marker={minDose14(sel, s.profile.priorities, spw, s.settings) / 2 / target} />
+        <Bar value={st.vol7 / target} marker={minDose14(sel, s.profile, spw, s.settings) / 2 / target} />
       </div>
       <div className="rounded-xl bg-raised p-3 text-[13px]">
         <div className="label mb-1">Empfohlener nächster Reiz</div>

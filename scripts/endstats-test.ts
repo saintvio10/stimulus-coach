@@ -1,6 +1,6 @@
 // Endscreen-Statistik: Kalorien und Vergleich je Übung zum letzten Mal
 import { bodyWeightAt, estimateKcal, exerciseComparison } from '../src/engine/sessionStats';
-import { defaultData } from '../src/lib/store';
+import { defaultData } from './profile-fixture';
 import type { Session, SetLog } from '../src/lib/types';
 const d = defaultData();
 let fails = 0;

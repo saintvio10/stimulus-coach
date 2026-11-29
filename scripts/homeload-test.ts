@@ -53,7 +53,7 @@ ok(loadHint(ex('home-lateral')) === 'pro Hand' && loadHint(ex('db-lateral')) ===
   ok(migrate(JSON.parse(JSON.stringify(a))).settings.homeDumbbell === 7.5, 'Migration: Heim-Hantel 10 → 7,5 kg');
   ok(migrate(JSON.parse(JSON.stringify(b))).settings.homeDumbbell === 12, 'Migration: selbst eingestelltes Hantelgewicht bleibt');
   ok(migrate(JSON.parse(JSON.stringify(c))).settings.homeDumbbell === 10, 'Migration: nach Bestätigung keine erneute Korrektur');
-  ok(defaultData().settings.homeDumbbell === 7.5, 'Standard: 7,5 kg');
+  ok(defaultData().settings.homeDumbbell === 10 && migrate({}).settings.homeDumbbell === 10, 'Neues Profil: neutraler Standard 10 kg (7,5 kg war eine persönliche Angabe)');
 }
 // Migration: gespeicherte Heimübungen bekommen die neuen Felder
 const old = defaultData();

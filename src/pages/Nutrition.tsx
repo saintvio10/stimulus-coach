@@ -177,6 +177,7 @@ export default function NutritionPage() {
                         s.mutate((d) => {
                           d.settings.targets.kcalMin += advice.delta;
                           d.settings.targets.kcalMax += advice.delta;
+                          d.settings.kcalChangedOn = dateKey();
                         });
                         toast('Kalorienziel angepasst');
                       }}

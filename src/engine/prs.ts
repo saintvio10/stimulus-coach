@@ -1,6 +1,5 @@
 import type { Exercise, Session } from '../lib/types';
 import { e1rm, fmtNum } from '../lib/utils';
-import { personalRecords } from './stats';
 
 export interface SetPR {
   kind: 'weight' | 'reps' | 'e1rm' | 'bw';
@@ -15,52 +14,83 @@ interface Cand {
   rir: number | null;
 }
 
+/**
+ * Rekorde beruhen nur auf TATSÄCHLICHER Leistung (Gewicht × geschaffte Wdh.). Geschätzte Reserve (RIR) fließt nicht ein –
+ * eine Schätzung ist kein Rekord. Wiederholungsrekord gilt bei jedem Gewicht: mehr Wdh. als je zuvor bei diesem oder
+ * einem schwereren Gewicht.
+ */
+interface Base {
+  any: boolean;
+  maxW: number;
+  /** [Gewicht, beste Wdh.] aus der Historie */
+  reps: [number, number][];
+  maxE: number;
+  bwReps: number;
+}
+
 /** Bisherige Bestwerte einer Übung (nur abgeschlossene Einheiten außer der aktuellen) */
-function baseline(history: Session[], sessionId: string, exId: string) {
-  const prev = personalRecords(history.filter((s) => s.id !== sessionId && s.status === 'done')).get(exId);
-  let bwReps = 0;
-  let any = false;
+function baseline(history: Session[], sessionId: string, exId: string): Base {
+  const b: Base = { any: false, maxW: 0, reps: [], maxE: 0, bwReps: 0 };
+  const at = new Map<number, number>();
   for (const s of history) {
     if (s.id === sessionId || s.status !== 'done') continue;
     for (const se of s.exercises)
-      if (se.exerciseId === exId)
+      if (se.exerciseId === exId && !se.excluded)
         for (const x of se.sets)
           if (x.done && x.reps) {
-            any = true;
-            if (!x.weight) bwReps = Math.max(bwReps, x.reps);
+            b.any = true;
+            const r = x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps;
+            if (!x.weight) b.bwReps = Math.max(b.bwReps, r);
+            else {
+              b.maxW = Math.max(b.maxW, x.weight);
+              at.set(x.weight, Math.max(at.get(x.weight) ?? 0, r));
+              b.maxE = Math.max(b.maxE, e1rm(x.weight, r));
+            }
           }
   }
-  return { prev, bwReps, any };
+  b.reps = [...at.entries()];
+  return b;
+}
+
+type Run = { maxW: number; reps: Map<number, number>; maxE: number; bwReps: number };
+
+/** beste Wdh. bei Gewicht ≥ w (Historie + frühere Sätze dieser Einheit) */
+function bestRepsAtOrAbove(b: Base, run: Run, w: number): number {
+  let best = 0;
+  for (const [x, r] of b.reps) if (x >= w - 1e-9) best = Math.max(best, r);
+  for (const [x, r] of run.reps) if (x >= w - 1e-9) best = Math.max(best, r);
+  return best;
 }
 
 /** Prüft einen Satz gegen alle bisherigen Bestwerte (inkl. früherer Sätze dieser Einheit) */
-function judge(b: ReturnType<typeof baseline>, run: { maxW: number; repsAtMax: number; maxE: number; bwReps: number }, c: Cand, ex: Exercise): SetPR | null {
+function judge(b: Base, run: Run, c: Cand, ex: Exercise): SetPR | null {
   if (!b.any) return null; // erstes Mal = noch kein Rekord
   if (c.w <= 0) {
     if (ex.equipment !== 'bodyweight') return null;
     const best = Math.max(b.bwReps, run.bwReps);
     return c.reps > best && best > 0 ? { kind: 'bw', title: 'Neuer Rekord!', sub: `${c.reps} Wdh. – mehr als je zuvor (bisher ${best})` } : null;
   }
-  const histW = b.prev?.weight.value ?? 0;
-  const histR = b.prev?.weight.reps ?? 0;
-  const bestW = Math.max(histW, run.maxW);
-  const repsAtBest = run.maxW > histW ? run.repsAtMax : run.maxW === histW ? Math.max(histR, run.repsAtMax) : histR;
+  const bestW = Math.max(b.maxW, run.maxW);
   if (c.w > bestW && bestW > 0) return { kind: 'weight', title: 'Neues Höchstgewicht!', sub: `${fmtNum(c.w)} kg × ${c.reps} – bisher max. ${fmtNum(bestW)} kg` };
-  if (c.w === bestW && c.reps > repsAtBest && repsAtBest > 0) return { kind: 'reps', title: 'Rekord!', sub: `${fmtNum(c.w)} kg × ${c.reps} – mehr Wdh. als je zuvor bei diesem Gewicht` };
-  const e = e1rm(c.w, c.reps, c.rir);
-  const bestE = Math.max(b.prev?.e1rm.value ?? 0, run.maxE);
-  if (bestE > 0 && e > bestE * 1.005) return { kind: 'e1rm', title: 'Neuer Kraftrekord!', sub: `${fmtNum(c.w)} kg × ${c.reps} ≈ ${fmtNum(e, 1)} kg Maximalkraft (bisher ${fmtNum(bestE, 1)})` };
+  const prevReps = bestRepsAtOrAbove(b, run, c.w);
+  if (prevReps > 0 && c.reps > prevReps) {
+    const same = [...b.reps, ...run.reps].some(([x]) => Math.abs(x - c.w) < 1e-9);
+    return { kind: 'reps', title: 'Wiederholungsrekord!', sub: `${fmtNum(c.w)} kg × ${c.reps} – mehr Wdh. als je zuvor ${same ? 'bei diesem Gewicht' : 'bei diesem oder höherem Gewicht'} (bisher ${prevReps})` };
+  }
+  // Kraftrekord: geschätzte Maximalkraft aus der tatsächlichen Leistung (ohne RIR-Zuschlag)
+  const e = e1rm(c.w, c.reps);
+  const bestE = Math.max(b.maxE, run.maxE);
+  if (bestE > 0 && e > bestE * 1.005) return { kind: 'e1rm', title: 'Neuer Kraftrekord!', sub: `${fmtNum(c.w)} kg × ${c.reps} ≈ ${fmtNum(e, 1)} kg Maximalkraft (bisher ${fmtNum(bestE, 1)}, aus geschafften Wdh. berechnet)` };
   return null;
 }
 
-const runOf = () => ({ maxW: 0, repsAtMax: 0, maxE: 0, bwReps: 0 });
-const add = (run: ReturnType<typeof runOf>, c: Cand) => {
-  if (c.w > run.maxW) {
-    run.maxW = c.w;
-    run.repsAtMax = c.reps;
-  } else if (c.w === run.maxW) run.repsAtMax = Math.max(run.repsAtMax, c.reps);
-  if (c.w > 0) run.maxE = Math.max(run.maxE, e1rm(c.w, c.reps, c.rir));
-  else run.bwReps = Math.max(run.bwReps, c.reps);
+const runOf = (): Run => ({ maxW: 0, reps: new Map(), maxE: 0, bwReps: 0 });
+const add = (run: Run, c: Cand) => {
+  if (c.w > 0) {
+    run.maxW = Math.max(run.maxW, c.w);
+    run.reps.set(c.w, Math.max(run.reps.get(c.w) ?? 0, c.reps));
+    run.maxE = Math.max(run.maxE, e1rm(c.w, c.reps));
+  } else run.bwReps = Math.max(run.bwReps, c.reps);
 };
 
 const doneSetsOf = (session: Session, exId: string): Cand[] =>
