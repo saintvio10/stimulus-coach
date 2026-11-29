@@ -8,7 +8,7 @@ for (const [path, url] of Object.entries(files)) {
 }
 
 /** Übungen ohne eigenes Rendering, die das Bild einer gleichen Bewegung nutzen */
-const ALIAS: Record<string, string> = { 'lat-pulldown-bar': 'lat-pulldown' };
+const ALIAS: Record<string, string> = {};
 
 /** Vorschaubilder für kleine Quadrate: Motiv freigestellt und mittig mit gleichem Rand (scripts/make-thumbs.py) */
 const thumbFiles = import.meta.glob('../assets/exercises/thumb/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
