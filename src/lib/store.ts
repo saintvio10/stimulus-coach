@@ -10,7 +10,7 @@ import { optimalSetsFor, type PlannedSession } from '../engine/planner';
 import { calibrateTime, computeVolumeAdjust } from '../engine/adapt';
 import { adviseExercise } from '../engine/progression';
 
-const DATA_VERSION = 3;
+const DATA_VERSION = 4;
 /** Pausenzeiten vor Version 2 – werden nur ersetzt, wenn sie unverändert vom Standard sind */
 /** Standard-Pausenzeiten früherer Versionen – nur unveränderte Werte werden auf den neuen Standard gesetzt */
 const REST_V1: Record<string, number> = {"preacher-curl": 90, "hammer-curl": 90, "bayesian-curl": 90, "db-curl": 90, "overhead-ext": 90, "pushdown": 75, "dip-machine": 120, "incline-press": 150, "chest-press": 150, "butterfly": 90, "lat-pulldown": 120, "chest-supported-row": 120, "cable-row": 120, "cable-lateral": 75, "db-lateral": 75, "reverse-cable-fly": 75, "shoulder-press": 150, "leg-press": 180, "seated-leg-curl": 90, "leg-extension": 90, "rdl": 180, "calf-raise": 60, "cable-crunch": 60, "ab-machine": 60, "reverse-butterfly": 75};
@@ -150,6 +150,14 @@ export function migrate(raw: Partial<AppData>): AppData {
       if (!def || x.custom) return x;
       const untouched = (fromVersion < 2 && REST_V1[x.id] === x.restSec) || REST_V2[x.id] === x.restSec;
       return untouched ? { ...x, restSec: def.restSec } : x;
+    });
+  }
+  // Migration v4: Beinstrecker, Beinbeuger und Beinpresse in 2,5-kg-Schritten (Angabe vom 28.11.) –
+  // nur wenn noch keine eigene Schrittweite eingetragen ist; danach bleibt deine Einstellung unangetastet
+  if (fromVersion < 4) {
+    d.exercises = d.exercises.map((x) => {
+      const def = DEFAULT_EXERCISES.find((e) => e.id === x.id);
+      return def?.increment && !x.custom && x.increment == null && !x.weights?.length ? { ...x, increment: def.increment } : x;
     });
   }
   // Heim-Hantel: deine Hantel wiegt 7,5 kg (Angabe vom 27.11.) – alter Standard 10 kg einmalig korrigiert, eigene Werte bleiben

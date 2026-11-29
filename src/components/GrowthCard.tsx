@@ -83,7 +83,7 @@ export function GrowthCard() {
       </div>
       <LeanTempo lean={g.lean} />
       <FigureFrame>
-        <MuscleFigure fills={fills} selected={open ?? undefined} onSelect={(m) => setOpen(open === m ? null : m)} className="w-full" />
+        <MuscleFigure fills={fills} selected={open ?? undefined} onSelect={(m) => setOpen(open === m ? null : m)} onEmpty={() => setOpen(null)} className="w-full" />
       </FigureFrame>
       <div className="flex flex-wrap justify-center gap-x-3 gap-y-1.5 text-[11px] text-muted">
         {(['build', 'likely', 'maintain', 'stall', 'decline', 'low'] as GrowthStatus[]).map((st) => (

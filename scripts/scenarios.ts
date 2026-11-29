@@ -188,7 +188,7 @@ for (const [name, offs] of [['2 verteilt', [0, 3]], ['2 am Stück', [0, 1]], ['3
   const p = run('Import-Fall: Do trainiert + Fr/Sa/Mo/Mi verfügbar, Limit 4', d, now);
   ok(p.sessions.length <= 3, `Import-Fall: ${p.sessions.length} geplant + 1 absolviert > 4`);
   ok(p.sessions.some((s) => s.date === TODAY), 'Import-Fall: heute sicher verfügbar, aber nicht geplant');
-  ok(p.restDays.some((r) => r.kind === 'cap' && r.date > TODAY && r.reason.startsWith('Verschoben')), 'Import-Fall: späterer Termin nicht als „verschoben“ begründet');
+  ok(p.restDays.some((r) => r.kind === 'cap' && r.date > TODAY && /Heute hast du sicher Zeit – das hat Vorrang/.test(r.reason)), 'Import-Fall: späterer Termin nicht als „verschoben“ begründet');
   // Nutzer bevorzugt den späteren Termin → dann pausiert heute
   d.planOptions.preferDates = ['2026-11-28'];
   const pp = run('… Nutzer tippt beim Samstag „Lieber an diesem Tag trainieren“', d, now);

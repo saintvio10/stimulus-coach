@@ -178,7 +178,7 @@ export function SessionPreview({ s, onStart, startLabel = 'Training starten', sh
                 <ExerciseIcon id={ex.id} pattern={ex.pattern} muscles={ex.muscles} size={44} />
                 <span className="tnum absolute -left-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-bg text-[10px] font-semibold text-muted ring-1 ring-line/10">{i + 1}</span>
               </button>
-              <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setWhyOpen(whyOpen === p.exerciseId ? null : p.exerciseId)} aria-expanded={whyOpen === p.exerciseId}>
+              <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setInfo(p)} aria-label={`${ex.name}: Erklärung und Ziel öffnen`}>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 truncate text-[14px] font-medium">
                   {ex.name}
@@ -192,7 +192,9 @@ export function SessionPreview({ s, onStart, startLabel = 'Training starten', sh
                 </div>
               </div>
               <span className="tnum shrink-0 text-[12px] text-muted" title="Geschätzte Dauer inkl. Pausen und Gerät einstellen">~{fmtMin(Math.max(1, Math.round(p.minutes)))}</span>
-              <Info size={15} className={cn('shrink-0', whyOpen === p.exerciseId ? 'text-accent' : 'text-muted/60')} />
+              </button>
+              <button onClick={() => setWhyOpen(whyOpen === p.exerciseId ? null : p.exerciseId)} aria-expanded={whyOpen === p.exerciseId} aria-label={`Warum ${ex.name}?`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full">
+                <Info size={16} className={whyOpen === p.exerciseId ? 'text-accent' : 'text-muted/60'} />
               </button>
               </div>
               {whyOpen === p.exerciseId && (

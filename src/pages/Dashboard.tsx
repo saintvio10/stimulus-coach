@@ -247,7 +247,7 @@ export function Spark({ data, color = 'rgb(var(--accent))' }: { data: { v: numbe
       <AreaChart data={data} margin={{ top: 4, right: 4, bottom: 2, left: 4 }}>
         <defs>
           <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity={0.35} />
+            <stop offset="0%" stopColor={color} stopOpacity={0.25} />
             <stop offset="100%" stopColor={color} stopOpacity={0} />
           </linearGradient>
         </defs>

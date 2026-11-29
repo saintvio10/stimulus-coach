@@ -7,7 +7,7 @@ import { exerciseImage, IMAGE_BG } from '../data/exerciseImages';
 import { ExerciseIcon } from './ExerciseAnimation';
 import { SessionComplete } from './SessionComplete';
 import { Sheet } from './ui';
-import { MONTHS, fmtMin, relDayLabel } from '../lib/utils';
+import { MONTHS, WEEKDAYS_SHORT, fmtMin, relDayLabel, weekdayOf } from '../lib/utils';
 
 import { bodyWeightAt, estimateKcal } from '../engine/sessionStats';
 export { estimateKcal };
@@ -22,7 +22,17 @@ function summary(s: Session, exercises: Exercise[]) {
   // Bild: Übung mit den meisten Sätzen, die ein Rendering hat
   const main = [...doneEx].sort((a, b) => b.sets.filter((x) => x.done).length - a.sets.filter((x) => x.done).length).map((e) => exMap.get(e.exerciseId)).filter((e): e is Exercise => !!e);
   const withImg = main.find((e) => exerciseImage(e.id));
-  return { sets, minutes, ex: withImg ?? main[0], img: withImg ? exerciseImage(withImg.id) : undefined, prs: s.prs?.length ?? 0 };
+  return { sets, minutes, start: s.startedAt, end, ex: withImg ?? main[0], img: withImg ? exerciseImage(withImg.id) : undefined, prs: s.prs?.length ?? 0 };
+}
+
+const hm = (t: number) => {
+  const d = new Date(t);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+/** „Fr 27.11.2026 · 18:10–19:35 Uhr“ – tatsächliche Start- und Endzeit */
+export function whenText(date: string, start: number, end: number) {
+  const [y, m, d] = date.split('-').map(Number);
+  return `${WEEKDAYS_SHORT[weekdayOf(date)]} ${d}.${m}.${y} · ${hm(start)}–${hm(end)} Uhr`;
 }
 
 function WorkoutRow({ s, onOpen }: { s: Session; onOpen: () => void }) {
@@ -46,7 +56,7 @@ function WorkoutRow({ s, onOpen }: { s: Session; onOpen: () => void }) {
           <span className="truncate text-[15px] font-semibold">{s.title.split(' (')[0]}</span>
           {sum.prs > 0 && <Trophy size={14} className="shrink-0 text-rec-yellow" aria-label={`${sum.prs} Rekorde`} />}
         </div>
-        <div className="truncate text-[12px] text-muted">{relDayLabel(s.date)}</div>
+        <div className="tnum truncate text-[12px] text-muted">{whenText(s.date, sum.start, sum.end)}</div>
         <div className="tnum mt-0.5 truncate text-[12.5px] text-fg/80">
           {fmtMin(sum.minutes)} · {sum.sets} Sätze · ~{estimateKcal(sum.minutes, kg)} kcal
         </div>

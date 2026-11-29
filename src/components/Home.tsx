@@ -3,7 +3,7 @@ import { exerciseImage } from '../data/exerciseImages';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Dumbbell, Info, Layers, Moon, Play, Search, SlidersHorizontal, TrendingUp, Trophy, House } from 'lucide-react';
 import { quick, useStore } from '../lib/store';
 import { useCompletion, useNow, useRouter, useSearch, useToast } from '../lib/hooks';
-import type { AppData, AnimPattern, Availability, Session } from '../lib/types';
+import type { AppData, AnimPattern, Availability, HomeGroup, Session } from '../lib/types';
 import type { Plan, PlannedExercise, PlannedSession, TemplateId } from '../engine/planner';
 import { planTemplate, planToday, PLAN_DAYS, personalTarget, TEMPLATE_SHORT, TEMPLATES } from '../engine/planner';
 import { MUSCLES } from '../lib/muscles';
@@ -21,7 +21,7 @@ import { ExerciseAnimation, ExerciseIcon } from './ExerciseAnimation';
 import { SwipeToStart } from './SwipeToStart';
 import { ExerciseInfoSheet } from './ExerciseInfo';
 import { FocusStatusList, HomeFocusPicker } from './HomeWorkout';
-import { focusGroups, focusLabel, isAllGroups } from '../engine/homeFocus';
+import { HOME_GROUP_IDS, focusGroups, focusLabel, isAllGroups } from '../engine/homeFocus';
 import { PlanReasons, SessionPreview, CheckInSheet, QuickAvailability, DayDuration } from './Coach';
 import { useStartScreen } from './StartScreen';
 import { unlockAudio } from './RestTimer';
@@ -185,7 +185,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
                 toast(`${relDayLabel(d)}: ${next === 'yes' ? 'Zeit ✓' : next === 'maybe' ? 'Vielleicht – wird vorläufig eingeplant' : 'Keine Zeit'}`);
               }}
               aria-pressed={a === 'yes'}
-              aria-label={`${relDayLabel(d)}: ${STATUS_LABEL[look]} – tippen zum Umschalten`}
+              aria-label={`${relDayLabel(d)}: ${STATUS_LABEL[look]}${look === 'rest' && away && a === 'yes' ? ', ohne Gym' : ''} – tippen zum Umschalten`}
               className={cn(
                 'relative flex flex-col items-center gap-2 rounded-full border pb-3 pt-3 transition active:scale-95',
                 look === 'yes' || look === 'done'
@@ -214,7 +214,10 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
               {look === 'away' ? (
                 <House size={12} className="text-sky-300 drop-shadow-[0_0_6px_rgba(56,189,248,0.9)]" strokeWidth={2.5} />
               ) : look === 'rest' ? (
-                <Moon size={12} className="text-[#c4b9ff] drop-shadow-[0_0_6px_rgba(167,150,255,0.9)]" fill="currentColor" />
+                <span className="flex items-center gap-0.5">
+                  <Moon size={12} className="text-[#c4b9ff] drop-shadow-[0_0_6px_rgba(167,150,255,0.9)]" fill="currentColor" />
+                  {away && a === 'yes' && <House size={11} className="text-sky-300" strokeWidth={2.5} />}
+                </span>
               ) : look === 'done' ? (
                 <Check size={12} className="text-rec-green" strokeWidth={3} />
               ) : (
@@ -277,16 +280,15 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
   );
 }
 
-export function DayHero({ plan, day, onNext, minH }: { plan: Plan; day: string; onNext: (d: string) => void; /** gleiche Höhe für alle Tageskarten (beim Wischen) */ minH?: number }) {
+export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; day: string; onNext: (d: string) => void; /** gleiche Höhe für alle Tageskarten (beim Wischen) */ minH?: number; /** Übungsliste aufgeklappt starten (Trainingstab) */ expandAll?: boolean }) {
   const s = useStore();
   const data = s as unknown as AppData;
   const go = useRouter((r) => r.go);
   const toast = useToast((t) => t.show);
   const [why, setWhy] = useState(false);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(!!expandAll);
   const [whyOpen, setWhyOpen] = useState<string | null>(null);
   const [info, setInfo] = useState<PlannedExercise | null>(null);
-  const [focusOpen, setFocusOpen] = useState(false);
   const today = dateKey();
   const isToday = day === today;
   const active = s.sessions.find((x) => x.status === 'active');
@@ -333,7 +335,7 @@ export function DayHero({ plan, day, onNext, minH }: { plan: Plan; day: string; 
       <div className="relative flex flex-1 flex-col gap-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-2 text-[15px] font-medium text-fg/80">
-            {isToday ? 'Heute' : `${WEEKDAYS_LONG[weekdayOf(day)]}, ${Number(day.slice(8))}.`}
+            {isToday ? 'Heute' : day < today ? `${day === addDays(today, -1) ? 'Gestern' : day === addDays(today, -2) ? 'Vorgestern' : WEEKDAYS_LONG[weekdayOf(day)]}, ${Number(day.slice(8))}.${Number(day.slice(5, 7))}.${day.slice(0, 4)}` : `${WEEKDAYS_LONG[weekdayOf(day)]}, ${Number(day.slice(8))}.`}
             {!isToday && (
               <button onClick={() => onNext(today)} className="rounded-full bg-fg/10 px-2.5 py-1 text-[12px] font-semibold text-fg">
                 ← Heute
@@ -364,11 +366,14 @@ export function DayHero({ plan, day, onNext, minH }: { plan: Plan; day: string; 
                       e.skipped && 'opacity-40',
                     )}
                   >
-                    <ExerciseIcon id={ex.id} pattern={ex.pattern} muscles={ex.muscles} size={40} />
-                    <span className={cn('min-w-0 flex-1 truncate text-[14px]', cur ? 'font-semibold' : fin ? 'text-rec-green line-through decoration-rec-green/60' : '')}>{ex.name}</span>
+                    <button data-noswipe onClick={() => setInfo(plannedFromSe(e))} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${ex.name}: Ausführung und Ziel ansehen`}>
+                      <ExerciseIcon id={ex.id} pattern={ex.pattern} muscles={ex.muscles} size={40} />
+                      <span className={cn('min-w-0 flex-1 truncate text-[14px]', cur ? 'font-semibold' : fin ? 'text-rec-green line-through decoration-rec-green/60' : '')}>{ex.name}</span>
+                    </button>
                     {cur ? (
                       <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase text-white">
                         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)]" /> Jetzt
+                        <span className="tnum ml-1 font-semibold normal-case text-white/70">{d}/{e.sets.length}</span>
                       </span>
                     ) : (
                       <span className={cn('tnum shrink-0 text-[12px]', fin ? 'text-rec-green' : 'text-muted')}>{fin ? '✓' : `${d}/${e.sets.length}`}</span>
@@ -390,45 +395,10 @@ export function DayHero({ plan, day, onNext, minH }: { plan: Plan; day: string; 
               <h2 className="mt-0.5 text-[28px] font-semibold leading-[1.1] tracking-tight">{planned.label}</h2>
               {planned.focus && <div className="mt-1 text-[14px] font-medium text-accent">{isToday ? 'Heute' : 'Diesmal'} Schwerpunkt {planned.focus}</div>}
             </div>
-            {planned.home && (
-              <div className="-mt-2 flex flex-col gap-1.5">
-                <button data-noswipe onClick={() => setFocusOpen(!focusOpen)} className="flex items-center justify-between gap-2 rounded-2xl bg-sky-400/[0.09] px-3.5 py-2.5 text-left text-[13px]" aria-expanded={focusOpen}>
-                  <span>
-                    <span className="text-muted">Ohne Gym · </span>
-                    <span className="font-medium">{focusLabel(s.planOptions.homeFocus?.[day])}</span>
-                  </span>
-                  <span className="text-[12.5px] font-semibold text-accent">{focusOpen ? 'Fertig' : 'Ändern'}</span>
-                </button>
-                {focusOpen && <HomeFocusPicker value={s.planOptions.homeFocus?.[day]} onChange={(g) => s.mutate((d) => void (d.planOptions.homeFocus = { ...(d.planOptions.homeFocus ?? {}), [day]: g }))} />}
-                {!isAllGroups(focusGroups(s.planOptions.homeFocus?.[day])) && <FocusStatusList plan={planned} groups={focusGroups(s.planOptions.homeFocus?.[day])} />}
-              </div>
-            )}
+            {planned.home && <HomeDayFocus day={day} planned={planned} />}
             <DayDuration date={planned.date} plan={planned} />
-            {isToday &&
-              plan.restDays
-                .filter((r) => r.because === 'today')
-                .slice(0, 1)
-                .map((r) => (
-                  <div key={r.date} className="flex flex-col gap-2 rounded-2xl border border-accent/30 bg-accent/[0.08] px-3.5 py-3 text-[13px]">
-                    <div>
-                      Weil du heute sicher Zeit hast, rückt <b>{relDayLabel(r.date).split(',')[0]}</b> als Ruhetag nach – sonst wären es mehr als {s.settings.maxSessionsPerWeek} Einheiten in 7 Tagen.
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          quick.preferDay(r.date);
-                          toast(`${relDayLabel(r.date).split(',')[0]} wird trainiert – heute entsprechend angepasst`);
-                        }}
-                      >
-                        Lieber {relDayLabel(r.date).split(',')[0]} trainieren
-                      </Button>
-                    </div>
-                  </div>
-                ))}
             <div className="flex flex-wrap gap-2">
-              <Pill icon={<Dumbbell size={14} />}>{planned.exercises.length} Übungen</Pill>
+              <Pill icon={<Dumbbell size={14} />}>{planned.exercises.length} {planned.exercises.length === 1 ? 'Übung' : 'Übungen'}</Pill>
               <Pill icon={<Layers size={14} />}>{planned.exercises.reduce((a, p) => a + p.sets, 0)} Sätze</Pill>
             </div>
             <MuscleWeekRings session={planned} />
@@ -443,7 +413,7 @@ export function DayHero({ plan, day, onNext, minH }: { plan: Plan; day: string; 
                       <ExerciseIcon id={ex.id} pattern={ex.pattern} muscles={ex.muscles} size={46} />
                       <span className="tnum absolute -left-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-bg text-[10px] font-semibold text-muted ring-1 ring-line/10">{i + 1}</span>
                     </button>
-                    <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setWhyOpen(whyOpen === p.exerciseId ? null : p.exerciseId)} aria-expanded={whyOpen === p.exerciseId}>
+                    <button data-noswipe className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setInfo(p)} aria-label={`${ex.name}: Erklärung und Ziel öffnen`}>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 truncate text-[14px] font-medium">
                         {ex.name}
@@ -457,7 +427,9 @@ export function DayHero({ plan, day, onNext, minH }: { plan: Plan; day: string; 
                       </div>
                     </div>
                     <span className="tnum shrink-0 text-[12px] text-muted" title="Geschätzte Dauer inkl. Pausen und Gerät einstellen">~{fmtMin(Math.max(1, Math.round(p.minutes)))}</span>
-                    <Info size={15} className={cn('shrink-0 transition', whyOpen === p.exerciseId ? 'text-accent' : 'text-muted/60')} />
+                    </button>
+                    <button data-noswipe onClick={() => setWhyOpen(whyOpen === p.exerciseId ? null : p.exerciseId)} aria-expanded={whyOpen === p.exerciseId} aria-label={`Warum ${ex.name}?`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full">
+                      <Info size={16} className={cn('transition', whyOpen === p.exerciseId ? 'text-accent' : 'text-muted/60')} />
                     </button>
                     </div>
                     {whyOpen === p.exerciseId && (
@@ -493,16 +465,38 @@ export function DayHero({ plan, day, onNext, minH }: { plan: Plan; day: string; 
           </>
         ) : (
           <>
+            {planned?.home ? (
+              <HomeDayFocus day={day} planned={planned} />
+            ) : (
+              restHere &&
+              day >= today &&
+              avail !== 'no' &&
+              (s.awayDays ?? []).includes(day) && (
+                <HomeDayFocus
+                  day={day}
+                  planned={null}
+                  restNote={
+                    !restHere.noAlternative && (restHere.kind === 'cap' || restHere.kind === 'consecutive')
+                      ? `„Ohne Gym“ ist gespeichert, aber ${relDayLabel(day).split(',')[0]} ist wegen deiner Limits gerade Ruhetag. Den Schwerpunkt kannst du schon wählen – er gilt, sobald du unten „Lieber … trainieren?“ antippst.`
+                      : `„Ohne Gym“ ist gespeichert, aber ${relDayLabel(day).split(',')[0]} ist gerade Ruhetag (Grund unten). Dein Schwerpunkt bleibt gespeichert und gilt, sobald hier trainiert wird.`
+                  }
+                />
+              )
+            )}
             <h2 className="flex items-center gap-2 text-[24px] font-semibold leading-tight">
               {(restHere || planned?.rest) && avail !== 'no' && <Moon size={22} className="text-[#c4b9ff] drop-shadow-[0_0_8px_rgba(167,150,255,0.8)]" fill="currentColor" />}
-              {avail === 'no' ? 'Keine Zeit – kein Training' : restHere || planned?.rest ? 'Ruhetag' : 'Kein Training geplant'}
+              {day < today ? 'Kein Training an diesem Tag' : avail === 'no' ? 'Keine Zeit – kein Training' : planned?.home && planned.rest ? 'Ohne Gym – nichts geplant' : restHere || planned?.rest ? 'Ruhetag' : 'Kein Training geplant'}
             </h2>
             <p className="text-[13px] text-muted">
-              {restHere && avail !== 'no'
+              {day < today
+                ? 'Für diesen Tag ist kein Training gespeichert.'
+                : restHere && avail !== 'no'
                 ? restHere.reason
                 : avail === 'no'
                 ? 'Der Plan verteilt dein Volumen auf die anderen Tage.'
-                : planned?.rest
+                : planned?.home && planned.rest
+                  ? 'Mit dem gewählten Schwerpunkt ist an diesem Tag kein sinnvolles Training möglich – Gründe und Optionen siehe oben.'
+                  : planned?.rest
                   ? 'Laut Schätzung sind die relevanten Muskeln noch stark ermüdet.'
                   : `Bei ${s.settings.sessionsPerWeek}× pro Woche wird dieser Tag gerade nicht gebraucht.${nextPlanned ? ` Nächste Einheit: ${relDayLabel(nextPlanned.date)}.` : ''}`}
             </p>
@@ -512,10 +506,10 @@ export function DayHero({ plan, day, onNext, minH }: { plan: Plan; day: string; 
                   variant={isToday ? 'secondary' : 'primary'}
                   onClick={() => {
                     quick.preferDay(day);
-                    toast(`${relDayLabel(day).split(',')[0]} wird bevorzugt – ein anderer Tag rückt dafür als Ruhetag nach`);
+                    toast(`${relDayLabel(day).split(',')[0]} wird trainiert – ein anderer Tag rückt dafür als Ruhetag nach`);
                   }}
                 >
-                  Lieber an diesem Tag trainieren
+                  {day === addDays(today, 1) ? 'Lieber morgen trainieren?' : `Lieber ${WEEKDAYS_LONG[weekdayOf(day)]} trainieren?`}
                 </Button>
               )}
               {isToday && avail !== 'no' && (
@@ -524,7 +518,7 @@ export function DayHero({ plan, day, onNext, minH }: { plan: Plan; day: string; 
                 </Button>
               )}
             </div>
-            <RestDayFill next={nextPlanned ?? null} onNext={onNext} />
+            {day >= today && <RestDayFill next={nextPlanned ?? null} onNext={onNext} />}
           </>
         )}
 
@@ -643,6 +637,64 @@ function MuscleWeekRings({ session }: { session: PlannedSession }) {
       </Sheet>
     </div>
   );
+}
+
+/**
+ * Tag ohne Gym: Schwerpunkt (Muskelgruppen) wählen – immer erreichbar, auch wenn die Auswahl gerade zu keinem Training führt.
+ * Je gewählter Gruppe steht der Grund (z. B. Wochenziel schon erreicht) und wie es weitergeht.
+ */
+function HomeDayFocus({ day, planned, restNote }: { day: string; planned: PlannedSession | null; restNote?: string }) {
+  const s = useStore();
+  const value = s.planOptions.homeFocus?.[day];
+  const groups = focusGroups(value);
+  const all = isAllGroups(groups);
+  const empty = !!planned && (planned.rest || !planned.exercises.length);
+  const [open, setOpen] = useState(empty && !all);
+  const set = (g: HomeGroup[]) => s.mutate((d) => void (d.planOptions.homeFocus = { ...(d.planOptions.homeFocus ?? {}), [day]: g }));
+  return (
+    <div data-noswipe className="-mt-1 flex flex-col gap-2">
+      <button onClick={() => setOpen(!open)} className="flex items-center justify-between gap-2 rounded-2xl bg-sky-400/[0.09] px-3.5 py-2.5 text-left text-[13px]" aria-expanded={open}>
+        <span>
+          <span className="text-muted">Ohne Gym · </span>
+          <span className="font-medium">{focusLabel(value)}</span>
+        </span>
+        <span className="text-[12.5px] font-semibold text-accent">{open ? 'Fertig' : 'Ändern'}</span>
+      </button>
+      {open && <HomeFocusPicker value={value} onChange={set} />}
+      {restNote && <div className="rounded-2xl bg-sky-400/[0.06] px-3.5 py-2.5 text-[12.5px] leading-snug text-fg/80">{restNote}</div>}
+      {!all && planned && <FocusStatusList plan={planned} groups={groups} />}
+      {!all && empty && (
+        <div className="flex flex-col gap-2 rounded-2xl bg-rec-yellow/[0.08] px-3.5 py-3 text-[13px]">
+          <div className="font-semibold">Mit dieser Auswahl ist an diesem Tag kein sinnvolles Training möglich.</div>
+          <div className="text-muted">Wähle oben weitere Muskelgruppen dazu – oder lass den Coach entscheiden.</div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="primary" onClick={() => set(HOME_GROUP_IDS)}>
+              Ganzkörper (Coach wählt)
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Laufendes Training: Satz-Zeile als „Plan“-Objekt für die Übungsinfo (Ziel = aktuelle Werte der Einheit) */
+function plannedFromSe(se: Session['exercises'][number]): PlannedExercise {
+  const next = se.sets.find((x) => !x.done) ?? se.sets[se.sets.length - 1];
+  return {
+    exerciseId: se.exerciseId,
+    sets: se.sets.length,
+    repMin: se.repMin,
+    repMax: se.repMax,
+    targetRir: se.targetRir,
+    restSec: se.restSec,
+    recWeight: next?.weight ?? se.recWeight,
+    advice: { type: se.adviceType ?? 'hold', weight: se.recWeight, repTarget: next?.reps ?? se.repMin, text: se.adviceText ?? '', causes: [], setDelta: 0, rirDelta: 0, lastWeight: se.lastWeight ?? null, lastReps: [], lastDate: null, stalled: false },
+    reason: se.reason ?? '',
+    setsReason: se.setsReason ?? '',
+    why: se.why ?? '',
+    minutes: 0,
+  };
 }
 
 /** Ruhetag-/Pausenkarte füllen: nächstes Training als Vorschau + Muskeln, die sich gerade erholen */
@@ -1145,32 +1197,13 @@ export function WeeklyNeed({ plan }: { plan: Plan }) {
 /** Heute-Karte zum Wischen: links = nächster Tag, rechts = vorheriger Tag */
 export function SwipeDays({ plan, day, onDay }: { plan: Plan; day: string; onDay: (d: string) => void }) {
   const today = dateKey();
-  const days = Array.from({ length: PLAN_DAYS }, (_, i) => addDays(today, i));
+  // auch zurück: bis zu 120 Tage in die Vergangenheit (gespeicherte Trainings), nach vorn das Planungsfenster
+  const PAST = 120;
+  const days = Array.from({ length: PAST + PLAN_DAYS }, (_, i) => addDays(today, i - PAST));
   const idx = Math.max(0, days.indexOf(day));
   const start = useRef<{ x: number; y: number; t: number } | null>(null);
   const [dx, setDx] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
-  // Tage ohne Training so hoch wie die Trainingskarte (beim Wischen kein Sprung); Trainingskarten nie strecken
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [maxH, setMaxH] = useState(0);
-  const shownAt = useRef(Date.now());
-  const isTrainingDay = useRef(false);
-  isTrainingDay.current = plan.sessions.some((x) => x.date === day && !x.rest);
-  useEffect(() => {
-    shownAt.current = Date.now();
-  }, [day]);
-  useEffect(() => {
-    const el = cardRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(([e]) => {
-      // nur Trainingskarten geben die Höhe vor – Ruhetag-/Pausenkarten passen sich an, ziehen aber nie eine Trainingskarte in die Länge
-      if (Date.now() - shownAt.current > 900 || !isTrainingDay.current) return;
-      const h = Math.round(e.contentRect.height);
-      setMaxH(h); // Höhe der zuletzt gezeigten Trainingskarte
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
   const go = (i: number) => {
     if (i < 0 || i >= days.length || i === idx) return;
     setDir(i > idx ? 1 : -1);
@@ -1206,10 +1239,9 @@ export function SwipeDays({ plan, day, onDay }: { plan: Plan; day: string; onDay
             className="relative mr-[22px]"
             style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: dx ? 'none' : 'transform .25s ease-out' }}
           >
-            <div ref={cardRef}>
-              <div key={day} className={dir > 0 ? 'animate-slide-in-r' : 'animate-slide-in-l'}>
-                <DayHero plan={plan} day={day} onNext={onDay} minH={!isTrainingDay.current && maxH ? maxH : undefined} />
-              </div>
+            {/* Höhe kommt nur aus dem Inhalt der sichtbaren Karte – der nächste Abschnitt rückt direkt nach */}
+            <div key={day} className={dir > 0 ? 'animate-slide-in-r' : 'animate-slide-in-l'}>
+              <DayHero plan={plan} day={day} onNext={onDay} />
             </div>
           </div>
         </div>
@@ -1218,7 +1250,15 @@ export function SwipeDays({ plan, day, onDay }: { plan: Plan; day: string; onDay
         <button aria-label="Vorheriger Tag" disabled={idx === 0} onClick={() => go(idx - 1)} className="grid h-8 w-8 place-items-center rounded-full text-muted disabled:opacity-25">
           <ChevronRight size={16} className="rotate-180" />
         </button>
-        {days.map((d, i) => {
+        <button
+          onClick={() => go(PAST)}
+          aria-label="Zu heute springen"
+          className={cn('mr-1 h-7 rounded-full px-2.5 text-[12px] font-semibold transition', idx === PAST ? 'bg-fg/10 text-fg/70' : 'bg-accent text-bg shadow-[0_0_12px_rgb(var(--accent)/0.45)]')}
+        >
+          Heute
+        </button>
+        {days.slice(PAST).map((d, k) => {
+          const i = PAST + k;
           const p = plan.sessions.find((x) => x.date === d);
           return (
             <button
@@ -1233,7 +1273,7 @@ export function SwipeDays({ plan, day, onDay }: { plan: Plan; day: string; onDay
           <ChevronRight size={16} />
         </button>
       </div>
-      <p className="-mt-2 text-center text-[11px] text-muted">Wischen für die nächsten Tage</p>
+      <p className="-mt-2 text-center text-[11px] text-muted">{idx < PAST ? `${relDayLabel(day).split(',')[0]} · wischen für andere Tage` : 'Wischen für andere Tage – auch zurück'}</p>
     </div>
   );
 }

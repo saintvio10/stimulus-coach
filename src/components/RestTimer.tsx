@@ -118,9 +118,6 @@ export function RestTimer() {
           done ? 'border-rec-green/40 bg-rec-green/15' : 'border-line/10 bg-raised/90'
         }`}
       >
-        <div className="h-1 bg-line/5">
-          <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${frac * 100}%` }} />
-        </div>
         <div className="flex items-center gap-3 px-4 py-3">
           <button
             type="button"
@@ -130,8 +127,11 @@ export function RestTimer() {
           >
           <TimerReset size={18} className={done ? 'text-rec-green' : 'text-accent'} />
           <div className="min-w-0 flex-1">
-            <div className="tnum text-[22px] font-semibold leading-none">{done ? 'Los geht’s' : fmtClock(left)}{timer.pausedLeft != null && <span className="ml-2 text-[12px] font-medium text-muted">pausiert</span>}</div>
-            <div className="mt-1 truncate text-[12px] text-muted">{done ? 'Pause vorbei' : 'Satzpause'}{nextSe ? '' : ` · ${timer.label}`}</div>
+            <div className="truncate text-[12px] font-medium text-muted" data-testid="rest-head">
+              {done ? 'Pause vorbei' : `Satzpause · ${fmtClock(timer.total)} min`}
+              {timer.pausedLeft != null && <span className="ml-1.5">· pausiert</span>}
+            </div>
+            <div className="tnum mt-1 text-[30px] font-semibold leading-none tracking-tight" data-testid="rest-left">{done ? 'Los geht’s' : fmtClock(left)}</div>
           </div>
           {hasActive && <Maximize2 size={15} className="shrink-0 text-muted" />}
           </button>
@@ -167,6 +167,13 @@ export function RestTimer() {
             <LiveAdjustBanner sessionId={activeSession.id} se={nextSe} ex={nextEx} compact />
           </div>
         )}
+        <div className="h-[3px] bg-line/[0.06]" aria-hidden>
+          <div
+            data-testid="rest-line"
+            className={`h-full ${done ? 'bg-rec-green' : 'bg-accent'} transition-[width] duration-300 ease-linear`}
+            style={{ width: `${(done ? 0 : frac) * 100}%` }}
+          />
+        </div>
       </div>
     </div>
   );

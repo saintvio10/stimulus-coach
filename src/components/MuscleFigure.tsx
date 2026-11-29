@@ -52,11 +52,14 @@ export function MuscleFigure({
   view = 'both',
   className,
   glow = true,
+  onEmpty,
 }: {
   /** Farbe je Muskel (CSS-Farbe, z. B. rgb(var(--rec-green))); fehlende Muskeln bleiben grau */
   fills: Partial<Record<MuscleId, string>>;
   selected?: MuscleId;
   onSelect?: (m: MuscleId) => void;
+  /** Tipp auf eine freie Fläche (kein Muskel) – z. B. Auswahl aufheben */
+  onEmpty?: () => void;
   view?: 'both' | 'front' | 'back';
   className?: string;
   /** eingefärbte Muskeln leuchten und pulsieren dezent (bei „Bewegung reduzieren“ ohne Pulsieren) */
@@ -72,6 +75,7 @@ export function MuscleFigure({
     const fy = (e.clientY - r.top) / r.height;
     const m = muscleAt(fx, fy);
     if (m) onSelect(m);
+    else onEmpty?.();
   };
   const layer = (m: MuscleId, color: string, extra?: CSSProperties, cls?: string) => {
     const url = MASK[m];

@@ -58,6 +58,25 @@ ok(exerciseComparison(lo, [...h, lo], d.exercises)[0].trend === 'down', 'gleiche
 const eq = sess('eq', 26, [se('preacher-curl', [[22.5, 11]])], 'active');
 ok(exerciseComparison(eq, [...h, eq], d.exercises)[0].trend === 'flat', 'gleich → gehalten');
 ok(lat.trend === 'new', 'neue Übung → new');
+// Punkt 19 (Testbericht): Beinbeuger mit mehr Gewicht/mehr Wdh. darf nicht „schwächer“ sein – auch wenn letztes Mal RIR 2 (vorausgefüllt) und heute RIR 0 eingetragen ist
+{
+  const lc = (date: string, sets: [number, number, number][], st: Session['status'] = 'done') => sess(date.slice(8) === '26' ? 'l26' : 'l' + date, Number(date.slice(8)), [{ ...se('seated-leg-curl', sets.map(([w, r, rir]) => [w, r, rir])) }], st);
+  const prev = lc('2026-11-26', [[30, 12, 2], [35, 8, 2], [35, 8, 2]]);
+  const now = lc('2026-11-28', [[35, 9, 0], [35, 9, 0], [35, 8, 0]], 'active');
+  const c = exerciseComparison(now, [prev, now], d.exercises)[0];
+  console.log('  Beinbeuger:', c.best, 'vs', c.prevBest, '→', c.pct?.toFixed(1), '%', c.trend, '| Sätze', JSON.stringify(c.sets), 'vs', JSON.stringify(c.prevSets), 'Volumen', c.volumePct?.toFixed(1));
+  ok(c.trend === 'up' && (c.pct ?? 0) > 0, 'Beinbeuger 35×9 (RIR 0) nach 35×8 (RIR 2): Fortschritt statt „−2 %“');
+  ok(c.prevBest?.date === '2026-11-26' && c.prevSets.length === 3 && c.sets.length === 3, 'Vergleichseinheit und alle Sätze sichtbar');
+  // eindeutiger Vergleich: gleiche Übung, gleiche Satzanzahl, jeder Satz mehr Gewicht UND mehr Wdh.
+  const a = lc('2026-11-20', [[30, 8, 1], [30, 8, 1], [30, 7, 1]]);
+  const b = lc('2026-11-27', [[35, 9, 1], [35, 9, 1], [35, 8, 1]], 'active');
+  const cb = exerciseComparison(b, [a, b], d.exercises)[0];
+  ok(cb.trend === 'up' && (cb.pct ?? 0) > 10 && (cb.volumePct ?? 0) > 0, `eindeutig besser: +${cb.pct?.toFixed(1)} % Leistung, Volumen +${cb.volumePct?.toFixed(0)} %, Vorzeichen positiv`);
+  const bDone = { ...b, status: 'done' as const };
+  const aLater = { ...a, id: 'later', status: 'active' as const, startedAt: b.startedAt + 1 };
+  const cr = exerciseComparison(aLater, [bDone, aLater], d.exercises)[0];
+  ok(cr.trend === 'down' && (cr.pct ?? 0) < 0, `umgekehrt (schlechter): ${cr.pct?.toFixed(1)} % → Rückgang`);
+}
 // Kalorien
 ok(estimateKcal(60, 80) === 400, '60 min × 80 kg × MET 5 = 400 kcal');
 ok(estimateKcal(47, 78) === 305, '47 min × 78 kg → 305 kcal (auf 5 gerundet)');

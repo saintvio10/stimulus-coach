@@ -24,7 +24,7 @@ import {
   Unlink2,
 } from 'lucide-react';
 import { useStore } from '../lib/store';
-import { useCompletion, useFocusRequest, useNow, usePRCelebration, useRouter, useSetPopup, useToast } from '../lib/hooks';
+import { useCompletion, useFocusRequest, useNow, usePlan, usePRCelebration, useRouter, useSetPopup, useToast } from '../lib/hooks';
 import type { AppData, Exercise, Session, SessionExercise } from '../lib/types';
 import { buildPlan, planToday } from '../engine/planner';
 import { adviseExercise, exposures } from '../engine/progression';
@@ -46,6 +46,7 @@ import { WeightStepsSheet } from '../components/WeightSteps';
 import { prSetIds, setPR } from '../engine/prs';
 import { JOINT_LABEL, painConflict } from '../engine/joints';
 import { HomeWorkoutButton } from '../components/HomeWorkout';
+import { DayHero } from '../components/Home';
 import { BodyMap, targetFills } from '../components/BodyMap';
 import { MUSCLE, MUSCLES } from '../lib/muscles';
 import { cn, dateKey, fmtClock, fmtNum, fmtShortDay, nextWeight, prevWeight, fmtMin, addDays, loadHint } from '../lib/utils';
@@ -60,60 +61,15 @@ export default function Training() {
 
 function PlanView() {
   const s = useStore();
-  const data = s as unknown as AppData;
   const go = useRouter((r) => r.go);
+  // Dieselbe Tageskachel wie auf Home: gleicher Plan, gleiche Zeit (inkl. für heute gespeicherter Dauer),
+  // nach dem Training dieselbe „Geschafft“-Ansicht – ein weiteres Training startest du bewusst über „Freies Training“
+  const plan = usePlan();
   const today = dateKey();
-  const minutes = s.planOptions.todayMinutes?.date === today ? s.planOptions.todayMinutes.minutes : s.settings.defaultMinutes;
-  const plan = useMemo(() => planToday(data, minutes), [s.sessions, s.availability, s.planOptions, s.exercises, s.settings, s.profile, s.checkIns, s.activities, s.awayDays]); // eslint-disable-line react-hooks/exhaustive-deps
-  const trainedToday = s.sessions.some((x) => x.status === 'done' && x.date === today);
-  const restToday = useMemo(() => buildPlan(data).restDays.find((r) => r.date === today), [s.sessions, s.availability, s.settings, s.planOptions, s.awayDays, s.activities]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Dein Plan für heute" sub={s.profile.name ? `Hallo ${s.profile.name}` : 'Heute'} />
-      {restToday && !trainedToday && (
-        <Card className="border-[#8b7cf6]/45 bg-[linear-gradient(160deg,#241d3d,rgb(var(--surface)))] text-[13px]">
-          <div className="mb-1 text-[15px] font-semibold">Heute ist ein Ruhetag empfohlen 🌙</div>
-          <p className="text-muted">{restToday.reason} Wenn du dich fit fühlst, kannst du den Plan unten trotzdem starten.</p>
-        </Card>
-      )}
-      {trainedToday && (
-        <Card className="border-rec-yellow/20 text-[13px] text-muted">
-          Du hast heute bereits trainiert. Eine zweite Einheit wird so geplant, dass sie die heute belasteten Muskeln möglichst schont.
-        </Card>
-      )}
-      <Card className="p-5 sm:p-6">
-        {plan && !plan.rest ? (
-          <>
-            <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <div className="label">Empfehlung für heute</div>
-                <h2 className="mt-1 text-[24px] font-semibold leading-tight">{plan.label}</h2>
-                {plan.focus && <div className="mt-0.5 text-[14px] font-medium text-accent">Heute Schwerpunkt {plan.focus}</div>}
-                <p className="tnum mt-0.5 text-[13px] text-muted">
-                  {minutes} min verfügbar · geschätzt {plan.estMinutes} min · {plan.exercises.reduce((a, p) => a + p.sets, 0)} Arbeitssätze
-                </p>
-              </div>
-            </div>
-            <SessionPreview
-              s={plan}
-              onStart={() => {
-                unlockAudio();
-                s.startSession(plan);
-              }}
-            />
-          </>
-        ) : (
-          <div className="flex flex-col gap-3">
-            <h2 className="text-[20px] font-semibold">Ruhetag empfohlen</h2>
-            <p className="text-[13px] text-muted">Alle Muskelgruppen sind laut Schätzung stark ermüdet. Du kannst trotzdem frei trainieren.</p>
-            {plan && <PlanReasons s={plan} />}
-          </div>
-        )}
-      </Card>
-      <Card>
-        <div className="mb-3 text-[14px] font-semibold">Zeit oder Verfügbarkeit ändern</div>
-        <QuickAvailability />
-      </Card>
+      <DayHero plan={plan} day={today} onNext={() => go('uebersicht')} expandAll />
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => s.startSession(null, 'Freies Training')}>
           <Plus size={15} /> Freies Training starten
@@ -193,7 +149,12 @@ function Workout({ session }: { session: Session }) {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => setFocusUid(openUid ?? session.exercises.find((e) => !e.skipped && e.sets.some((x) => !x.done))?.uid ?? session.exercises[0]?.uid ?? null)}
+              onClick={() => {
+                // aufgeklappte Übung nur, wenn dort noch Sätze offen sind – sonst die aktuelle (nächste offene) Übung
+                const openSe = session.exercises.find((e) => e.uid === openUid);
+                const cur = session.exercises.find((e) => !e.skipped && e.sets.some((x) => !x.done));
+                setFocusUid((openSe && !openSe.skipped && openSe.sets.some((x) => !x.done) ? openSe.uid : cur?.uid) ?? session.exercises[0]?.uid ?? null);
+              }}
               disabled={!session.exercises.length}
             >
               <Maximize2 size={14} /> Fokus
@@ -1061,7 +1022,7 @@ function WorkoutProgress({ session, now, onJump }: { session: Session; now: numb
             'Geschafft – Training beenden'
           ) : (
             <>
-              Noch&nbsp;<span className="font-semibold">{total - done}</span>&nbsp;Sätze · ~{fmtMin(remainingMin)}
+              Noch&nbsp;<span className="font-semibold">{total - done}</span>&nbsp;{total - done === 1 ? 'Satz' : 'Sätze'} · ~{fmtMin(remainingMin)}
             </>
           )
         }
@@ -1154,8 +1115,10 @@ function NumStepper({
         onChange={(e) => setDraft(e.target.value.replace(/[^0-9.,]/g, ''))}
         onBlur={() => {
           if (draft != null) {
-            const v = draft.replace(',', '.');
-            onChange(v === '' ? null : Number(v));
+            const v = draft.trim().replace(',', '.');
+            const n = Number(v);
+            if (v === '') onChange(null);
+            else if (Number.isFinite(n)) onChange(Math.round(n * 100) / 100);
           }
           setDraft(null);
         }}

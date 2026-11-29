@@ -10,7 +10,12 @@ const WORK_SEC = 40;
 const MAX_GAP = 15 * 60;
 
 const repsOf = (x: SetLog) => (x.repsL != null && x.repsR != null ? x.repsL + x.repsR : x.reps ?? 0);
-const bestE1 = (sets: SetLog[]) => sets.reduce((b, x) => (x.done && x.weight && x.reps ? Math.max(b, e1rm(x.weight, x.reps, x.rir)) : b), 0);
+/**
+ * Leistung eines Satzes für Vergleiche „heute vs. letztes Mal“: geschätzte Maximalkraft nur aus Gewicht × geschafften Wdh.
+ * (ohne RIR – die Reserve-Angabe ist eine Schätzung und oft vorausgefüllt; sonst kann mehr Gewicht + mehr Wdh. „schwächer“ wirken)
+ */
+const perf = (w: number, reps: number) => e1rm(w, reps, null);
+const bestE1 = (sets: SetLog[]) => sets.reduce((b, x) => (x.done && x.weight && x.reps ? Math.max(b, perf(x.weight, repsMin(x))) : b), 0);
 
 /**
  * Grobe Kalorienschätzung fürs Krafttraining: MET × Körpergewicht × Stunden.
@@ -51,13 +56,18 @@ export interface ExerciseCompare {
   history: number[];
   /** seit der ersten Aufzeichnung */
   first: { date: string; pct: number } | null;
+  /** alle Sätze heute und in der Vergleichseinheit (Gewicht × Wdh.) – zeigt, was genau verglichen wurde */
+  sets: { weight: number; reps: number }[];
+  prevSets: { weight: number; reps: number }[];
+  /** Gesamtvolumen (kg × Wdh.) heute vs. Vergleichseinheit, in % */
+  volumePct: number | null;
 }
 
 function bestSet(sets: SetLog[]) {
   let b: { weight: number; reps: number; e: number } | null = null;
   for (const x of sets) {
     if (!x.done || !x.weight || !repsMin(x)) continue;
-    const e = e1rm(x.weight, repsMin(x), x.rir);
+    const e = perf(x.weight, repsMin(x));
     if (!b || e > b.e) b = { weight: x.weight, reps: repsMin(x), e };
   }
   return b;
@@ -88,6 +98,9 @@ export function exerciseComparison(session: Session, history: Session[], exercis
       .filter((x): x is { s: Session; m: NonNullable<typeof cur> } => !!x.m && x.m.weighted === cur.weighted);
     const last = past[past.length - 1];
     const firstP = past[0];
+    const lastSets = last ? last.s.exercises.filter((e) => e.exerciseId === se.exerciseId).flatMap((e) => e.sets.filter((x) => x.done)) : [];
+    const simple = (xs: SetLog[]) => xs.map((x) => ({ weight: x.weight ?? 0, reps: repsMin(x) }));
+    const vol = (xs: SetLog[]) => xs.reduce((a, x) => a + (x.weight ?? 0) * repsMin(x), 0);
     const pct = last ? (cur.value / last.m.value - 1) * 100 : null;
     const dw = last && cur.weighted ? cur.best.weight - last.m.best.weight : 0;
     const weightUp = dw > 0 && pct != null && pct > -5 ? dw : null;
@@ -105,6 +118,9 @@ export function exerciseComparison(session: Session, history: Session[], exercis
       weightUp,
       history: [...past.slice(-7).map((x) => x.m.value), cur.value],
       first: firstP && past.length >= 2 ? { date: firstP.s.date, pct: (cur.value / firstP.m.value - 1) * 100 } : null,
+      sets: simple(doneSets),
+      prevSets: simple(lastSets),
+      volumePct: last && vol(lastSets) > 0 ? (vol(doneSets) / vol(lastSets) - 1) * 100 : null,
     });
   }
   return out;

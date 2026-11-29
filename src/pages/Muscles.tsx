@@ -18,20 +18,12 @@ export default function MusclesPage() {
   const s = useStore();
   const { states, events } = useMuscleStates();
   const plan = usePlan();
-  const [sel, setSel] = useState<MuscleId>('biceps');
+  // null = Gesamtansicht (kein Muskel ausgewählt); zweiter Tipp bzw. Tipp auf freie Fläche hebt die Auswahl auf
+  const [sel, setSel] = useState<MuscleId | null>(null);
+  const pick = (m: MuscleId | null) => setSel(m && m !== sel ? m : null);
   const [side, setSide] = useState<'both' | 'front' | 'back'>('both');
   const colors = Object.fromEntries(MUSCLES.map((m) => [m.id, states[m.id].color])) as Record<MuscleId, RecoveryColor>;
-  const st = states[sel];
-  const meta = MUSCLE[sel];
-  const spw = plan.spw; // gemeinsames Wochenziel für alle Ansichten
-  const target = personalTarget(s as unknown as AppData, sel, spw);
-  const adj = s.volumeAdjust?.[sel];
-  const hist = useMemo(() => weeklySeries(events, sel, 8), [events, sel]);
-  const nextPlanned = plan.sessions.find((p) => p.decisions.some((d) => d.muscle === sel && d.sets >= 1) || p.exercises.some((e) => (s.exercises.find((x) => x.id === e.exerciseId)?.muscles[sel] ?? 0) > 0));
-  const now = Date.now();
-  const lastTxt = st.lastAny ? `${relDayLabel(dateKey(st.lastAny))} (vor ${Math.round((now - st.lastAny) / HOUR)} h)` : 'noch nie';
-  const readyTxt = st.readyAt <= now ? 'jetzt' : `${relDayLabel(dateKey(st.readyAt))}, ~${new Date(st.readyAt).getHours()} Uhr`;
-  const rank = meta.group ? s.profile.priorities.indexOf(meta.group) + 1 : null;
+  const spw = plan.spw;
 
   return (
     <div className="flex flex-col gap-4">
@@ -42,13 +34,20 @@ export default function MusclesPage() {
             <MuscleFigure
               view={side}
               fills={Object.fromEntries(MUSCLES.filter((m) => states[m.id].color !== 'gray').map((m) => [m.id, RECOVERY_COLORS[states[m.id].color]]))}
-              selected={sel}
-              onSelect={setSel}
+              selected={sel ?? undefined}
+              onSelect={pick}
+              onEmpty={() => setSel(null)}
               className={cn('mx-auto w-full', side === 'both' ? 'max-w-[640px]' : 'max-w-[340px]')}
             />
           </FigureFrame>
           <p className="-mt-1 text-center text-[12px] text-muted">
-            Muskel antippen · ausgewählt: <span className="font-medium text-fg">{meta.label}</span>
+            {sel ? (
+              <>
+                Ausgewählt: <span className="font-medium text-fg">{MUSCLE[sel].label}</span> · nochmal tippen zum Schließen
+              </>
+            ) : (
+              'Muskel antippen für Details'
+            )}
           </p>
           <div className="flex flex-wrap justify-center gap-x-3 gap-y-1.5 text-[11px] text-muted">
             {(Object.keys(RECOVERY_LABEL) as RecoveryColor[]).map((c) => (
@@ -60,83 +59,14 @@ export default function MusclesPage() {
           </div>
         </Card>
 
-        <Card className="flex flex-col gap-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="label">{rank ? `Priorität ${rank}` : 'Nur indirekt trainiert'}</div>
-              <h2 className="mt-1 text-[22px] font-semibold">{meta.label}</h2>
-            </div>
-            <Badge tone={st.color}>{RECOVERY_LABEL[st.color]}</Badge>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Tile label="Letztes Training" value={lastTxt} />
-            <Tile label="Erholung (Schätzung)" value={recoveryInfo(st).label} />
-            <Tile label="Direkte Sätze 7 / 14 T" value={`${fmtNum(st.direct7)} / ${fmtNum(st.direct14)}`} />
-            <Tile label="Indirekte Sätze (geschätzt)" value={`${fmtNum(st.indirect7)} / ${fmtNum(st.indirect14)}`} />
-            <Tile label="Volumenlast 7 T" value={`${fmtNum(st.load7 / 1000, 1)} t`} />
-            <Tile label="Wieder bereit (Schätzung)" value={readyTxt} />
-          </div>
-          <div className="rounded-xl bg-raised p-3 text-[12.5px]">
-            <div className="font-medium">{recoveryInfo(st).advice}</div>
-            <div className="mt-0.5 text-muted">Grundlage: {recoveryInfo(st).basis}.</div>
-            <div className="mt-1.5 text-[11.5px] text-muted">{RECOVERY_MODEL_NOTE} Muskelkater & Bereitschaft trägst du oben rechts im Check-in ein – die Empfehlung vor dem Training passt sich daran an.</div>
-          </div>
-          {!meta.indirectOnly && (
-            <div className="rounded-xl bg-raised p-3 text-[13px]">
-              <div className="label mb-1">Persönliche Volumen-Anpassung</div>
-              <div className="flex items-baseline justify-between gap-3">
-                <span className={cn('tnum text-[17px] font-semibold', (adj?.factor ?? 1) > 1 ? 'text-rec-green' : (adj?.factor ?? 1) < 1 ? 'text-rec-yellow' : '')}>
-                  {(adj?.factor ?? 1) === 1 ? '±0 %' : `${(adj!.factor > 1 ? '+' : '−') + Math.round(Math.abs(adj!.factor - 1) * 100)} %`}
-                </span>
-                <span className="text-[12px] text-muted">{adj?.updatedOn ? `geprüft ${relDayLabel(adj.updatedOn)}` : 'wird wöchentlich geprüft'}</span>
-              </div>
-              <p className="mt-1 text-muted">{adj?.reason ?? 'Noch zu wenig Daten (mind. 3 Einheiten über 3 Wochen).'}</p>
-            </div>
-          )}
-          <div>
-            <div className="mb-1.5 flex justify-between text-[12px]">
-              <span className="text-muted">7-Tage-Volumen vs. Ziel</span>
-              <span className="tnum">
-                {fmtNum(st.vol7)} / {fmtNum(target)} Sätze
-              </span>
-            </div>
-            <Bar value={st.vol7 / target} marker={minDose14(sel, s.profile.priorities, spw, s.settings) / 2 / target} />
-          </div>
-          <div className="rounded-xl bg-raised p-3 text-[13px]">
-            <div className="label mb-1">Empfohlener nächster Reiz</div>
-            {meta.indirectOnly ? (
-              <p className="text-muted">Wird über Mehrgelenksübungen ausreichend mittrainiert – kein direktes Training nötig.</p>
-            ) : nextPlanned ? (
-              <p>
-                {relDayLabel(nextPlanned.date)} im Rahmen von „{nextPlanned.label}“
-                {nextPlanned.decisions.find((d) => d.muscle === sel)?.sets ? ` mit ca. ${fmtNum(nextPlanned.decisions.find((d) => d.muscle === sel)!.sets)} Sätzen` : ''}.
-                <span className="text-muted"> Frühestens sinnvoll: {readyTxt}.</span>
-              </p>
-            ) : (
-              <p className="text-muted">Frühestens sinnvoll: {readyTxt}. Aktuell keine Einheit geplant – markiere verfügbare Tage im Kalender.</p>
-            )}
-            {st.soreness > 0 && <p className="mt-1 text-rec-orange">Muskelkater gemeldet – fließt in die Schätzung ein.</p>}
-          </div>
-          <div>
-            <SectionTitle className="mb-2">Historische Entwicklung (Sätze/Woche)</SectionTitle>
-            <div className="h-40">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={hist} margin={{ top: 4, right: 4, bottom: 0, left: -24 }}>
-                  <CartesianGrid vertical={false} stroke="rgb(var(--line) / 0.06)" />
-                  <XAxis dataKey="label" {...axisProps} />
-                  <YAxis {...axisProps} allowDecimals={false} />
-                  <Tooltip content={<ChartTooltip unit=" Sätze" />} cursor={{ fill: 'rgb(var(--line) / 0.04)' }} />
-                  <RBar dataKey="direct" name="Direkt" stackId="a" fill="rgb(var(--accent))" radius={[0, 0, 0, 0]} />
-                  <RBar dataKey="indirect" name="Indirekt" stackId="a" fill="rgb(var(--accent) / 0.35)" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-          <p className="text-[11px] text-muted">
-            Alle Regenerationswerte sind Schätzungen eines vereinfachten Modells (abklingende Ermüdung je Satz, muskelspezifische Zeitkonstante von {meta.tau} h, plus
-            gemeldeter Muskelkater) – keine medizinisch exakten Messwerte.
-          </p>
-        </Card>
+        {sel ? (
+          <MuscleDetails sel={sel} states={states} events={events} plan={plan} />
+        ) : (
+          <Card className="flex flex-col gap-2 text-[13px]">
+            <div className="label">Gesamtansicht</div>
+            <p className="text-muted">Tippe einen Muskel in der Grafik oder in der Liste unten an, um Erholung, Volumen und nächste Einheit zu sehen. Nochmal tippen oder auf eine freie Fläche tippen schließt die Details wieder.</p>
+          </Card>
+        )}
       </div>
 
       <GrowthCard />
@@ -156,7 +86,7 @@ export default function MusclesPage() {
               <button
                 key={m.id}
                 onClick={() => {
-                  setSel(m.id);
+                  pick(m.id);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 className={cn('flex items-center gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-raised', sel === m.id && 'bg-raised')}
@@ -182,5 +112,99 @@ function Tile({ label, value }: { label: string; value: string }) {
       <div className="truncate text-[11px] text-muted">{label}</div>
       <div className="tnum mt-0.5 text-[14px] font-semibold">{value}</div>
     </div>
+  );
+}
+
+function MuscleDetails({ sel, states, events, plan }: { sel: MuscleId; states: ReturnType<typeof useMuscleStates>['states']; events: ReturnType<typeof useMuscleStates>['events']; plan: ReturnType<typeof usePlan> }) {
+  const s = useStore();
+  const st = states[sel];
+  const meta = MUSCLE[sel];
+  const spw = plan.spw; // gemeinsames Wochenziel für alle Ansichten
+  const target = personalTarget(s as unknown as AppData, sel, spw);
+  const adj = s.volumeAdjust?.[sel];
+  const hist = useMemo(() => weeklySeries(events, sel, 8), [events, sel]);
+  const nextPlanned = plan.sessions.find((p) => p.decisions.some((d) => d.muscle === sel && d.sets >= 1) || p.exercises.some((e) => (s.exercises.find((x) => x.id === e.exerciseId)?.muscles[sel] ?? 0) > 0));
+  const now = Date.now();
+  const lastTxt = st.lastAny ? `${relDayLabel(dateKey(st.lastAny))} (vor ${Math.round((now - st.lastAny) / HOUR)} h)` : 'noch nie';
+  const readyTxt = st.readyAt <= now ? 'jetzt' : `${relDayLabel(dateKey(st.readyAt))}, ~${new Date(st.readyAt).getHours()} Uhr`;
+  const rank = meta.group ? s.profile.priorities.indexOf(meta.group) + 1 : null;
+  return (
+        <Card className="flex flex-col gap-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="label">{rank ? `Priorität ${rank}` : 'Nur indirekt trainiert'}</div>
+          <h2 className="mt-1 text-[22px] font-semibold">{meta.label}</h2>
+        </div>
+        <Badge tone={st.color}>{RECOVERY_LABEL[st.color]}</Badge>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Tile label="Letztes Training" value={lastTxt} />
+        <Tile label="Erholung (Schätzung)" value={recoveryInfo(st).label} />
+        <Tile label="Direkte Sätze 7 / 14 T" value={`${fmtNum(st.direct7)} / ${fmtNum(st.direct14)}`} />
+        <Tile label="Indirekte Sätze (geschätzt)" value={`${fmtNum(st.indirect7)} / ${fmtNum(st.indirect14)}`} />
+        <Tile label="Volumenlast 7 T" value={`${fmtNum(st.load7 / 1000, 1)} t`} />
+        <Tile label="Wieder bereit (Schätzung)" value={readyTxt} />
+      </div>
+      <div className="rounded-xl bg-raised p-3 text-[12.5px]">
+        <div className="font-medium">{recoveryInfo(st).advice}</div>
+        <div className="mt-0.5 text-muted">Grundlage: {recoveryInfo(st).basis}.</div>
+        <div className="mt-1.5 text-[11.5px] text-muted">{RECOVERY_MODEL_NOTE} Muskelkater & Bereitschaft trägst du oben rechts im Check-in ein – die Empfehlung vor dem Training passt sich daran an.</div>
+      </div>
+      {!meta.indirectOnly && (
+        <div className="rounded-xl bg-raised p-3 text-[13px]">
+          <div className="label mb-1">Persönliche Volumen-Anpassung</div>
+          <div className="flex items-baseline justify-between gap-3">
+            <span className={cn('tnum text-[17px] font-semibold', (adj?.factor ?? 1) > 1 ? 'text-rec-green' : (adj?.factor ?? 1) < 1 ? 'text-rec-yellow' : '')}>
+              {(adj?.factor ?? 1) === 1 ? '±0 %' : `${(adj!.factor > 1 ? '+' : '−') + Math.round(Math.abs(adj!.factor - 1) * 100)} %`}
+            </span>
+            <span className="text-[12px] text-muted">{adj?.updatedOn ? `geprüft ${relDayLabel(adj.updatedOn)}` : 'wird wöchentlich geprüft'}</span>
+          </div>
+          <p className="mt-1 text-muted">{adj?.reason ?? 'Noch zu wenig Daten (mind. 3 Einheiten über 3 Wochen).'}</p>
+        </div>
+      )}
+      <div>
+        <div className="mb-1.5 flex justify-between text-[12px]">
+          <span className="text-muted">7-Tage-Volumen vs. Ziel</span>
+          <span className="tnum">
+            {fmtNum(st.vol7)} / {fmtNum(target)} Sätze
+          </span>
+        </div>
+        <Bar value={st.vol7 / target} marker={minDose14(sel, s.profile.priorities, spw, s.settings) / 2 / target} />
+      </div>
+      <div className="rounded-xl bg-raised p-3 text-[13px]">
+        <div className="label mb-1">Empfohlener nächster Reiz</div>
+        {meta.indirectOnly ? (
+          <p className="text-muted">Wird über Mehrgelenksübungen ausreichend mittrainiert – kein direktes Training nötig.</p>
+        ) : nextPlanned ? (
+          <p>
+            {relDayLabel(nextPlanned.date)} im Rahmen von „{nextPlanned.label}“
+            {nextPlanned.decisions.find((d) => d.muscle === sel)?.sets ? ` mit ca. ${fmtNum(nextPlanned.decisions.find((d) => d.muscle === sel)!.sets)} Sätzen` : ''}.
+            <span className="text-muted"> Frühestens sinnvoll: {readyTxt}.</span>
+          </p>
+        ) : (
+          <p className="text-muted">Frühestens sinnvoll: {readyTxt}. Aktuell keine Einheit geplant – markiere verfügbare Tage im Kalender.</p>
+        )}
+        {st.soreness > 0 && <p className="mt-1 text-rec-orange">Muskelkater gemeldet – fließt in die Schätzung ein.</p>}
+      </div>
+      <div>
+        <SectionTitle className="mb-2">Historische Entwicklung (Sätze/Woche)</SectionTitle>
+        <div className="h-40">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={hist} margin={{ top: 4, right: 4, bottom: 0, left: -24 }}>
+              <CartesianGrid vertical={false} stroke="rgb(var(--line) / 0.06)" />
+              <XAxis dataKey="label" {...axisProps} />
+              <YAxis {...axisProps} allowDecimals={false} />
+              <Tooltip content={<ChartTooltip unit=" Sätze" />} cursor={{ fill: 'rgb(var(--line) / 0.04)' }} />
+              <RBar dataKey="direct" name="Direkt" stackId="a" fill="rgb(var(--accent))" radius={[0, 0, 0, 0]} />
+              <RBar dataKey="indirect" name="Indirekt" stackId="a" fill="rgb(var(--accent) / 0.35)" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+      <p className="text-[11px] text-muted">
+        Alle Regenerationswerte sind Schätzungen eines vereinfachten Modells (abklingende Ermüdung je Satz, muskelspezifische Zeitkonstante von {meta.tau} h, plus
+        gemeldeter Muskelkater) – keine medizinisch exakten Messwerte.
+      </p>
+    </Card>
   );
 }

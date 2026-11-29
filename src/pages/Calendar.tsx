@@ -26,7 +26,9 @@ export default function CalendarPage() {
 
   const cell = (d: string) => {
     const explicit = s.availability[d];
-    const done = s.sessions.some((x) => x.date === d && x.status === 'done');
+    // laufendes Training zählt wie im Planer schon als Trainingstag
+    const running = s.sessions.some((x) => x.date === d && x.status === 'active');
+    const done = running || s.sessions.some((x) => x.date === d && x.status === 'done');
     const planned = plan.sessions.find((x) => x.date === d && !x.rest);
     const rest = plan.restDays?.find((r) => r.date === d);
     const past = d < today;
@@ -37,7 +39,7 @@ export default function CalendarPage() {
       <button
         key={d}
         onClick={() => setDay(d)}
-        aria-label={`${relDayLabel(d)}: ${LOOK_LABEL[look]}${planned ? ' · Training geplant' : ''}`}
+        aria-label={`${relDayLabel(d)}: ${running ? 'Training läuft' : LOOK_LABEL[look]}${planned && !running ? ' · Training geplant' : ''}`}
         className={cn(
           'relative flex aspect-square flex-col items-center justify-center gap-0.5 rounded-xl border text-[14px] font-medium transition active:scale-95',
           look === 'done'

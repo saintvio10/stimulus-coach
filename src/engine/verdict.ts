@@ -72,13 +72,19 @@ export function exerciseVerdict(
       const diff = reps.slice(0, k).reduce((a, r) => a + r, 0) - last.sets.slice(0, k).reduce((a, x) => a + repsOf(x), 0);
       points.push(diff > 0 ? `+${diff} Wdh. ggü. letztem Mal bei gleichem Gewicht – Fortschritt` : diff < 0 ? `${diff} Wdh. ggü. letztem Mal bei gleichem Gewicht` : 'Gleiche Wiederholungen wie letztes Mal');
     } else {
-      const best = (sets: { weight: number | null; reps: number | null; rir: number | null; repsL?: number | null; repsR?: number | null }[]) =>
-        Math.max(...sets.map((x) => e1rm(x.weight ?? 0, repsOf(x), x.rir)));
-      const a = best(last.sets);
-      const b = best(done);
-      if (a > 0 && b > 0) {
+      // Leistung des besten Satzes aus Gewicht × geschafften Wdh. (ohne RIR – die Reserve ist geschätzt und oft vorausgefüllt)
+      type S = { weight: number | null; reps: number | null; repsL?: number | null; repsR?: number | null };
+      const bestOf = (sets: S[]) => sets.reduce<S | null>((b, x) => (!b || e1rm(x.weight ?? 0, repsOf(x)) > e1rm(b.weight ?? 0, repsOf(b)) ? x : b), null);
+      const la = bestOf(last.sets);
+      const to = bestOf(done);
+      const a = la ? e1rm(la.weight ?? 0, repsOf(la)) : 0;
+      const b = to ? e1rm(to.weight ?? 0, repsOf(to)) : 0;
+      if (a > 0 && b > 0 && la && to) {
         const pct = ((b - a) / a) * 100;
-        points.push(`Kraft (e1RM) ${pct >= 0 ? '+' : ''}${fmtNum(pct, 1)} % ggü. letztem Mal (anderes Gewicht)`);
+        const day = new Date(last.t).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+        points.push(
+          `Bester Satz ${fmtNum(to.weight ?? 0)} kg × ${repsOf(to)} vs. ${fmtNum(la.weight ?? 0)} kg × ${repsOf(la)} (${day}): ${Math.abs(pct) < 0.5 ? 'gleich stark' : `${pct > 0 ? '+' : '−'}${fmtNum(Math.abs(pct), 1)} % ${pct > 0 ? 'stärker' : 'schwächer'}`} (geschätzte Maximalkraft)`,
+        );
       }
     }
   }

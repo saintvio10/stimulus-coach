@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { BarChart3, Check, Clock, Dumbbell, Flame, Hourglass, Layers, Minus, Repeat2, TrendingDown, TrendingUp, Trophy, X } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useRouter } from '../lib/hooks';
@@ -47,6 +47,7 @@ function Tile({ icon, label, children, sub, delay }: { icon: ReactNode; label: s
 
 /** kleiner Verlauf (alt → heute), letzter Punkt hervorgehoben */
 function Spark({ values, tone }: { values: number[]; tone: 'up' | 'down' | 'flat' }) {
+  const gid = `spark-${useId().replace(/:/g, '')}`;
   if (values.length < 2) return null;
   const W = 64,
     H = 26,
@@ -59,9 +60,68 @@ function Spark({ values, tone }: { values: number[]; tone: 'up' | 'down' | 'flat
   const [lx, ly] = pts[pts.length - 1];
   return (
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="shrink-0" aria-hidden>
+      <defs>
+        <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stopColor={col} stopOpacity={0.25} />
+          <stop offset="100%" stopColor={col} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <polygon points={`${pts[0][0]},${H} ${pts.map(([x, y]) => `${x},${y}`).join(' ')} ${lx},${H}`} fill={`url(#${gid})`} />
       <polyline points={pts.map(([x, y]) => `${x},${y}`).join(' ')} fill="none" stroke={col} strokeOpacity={0.85} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={lx} cy={ly} r={2.8} fill={col} />
     </svg>
+  );
+}
+
+/** Übungen der Einheit, antippen öffnet das Satzprotokoll (Satz, Gewicht, Wdh., RIR – gespeicherte Werte) */
+function SetLogList({ session, delay }: { session: Session; delay: number }) {
+  const exercises = useStore((x) => x.exercises);
+  const [open, setOpen] = useState<string | null>(null);
+  const rows = session.exercises.filter((e) => e.sets.some((x) => x.done));
+  if (!rows.length) return null;
+  return (
+    <div className="animate-fade-up rounded-[24px] bg-white/[0.05] px-4 pb-2 pt-4 ring-1 ring-white/[0.06]" style={{ animationDelay: `${delay}ms` }}>
+      <div className="text-[12px] font-semibold uppercase tracking-wider text-white/45">Übungen & Sätze</div>
+      <ul className="mt-1 divide-y divide-white/[0.06]">
+        {rows.map((se) => {
+          const ex = exercises.find((e) => e.id === se.exerciseId);
+          const sets = se.sets.filter((x) => x.done);
+          const isOpen = open === se.uid;
+          const unit = ex?.equipment === 'bodyweight' && !sets.some((x) => x.weight) ? null : 'kg';
+          return (
+            <li key={se.uid}>
+              <button onClick={() => setOpen(isOpen ? null : se.uid)} className="flex w-full items-center gap-3 py-2.5 text-left" aria-expanded={isOpen}>
+                <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-white">{ex?.name ?? se.exerciseId}</span>
+                <span className="tnum shrink-0 text-[12px] text-white/55">{sets.length} {sets.length === 1 ? 'Satz' : 'Sätze'}</span>
+                <span className={cn('shrink-0 text-white/50 transition', isOpen && 'rotate-180')}>▾</span>
+              </button>
+              {isOpen && (
+                <table className="tnum mb-2 w-full text-left text-[13px]">
+                  <thead>
+                    <tr className="text-[11px] uppercase tracking-wider text-white/40">
+                      <th className="py-1 font-medium">Satz</th>
+                      <th className="py-1 font-medium">Gewicht</th>
+                      <th className="py-1 font-medium">Wdh.</th>
+                      <th className="py-1 text-right font-medium">RIR</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sets.map((x, i) => (
+                      <tr key={x.id} className="border-t border-white/[0.05]">
+                        <td className="py-1.5 text-white/60">{i + 1}</td>
+                        <td className="py-1.5 text-white">{x.weight != null && (x.weight > 0 || unit) ? `${fmtNum(x.weight, 2)} kg` : 'Körpergewicht'}</td>
+                        <td className="py-1.5 text-white">{x.repsL != null && x.repsR != null && x.repsL !== x.repsR ? `L ${x.repsL} · R ${x.repsR}` : x.reps ?? '–'}</td>
+                        <td className="py-1.5 text-right text-white/70">{x.failure ? '0 (Versagen)' : x.rir ?? '–'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -83,6 +143,14 @@ function CompareRow({ c, delay }: { c: ExerciseCompare; delay: number }) {
             <> · erstes Mal – Startwert gesetzt</>
           )}
         </div>
+        {c.prevBest && (
+          <div className="tnum mt-0.5 text-[11.5px] leading-snug text-white/45">
+            Sätze: {c.sets.map((x) => setTxt(c, x)).join(' · ')}
+            <br />
+            {fmtShortDay(c.prevBest.date)}: {c.prevSets.map((x) => setTxt(c, x)).join(' · ')}
+            {c.volumePct != null && Math.abs(c.volumePct) >= 1 && ` · Volumen ${c.volumePct > 0 ? '+' : ''}${fmtNum(c.volumePct, 0)} %`}
+          </div>
+        )}
         {c.first && Math.abs(c.first.pct) >= 1 && (
           <div className="tnum mt-0.5 text-[11.5px] text-white/40">
             seit {fmtDate(c.first.date)}: {c.first.pct > 0 ? '+' : ''}
@@ -153,7 +221,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
 
   const highlights: { icon: ReactNode; text: ReactNode; tone?: 'gold' | 'green' }[] = [];
   for (const p of records) highlights.push({ icon: <Trophy size={16} />, text: p, tone: 'gold' });
-  if (st.bestGain) highlights.push({ icon: <TrendingUp size={16} />, text: <><b>{st.bestGain.name}</b> {fmtNum(st.bestGain.pct, 1)} % stärker als letztes Mal (e1RM)</>, tone: 'green' });
+  if (st.bestGain) highlights.push({ icon: <TrendingUp size={16} />, text: <><b>{st.bestGain.name}</b> {fmtNum(st.bestGain.pct, 1)} % stärker als letztes Mal (bester Satz)</>, tone: 'green' });
   if (st.prev?.volumePct != null && Math.abs(st.prev.volumePct) >= 3)
     highlights.push({
       icon: <BarChart3 size={16} />,
@@ -296,6 +364,9 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
           </div>
         )}
 
+        {/* Satzprotokoll: alle Übungen dieser Einheit mit den damals gespeicherten Sätzen */}
+        <SetLogList session={session} delay={560} />
+
         {/* Vergleich je Übung */}
         {cmp.length > 0 && (
           <div className="animate-fade-up rounded-[24px] bg-white/[0.05] px-4 pb-2 pt-4 ring-1 ring-white/[0.06]" style={{ animationDelay: '600ms' }}>
@@ -308,7 +379,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
                 <CompareRow key={c.id} c={c} delay={650 + i * 60} />
               ))}
             </ul>
-            <p className="pb-2 pt-1 text-[11px] leading-snug text-white/35">% = geschätztes 1-Wdh.-Maximum aus Gewicht, Wdh. und RIR – so zählen auch mehr Wdh. bei gleichem Gewicht. Mehr Gewicht mit etwas weniger Wdh. ist normale Steigerung. Linie: letzte Einheiten.</p>
+            <p className="pb-2 pt-1 text-[11px] leading-snug text-white/35">% = Leistung des besten Satzes (geschätzte Maximalkraft aus Gewicht × geschafften Wdh.) im Vergleich zur letzten Einheit mit dieser Übung – mehr Gewicht oder mehr Wdh. zählen als Fortschritt. Mehr Gewicht mit etwas weniger Wdh. ist normale Steigerung. Linie: letzte Einheiten.</p>
           </div>
         )}
 

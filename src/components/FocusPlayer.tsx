@@ -199,6 +199,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
             <GlowProgress
               value={progress}
               height={30}
+              onDark
               label={<span className="text-[12px]">{timing.label}</span>}
             />
           </div>
@@ -292,7 +293,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
           <div className="flex flex-col gap-3 rounded-[24px] bg-white/[0.06] p-4">
             {ex.unilateral ? (
               <>
-                <Stepper label={ex.equipment === 'bodyweight' ? 'Zusatzgewicht' : 'Gewicht'} hint={loadHint(ex) || undefined} value={w == null || (ex.equipment === 'bodyweight' && !w) ? (ex.equipment === 'bodyweight' ? 'ohne' : '–') : `${fmtNum(w)} kg`} onMinus={() => stepW(-1)} onPlus={() => stepW(1)} />
+                <Stepper label={ex.equipment === 'bodyweight' ? 'Zusatzgewicht' : 'Gewicht'} hint={loadHint(ex) || undefined} value={w == null || (ex.equipment === 'bodyweight' && !w) ? (ex.equipment === 'bodyweight' ? 'ohne' : '–') : `${fmtNum(w)} kg`} onMinus={() => stepW(-1)} onPlus={() => stepW(1)} edit={{ value: w, onSet: setW }} />
                 <div className="relative grid grid-cols-2 gap-3">
                   <Stepper label="Links · Wdh." value={String(reps)} onMinus={() => setL(Math.max(0, reps - 1))} onPlus={() => setL(reps + 1)} />
                   <Stepper label="Rechts · Wdh." value={String(repsR)} onMinus={() => setR(Math.max(0, repsR - 1))} onPlus={() => setR(repsR + 1)} />
@@ -313,7 +314,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
               </>
             ) : (
               <div className="grid grid-cols-2 gap-3">
-                <Stepper label={ex.equipment === 'bodyweight' ? 'Zusatzgewicht' : 'Gewicht'} hint={loadHint(ex) || undefined} value={w == null || (ex.equipment === 'bodyweight' && !w) ? (ex.equipment === 'bodyweight' ? 'ohne' : '–') : `${fmtNum(w)} kg`} onMinus={() => stepW(-1)} onPlus={() => stepW(1)} />
+                <Stepper label={ex.equipment === 'bodyweight' ? 'Zusatzgewicht' : 'Gewicht'} hint={loadHint(ex) || undefined} value={w == null || (ex.equipment === 'bodyweight' && !w) ? (ex.equipment === 'bodyweight' ? 'ohne' : '–') : `${fmtNum(w)} kg`} onMinus={() => stepW(-1)} onPlus={() => stepW(1)} edit={{ value: w, onSet: setW }} />
                 <Stepper label="Wiederholungen" value={String(reps)} onMinus={() => setReps(Math.max(0, reps - 1))} onPlus={() => setReps(reps + 1)} />
               </div>
             )}
@@ -473,7 +474,33 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
   );
 }
 
-function Stepper({ label, value, onMinus, onPlus, hint }: { label: string; value: string; onMinus: () => void; onPlus: () => void; hint?: string }) {
+function Stepper({
+  label,
+  value,
+  onMinus,
+  onPlus,
+  hint,
+  edit,
+}: {
+  label: string;
+  value: string;
+  onMinus: () => void;
+  onPlus: () => void;
+  hint?: string;
+  /** Zahl antippen → direkte Eingabe (Dezimalkomma); genauer Wert wird übernommen */
+  edit?: { value: number | null; onSet: (v: number | null) => void };
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft == null || !edit) return;
+    const t = draft.trim().replace(',', '.');
+    if (t === '') edit.onSet(null);
+    else {
+      const n = Number(t);
+      if (Number.isFinite(n) && n >= 0) edit.onSet(Math.round(n * 100) / 100);
+    }
+    setDraft(null);
+  };
   return (
     <div className="rounded-2xl bg-white/[0.05] p-2">
       <div className="truncate px-1 text-[11px] font-semibold uppercase tracking-wider text-white/45">
@@ -481,11 +508,44 @@ function Stepper({ label, value, onMinus, onPlus, hint }: { label: string; value
         {hint && <span className="ml-1 normal-case tracking-normal text-white/60">{hint}</span>}
       </div>
       <div className="mt-1 flex items-center justify-between gap-1">
-        <button onClick={onMinus} className="grid h-10 w-10 place-items-center rounded-full bg-white/10" aria-label={`${label} verringern`}>
+        <button onClick={onMinus} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10" aria-label={`${label} verringern`}>
           <Minus size={16} />
         </button>
-        <span className="tnum whitespace-nowrap text-[17px] font-semibold">{value}</span>
-        <button onClick={onPlus} className="grid h-10 w-10 place-items-center rounded-full bg-white/10" aria-label={`${label} erhöhen`}>
+        {edit && draft != null ? (
+          <span className="flex min-w-0 flex-1 justify-center">
+            <input
+              autoFocus
+              type="text"
+              inputMode="decimal"
+              enterKeyHint="done"
+              autoComplete="off"
+              aria-label={`${label} eingeben`}
+              placeholder="kg"
+              size={5}
+              className="tnum w-full min-w-0 rounded-lg bg-white/10 px-1 py-1.5 text-center text-[17px] font-semibold text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[rgb(var(--hl))]"
+              value={draft}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setDraft(e.target.value.replace(/[^0-9.,]/g, ''))}
+              onBlur={commit}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                if (e.key === 'Escape') setDraft(null);
+              }}
+            />
+          </span>
+        ) : edit ? (
+          <button
+            type="button"
+            onClick={() => setDraft(edit.value == null ? '' : String(edit.value).replace('.', ','))}
+            className="tnum min-w-0 flex-1 whitespace-nowrap rounded-lg py-1 text-[17px] font-semibold underline decoration-white/25 decoration-dotted underline-offset-4"
+            aria-label={`${label}: ${value} – antippen zum Eintippen`}
+          >
+            {value}
+          </button>
+        ) : (
+          <span className="tnum whitespace-nowrap text-[17px] font-semibold">{value}</span>
+        )}
+        <button onClick={onPlus} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10" aria-label={`${label} erhöhen`}>
           <Plus size={16} />
         </button>
       </div>

@@ -72,5 +72,39 @@ ok(!D.todayS && /5\. Trainingstag in Folge/.test(D.rest?.reason ?? '') && /5\. E
   d.settings.maxConsecutive = 4;
   ok(!!buildPlan(d, at(today)).sessions.find((s) => s.date === today && !s.rest), 'G: Limit 4 Tage im Profil → heute erlaubt');
 }
+// H: laufendes Training zählt mit (Testbericht 28.11.): Do 26. + Fr 27. trainiert, Sa 28. läuft gerade, So/Mo Zeit
+{
+  const mkActive = (doneDates: string[], activeDate: string, avail: Record<string, 'yes' | 'no' | 'maybe'>) => {
+    const d = mk(doneDates, avail);
+    d.sessions.push({
+      id: 'act', date: activeDate, startedAt: at(activeDate, 16), status: 'active', title: 'Ganzkörper A', split: 'fbA', plannedMinutes: 150,
+      exercises: [{ uid: 'ua', exerciseId: 'leg-press', repMin: 8, repMax: 12, targetRir: 2, restSec: 180, recWeight: 100, skipped: false, note: '', sets: [0, 1, 2].map((k) => ({ id: `a${k}`, weight: 100, reps: 10, rir: 2, failure: false, done: k < 2, doneAt: k < 2 ? at(activeDate, 16) + k * 2e5 : undefined, note: '' })) }],
+    });
+    return d;
+  };
+  const av = { '2026-11-28': 'yes', '2026-11-29': 'yes', '2026-11-30': 'yes', '2026-12-01': 'no', '2026-12-02': 'yes' } as Record<string, 'yes' | 'no' | 'maybe'>;
+  const during = buildPlan(mkActive(['2026-11-26', '2026-11-27'], '2026-11-28', av), at('2026-11-28', 17));
+  const dates = during.sessions.filter((x) => !x.rest).map((x) => x.date);
+  console.log('  während Sa-Training geplant:', dates.join(', '), '| Ruhetage:', during.restDays.map((r) => `${r.date} ${r.kind}`).join(', '));
+  const sun = during.restDays.find((r) => r.date === '2026-11-29');
+  console.log('  Sonntag:', sun?.reason);
+  ok(!dates.includes('2026-11-29') && !!sun && /4\. Trainingstag in Folge/.test(sun.reason), 'H: während des laufenden Samstags ist Sonntag Ruhetag (4. Tag in Folge)');
+  const noWed = { ...av, '2026-12-02': 'no' } as Record<string, 'yes' | 'no' | 'maybe'>;
+  const duringB = buildPlan(mkActive(['2026-11-26', '2026-11-27'], '2026-11-28', noWed), at('2026-11-28', 17));
+  ok(duringB.sessions.some((x) => x.date === '2026-11-30' && !x.rest) && !duringB.sessions.some((x) => x.date === '2026-11-29' && !x.rest), 'H: Montag wieder möglich (wenn er zum übrigen Plan passt)');
+  // nach dem Speichern
+  const dd = mkActive(['2026-11-26', '2026-11-27'], '2026-11-28', av);
+  const act = dd.sessions.find((x) => x.id === 'act')!;
+  act.status = 'done';
+  act.endedAt = at('2026-11-28', 18);
+  const after = buildPlan(dd, at('2026-11-28', 18) + 60_000);
+  const dates2 = after.sessions.filter((x) => !x.rest).map((x) => x.date);
+  ok(!dates2.includes('2026-11-29') && dates2.join() === dates.join(), `H: nach dem Speichern gleicher Plan (vorher ${dates.join(', ')}, nachher ${dates2.join(', ')})`);
+  ok(after.spw === during.spw, `H: Samstag zählt genau einmal (Frequenz ${during.spw} → ${after.spw})`);
+  // über den Wochenwechsel: Fr + Sa trainiert, So läuft, Mo Zeit → Mo Ruhetag
+  const ww = buildPlan(mkActive(['2026-12-04', '2026-12-05'], '2026-12-06', { '2026-12-06': 'yes', '2026-12-07': 'yes', '2026-12-08': 'yes' }), at('2026-12-06', 17));
+  const d3 = ww.sessions.filter((x) => !x.rest).map((x) => x.date);
+  ok(!d3.includes('2026-12-07') && d3.includes('2026-12-08'), `H: über den Wochenwechsel: Mo Ruhetag, Di möglich (geplant: ${d3.join(', ')})`);
+}
 console.log(fails ? `${fails} FEHLER` : 'Alle Prüfungen bestanden');
 if (fails) (globalThis as { process?: { exit: (n: number) => void } }).process?.exit(1);

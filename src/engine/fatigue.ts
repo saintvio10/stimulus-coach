@@ -230,17 +230,18 @@ export function weeklySeries(events: StimulusEvent[], m: MuscleId, weeks: number
  */
 export type RecoveryLevel = 'idle' | 'recovered' | 'partial' | 'loaded' | 'fresh';
 
-/** „ca. morgen 14 Uhr“ / „in ~5 h“ – grob gerundet, weil es eine Modellschätzung ist */
+/** „Morgen gegen 18 Uhr“ – Zeitpunkt der geschätzten Erholung, auf die volle Stunde gerundet */
 export function recoveryWhen(readyAt: number, at = Date.now()): string {
-  const h = (readyAt - at) / HOUR;
-  if (h <= 0.5) return 'jetzt';
-  if (h < 10) return `in ~${Math.max(1, Math.round(h))} h`;
-  const d = new Date(readyAt);
-  const hour = d.getHours();
+  if (readyAt - at <= 0.5 * HOUR) return 'jetzt';
+  const d = new Date(Math.round(readyAt / HOUR) * HOUR);
   const dayDiff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(new Date(at).getFullYear(), new Date(at).getMonth(), new Date(at).getDate()).getTime()) / (24 * HOUR));
-  const day = dayDiff === 0 ? 'heute' : dayDiff === 1 ? 'morgen' : dayDiff === 2 ? 'übermorgen' : ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()];
-  const part = hour < 11 ? 'früh' : hour < 14 ? 'mittags' : hour < 18 ? 'nachmittags' : 'abends';
-  return `${day} ${part}`;
+  const day = dayDiff === 0 ? 'Heute' : dayDiff === 1 ? 'Morgen' : dayDiff === 2 ? 'Übermorgen' : ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][d.getDay()];
+  return `${day} gegen ${d.getHours()} Uhr`;
+}
+
+/** verbleibende Stunden bis zur geschätzten Erholung (aufgerundet, aus derselben Schätzung wie der Zeitpunkt) */
+export function recoveryHours(readyAt: number, at = Date.now()): number {
+  return Math.max(0, Math.ceil((readyAt - at) / HOUR));
 }
 
 export function recoveryInfo(st: MuscleState, at = Date.now()): { label: string; short: string; advice: string; basis: string; level: RecoveryLevel; readyAt: number } {
@@ -254,14 +255,16 @@ export function recoveryInfo(st: MuscleState, at = Date.now()): { label: string;
   const readyAt = st.readyAt;
   const pending = readyAt - at > 0.5 * HOUR;
   const w = recoveryWhen(readyAt, at);
-  // Angabe als geschätzter Zeitpunkt („erholt ca. morgen früh“) statt Kategorie
+  const rest = `Noch ${recoveryHours(readyAt, at)} Std.`;
+  // Angabe als geschätzter Zeitpunkt + Reststunden („Morgen gegen 18 Uhr erholt · noch 32 Std.“)
   if (st.color === 'gray') return { label: 'Erholt', short: 'erholt', advice: 'Länger nicht belastet – normal trainierbar.', basis, level: 'idle', readyAt };
   if (!pending) return { label: 'Erholt', short: 'erholt', advice: 'Normal trainierbar.', basis, level: 'recovered', readyAt };
-  if (st.fatigueEff >= F_RED)
-    return { label: `Erholt ca. ${w}`, short: `erholt ca. ${w}`, advice: 'Frisch belastet – heute eher pausieren oder nur wenig Volumen.', basis, level: 'fresh', readyAt };
-  if (st.fatigueEff >= 3) return { label: `Erholt ca. ${w}`, short: `erholt ca. ${w}`, advice: 'Noch belastet – heute weniger Sätze.', basis, level: 'loaded', readyAt };
-  return { label: `Erholt ca. ${w}`, short: `erholt ca. ${w}`, advice: 'Weitgehend erholt – normal trainierbar, auf Tagesform achten.', basis, level: 'partial', readyAt };
+  const label = `${w} erholt`;
+  const short = `${w} erholt · ${rest}`;
+  if (st.fatigueEff >= F_RED) return { label, short, advice: 'Frisch belastet – heute eher pausieren oder nur wenig Volumen.', basis, level: 'fresh', readyAt };
+  if (st.fatigueEff >= 3) return { label, short, advice: 'Noch belastet – heute weniger Sätze.', basis, level: 'loaded', readyAt };
+  return { label, short, advice: 'Weitgehend erholt – normal trainierbar, auf Tagesform achten.', basis, level: 'partial', readyAt };
 }
 
 export const RECOVERY_MODEL_NOTE =
-  'Zeitpunkt = Schätzung der App (bewusst grob: früh/mittags/nachmittags/abends): Ermüdung klingt pro Muskel exponentiell ab, gemeldeter Muskelkater und Bereitschaft verschieben sie. Die genauen Werte sind nicht durch Studien validiert – dein Gefühl und die ersten Sätze haben Vorrang.';
+  'Zeitpunkt = Schätzung der App (auf die volle Stunde gerundet, Reststunden aus derselben Schätzung): Ermüdung klingt pro Muskel exponentiell ab, gemeldeter Muskelkater und Bereitschaft verschieben sie. Die genauen Werte sind nicht durch Studien validiert – dein Gefühl und die ersten Sätze haben Vorrang.';

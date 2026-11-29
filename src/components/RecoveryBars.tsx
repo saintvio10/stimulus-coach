@@ -19,7 +19,7 @@ export function recoveryBarColor(pct: number): string {
 }
 
 /**
- * Muskelregeneration als Balken (rot → grün) mit „erholt ca. …“.
+ * Muskelregeneration als Balken (rot → grün) mit „Morgen gegen 18 Uhr erholt · Noch 32 Std.“.
  * sortByNeed: Muskeln, die noch Erholung brauchen, zuerst.
  */
 export function RecoveryBars({ states, sortByNeed = false }: { states: Record<MuscleId, St>; sortByNeed?: boolean }) {
@@ -35,7 +35,7 @@ export function RecoveryBars({ states, sortByNeed = false }: { states: Record<Mu
             <li key={m.id} className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="truncate text-[13px]">{m.label}</span>
-                <span className="tnum shrink-0 text-[12px] text-muted">{recoveryInfo(st).short}</span>
+                <span className="tnum text-right text-[12px] text-muted">{recoveryInfo(st).short}</span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-raised">
                 <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max(4, pct)}%`, background: recoveryBarColor(pct) }} />

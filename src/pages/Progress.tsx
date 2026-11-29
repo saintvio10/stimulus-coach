@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { fadeArea, fadeDef } from '../components/ChartFade';
 import { Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
@@ -83,26 +84,38 @@ export default function ProgressPage() {
         {series.length ? (
           <div className="grid gap-5 lg:grid-cols-2">
             <ChartBox title="Geschätztes 1RM & Trainingsgewicht (kg)">
-              <LineChart data={series} margin={{ top: 6, right: 8, bottom: 0, left: -18 }}>
+              <ComposedChart data={series} margin={{ top: 6, right: 8, bottom: 0, left: -18 }}>
+                <defs>
+                  {fadeDef('f-e1rm', C1)}
+                  {fadeDef('f-topw', C2)}
+                </defs>
                 <CartesianGrid vertical={false} stroke="rgb(var(--line) / 0.06)" />
                 <XAxis dataKey="label" {...axisProps} />
                 <YAxis {...axisProps} domain={['auto', 'auto']} />
                 <Tooltip content={<ChartTooltip unit=" kg" />} />
                 <Legend wrapperStyle={{ fontSize: 11, color: 'rgb(var(--muted))' }} iconType="circle" iconSize={7} />
+                <Area type="stepAfter" dataKey="topWeight" fill="url(#f-topw)" {...fadeArea} />
+                <Area type="monotone" dataKey="e1rm" fill="url(#f-e1rm)" {...fadeArea} />
                 <Line type="monotone" dataKey="e1rm" name="e1RM" stroke={C1} strokeWidth={2} dot={{ r: 2.5, fill: C1 }} />
                 <Line type="stepAfter" dataKey="topWeight" name="Arbeitsgewicht" stroke={C2} strokeWidth={1.8} dot={false} />
-              </LineChart>
+              </ComposedChart>
             </ChartBox>
             <ChartBox title="Wiederholungen">
-              <LineChart data={series} margin={{ top: 6, right: 8, bottom: 0, left: -18 }}>
+              <ComposedChart data={series} margin={{ top: 6, right: 8, bottom: 0, left: -18 }}>
+                <defs>
+                  {fadeDef('f-best', C3)}
+                  {fadeDef('f-total', C1)}
+                </defs>
                 <CartesianGrid vertical={false} stroke="rgb(var(--line) / 0.06)" />
                 <XAxis dataKey="label" {...axisProps} />
                 <YAxis {...axisProps} allowDecimals={false} />
                 <Tooltip content={<ChartTooltip />} />
                 <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle" iconSize={7} />
+                <Area type="monotone" dataKey="totalReps" fill="url(#f-total)" {...fadeArea} />
+                <Area type="monotone" dataKey="bestReps" fill="url(#f-best)" {...fadeArea} />
                 <Line type="monotone" dataKey="bestReps" name="Beste Wdh. (Arbeitsgewicht)" stroke={C3} strokeWidth={2} dot={{ r: 2.5, fill: C3 }} />
                 <Line type="monotone" dataKey="totalReps" name="Gesamt-Wdh." stroke={C1} strokeWidth={1.5} strokeDasharray="4 3" dot={false} />
-              </LineChart>
+              </ComposedChart>
             </ChartBox>
             <ChartBox title="Volumen dieser Übung (kg × Wdh.)">
               <BarChart data={series} margin={{ top: 6, right: 8, bottom: 0, left: -10 }}>
@@ -157,17 +170,25 @@ export default function ProgressPage() {
           <SectionTitle>Umfänge (cm)</SectionTitle>
           {body.some((b) => b.arm || b.chest || b.waist) ? (
             <ChartBox>
-              <LineChart data={body.filter((b) => b.arm || b.chest || b.waist)} margin={{ top: 6, right: 8, bottom: 0, left: -18 }}>
+              <ComposedChart data={body.filter((b) => b.arm || b.chest || b.waist)} margin={{ top: 6, right: 8, bottom: 0, left: -18 }}>
+                <defs>
+                  {fadeDef('f-arm', C1)}
+                  {fadeDef('f-chest', C2)}
+                  {fadeDef('f-waist', C3)}
+                </defs>
                 <CartesianGrid vertical={false} stroke="rgb(var(--line) / 0.06)" />
                 <XAxis dataKey="label" {...axisProps} />
                 <YAxis yAxisId="l" {...axisProps} domain={['auto', 'auto']} />
                 <YAxis yAxisId="r" orientation="right" {...axisProps} domain={['auto', 'auto']} />
                 <Tooltip content={<ChartTooltip unit=" cm" />} />
                 <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle" iconSize={7} />
+                <Area yAxisId="r" connectNulls type="monotone" dataKey="arm" fill="url(#f-arm)" {...fadeArea} />
+                <Area yAxisId="l" connectNulls type="monotone" dataKey="chest" fill="url(#f-chest)" {...fadeArea} />
+                <Area yAxisId="l" connectNulls type="monotone" dataKey="waist" fill="url(#f-waist)" {...fadeArea} />
                 <Line yAxisId="r" connectNulls type="monotone" dataKey="arm" name="Oberarm" stroke={C1} strokeWidth={2} dot={{ r: 2 }} />
                 <Line yAxisId="l" connectNulls type="monotone" dataKey="chest" name="Brust" stroke={C2} strokeWidth={2} dot={{ r: 2 }} />
                 <Line yAxisId="l" connectNulls type="monotone" dataKey="waist" name="Taille" stroke={C3} strokeWidth={2} dot={{ r: 2 }} />
-              </LineChart>
+              </ComposedChart>
             </ChartBox>
           ) : (
             <Empty title="Noch keine Umfänge" text="Trage Oberarm, Brust und Taille unten ein – idealerweise alle 2–4 Wochen unter gleichen Bedingungen." />

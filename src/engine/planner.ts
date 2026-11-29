@@ -703,6 +703,8 @@ export function buildSession(o: BuildOpts): PlannedSession {
       reason = `Noch ermüdet (${recoveryInfo(st, at).label}, Modellschätzung${act.length ? `, u. a. durch ${act.map((a) => ACTIVITY_TYPES[a.type as keyof typeof ACTIVITY_TYPES]?.label ?? a.type).join(', ')}` : st.lastAny ? `, letzter Reiz vor ${Math.round((at - st.lastAny) / HOUR)} h` : ''}) – voraussichtlich bereit ${relDayLabel(dateKey(st.readyAt))}.`;
     } else if ((tpl.mask[m] ?? 0) === 0) {
       reason = `Nicht Teil von „${tpl.label}“${nextLabel ? ` – nächste Gelegenheit: ${nextLabel}` : ''}.`;
+    } else if (o.focusMuscles && Math.max(carry[m] ?? 0, st.vol7) >= sc.target) {
+      reason = `Wochenziel schon erreicht (${fmtNum(Math.max(carry[m] ?? 0, st.vol7))}/${fmtNum(sc.target)} Sätze in 7 Tagen) – weitere Sätze bringen diese Woche kaum zusätzlichen Reiz.`;
     } else if ((carry[m] ?? 0) >= sc.target) {
       reason = `Wochenziel bis zum nächsten Termin abgedeckt (${fmtNum(carry[m] ?? 0)}/${fmtNum(sc.target)} Sätze im 7-Tage-Fenster).`;
     } else if (budget - used >= 8) {
@@ -920,6 +922,8 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
   const doneSessions = data.sessions.filter((s) => s.status === 'done');
   // Laufendes Training zählt als heutige Einheit: die Folgetage rechnen mit seinen erledigten + noch offenen Sätzen
   const activeToday = data.sessions.find((s) => s.status === 'active' && s.date === today);
+  // Für Limits und Frequenz zählt ein laufendes Training heute schon als Trainingstag (Datum einmal, auch nach dem Abschluss)
+  const countedSessions = activeToday && !doneSessions.some((s) => s.date === today) ? [...doneSessions, activeToday] : doneSessions;
   const trainedToday = doneSessions.some((s) => s.date === today) || !!activeToday;
   const start = trainedToday && !opts.forceToday ? addDays(today, 1) : today;
   // Planungsfenster: die nächsten PLAN_DAYS Tage – kurz genug, um verlässlich zu sein; danach rollierend neu
@@ -969,9 +973,9 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
   if (!opts.forceToday && !uncertain && dates.length >= 1) {
     const maxCons = Math.max(2, data.settings.maxConsecutive || 3);
     // Trainingstage (inkl. schwerer Aktivitäten) für die Regel „max. Tage am Stück“
-    const doneDates = new Set([...doneSessions.map((s) => s.date), ...(data.activities ?? []).filter((a) => activityLoad(a) >= 4).map((a) => a.date)]);
+    const doneDates = new Set([...countedSessions.map((s) => s.date), ...(data.activities ?? []).filter((a) => activityLoad(a) >= 4).map((a) => a.date)]);
     // Für das Wochenlimit zählen absolvierte Einheiten (Studio + unterwegs)
-    const sessionDates = [...new Set(doneSessions.map((s) => s.date))];
+    const sessionDates = [...new Set(countedSessions.map((s) => s.date))];
     const recentDone = Array.from({ length: 6 }, (_, i) => addDays(start, -(i + 1))).filter((d) => doneDates.has(d));
     const cap = Math.max(1, data.settings.maxSessionsPerWeek || 4);
     /** größte Zahl an Einheiten (absolviert + geplant) in irgendeinem 7-Tage-Fenster, das einen geplanten Tag enthält */
@@ -1074,7 +1078,8 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
       if (noAlternative && (overCap || overRun)) {
         reason = `Ruhetag: ${limitTxt} – absolvierte Einheiten zählen mit (Limits im Profil). Kein anderer verfügbarer Tag passt gerade in deine Limits, deshalb plant die App hier bewusst kein Training.${nx ? ` Deine Limits erlauben die nächste Einheit ab ${relIn(nx)}.` : ''}`;
       } else if (overCap) {
-        reason = `${prefHit.length && !preferSet.has(d) ? `Verschoben: Du hast ${prefHit.map((x) => relDayLabel(x, today).split(',')[0]).join(', ')} bevorzugt${todayWins ? ' und heute hast du sicher Zeit' : ''}. ` : todayWins ? 'Verschoben: Heute hast du sicher Zeit – das hat Vorrang vor einem späteren Termin. ' : 'Ruhetag: '}${limitTxt} – absolvierte mitgezählt, Limits im Profil. Eingeplant: ${chosen}${!todayWins && !prefHit.length ? ' – gewählt nach gleichmäßigen Abständen und Tagen mit eigener Trainingszeit' : ''}. Das Wochenvolumen wird darauf verteilt.`;
+        // kompakt: erst das Limit, dann warum dieser Tag weicht, dann die geplanten Tage
+        reason = `${limitTxt}. ${prefHit.length && !preferSet.has(d) ? `Du hast ${prefHit.map((x) => relDayLabel(x, today).split(',')[0]).join(', ')} bevorzugt${todayWins ? ', und heute hast du sicher Zeit' : ''}. ` : todayWins ? 'Heute hast du sicher Zeit – das hat Vorrang. ' : ''}Geplant: ${chosen}${!todayWins && !prefHit.length ? ' (gleichmäßige Abstände)' : ''}.`;
       } else if (overRun) {
         reason = `Ruhetag: ${limitTxt} – absolvierte mitgezählt, Limit im Profil. Die Wochenarbeit wird auf die übrigen Tage verteilt.`;
       } else reason = 'Ruhetag: Mit Pause dazwischen verteilen sich die Einheiten gleichmäßiger – mehr Abstand zwischen Belastungen derselben Muskeln.';
@@ -1108,12 +1113,12 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
   // Ziele an realistische Frequenz koppeln
   // Tatsächliche Trainingshäufigkeit: das Größere aus absolvierten Einheiten der letzten 7 Tage und geplanten Terminen
   // (sonst schrumpft das Ziel nach einer vollen Woche, sobald nur noch wenige Termine im Plan stehen)
-  const recentCount = new Set(doneSessions.filter((s) => s.date > addDays(today, -7) && s.date <= today).map((s) => s.date)).size;
+  const recentCount = new Set(countedSessions.filter((s) => s.date > addDays(today, -7) && s.date <= today).map((s) => s.date)).size;
   // Gemeinsamer Bezugszeitraum: dasselbe rollierende 7-Tage-Fenster, in dem auch das geleistete Volumen gezählt wird.
   // Frequenz = größte Zahl an Einheiten (absolvierte + geplante) in einem 7-Tage-Fenster, das einen geplanten Termin enthält.
   // So senkt das bloße Abschließen einer geplanten Einheit das Ziel nicht (sie wandert von „geplant“ nach „absolviert“);
   // nur eine echte Änderung der Verfügbarkeit (Absage, weniger Termine) verändert es. Vorläufige Termine zählen halb.
-  const doneDays = [...new Set(doneSessions.map((s) => s.date))].filter((x) => x > addDays(today, -7) && x <= today);
+  const doneDays = [...new Set(countedSessions.map((s) => s.date))].filter((x) => x > addDays(today, -7) && x <= today);
   const planW = (x: string) => (tentativeSet.has(x) ? 0.5 : 1);
   let windowCount = recentCount;
   let windowSure = recentCount;
@@ -1167,7 +1172,9 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
       const onlySure = i < dates.length && !tentativeSet.has(d) && sureInWindow.length === 1 && dates.length > 1;
       // Seltener Termin: einziger sicherer im Fenster (mit oder ohne vorläufige) → Grundabdeckung zuerst
       const coverage = !uncertain && i < dates.length && !tentativeSet.has(d) && sureInWindow.length === 1;
-      const templates: TemplateId[] = coverage ? ['full'] : strat.templates;
+      // Gewählter Schwerpunkt ohne Gym: alle Muskeln zulassen (sonst schließt z. B. „Push“ den gewählten Bizeps aus)
+      const focusDay = !!(homeOf(d) && focusMuscles(data.planOptions.homeFocus?.[d]));
+      const templates: TemplateId[] = coverage || focusDay ? ['full'] : strat.templates;
       for (const tid of templates) {
         const s = buildSession({
           date: d,
