@@ -366,7 +366,7 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                       e.skipped && 'opacity-40',
                     )}
                   >
-                    <button data-noswipe onClick={() => setInfo(plannedFromSe(e))} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${ex.name}: Ausführung und Ziel ansehen`}>
+                    <button onClick={() => setInfo(plannedFromSe(e))} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${ex.name}: Ausführung und Ziel ansehen`}>
                       <ExerciseIcon id={ex.id} pattern={ex.pattern} muscles={ex.muscles} size={40} />
                       <span className={cn('min-w-0 flex-1 truncate text-[14px]', cur ? 'font-semibold' : fin ? 'text-rec-green line-through decoration-rec-green/60' : '')}>{ex.name}</span>
                     </button>
@@ -409,11 +409,11 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                 return (
                   <li key={p.exerciseId}>
                     <div className="flex w-full items-center gap-3 rounded-2xl px-1 py-1.5">
-                    <button data-noswipe className="relative shrink-0 rounded-xl transition active:scale-95" onClick={() => setInfo(p)} aria-label={`${ex.name}: Erklärung und Ziel`}>
+                    <button className="relative shrink-0 rounded-xl transition active:scale-95" onClick={() => setInfo(p)} aria-label={`${ex.name}: Erklärung und Ziel`}>
                       <ExerciseIcon id={ex.id} pattern={ex.pattern} muscles={ex.muscles} size={46} />
                       <span className="tnum absolute -left-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-bg text-[10px] font-semibold text-muted ring-1 ring-line/10">{i + 1}</span>
                     </button>
-                    <button data-noswipe className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setInfo(p)} aria-label={`${ex.name}: Erklärung und Ziel öffnen`}>
+                    <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setInfo(p)} aria-label={`${ex.name}: Erklärung und Ziel öffnen`}>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 truncate text-[14px] font-medium">
                         {ex.name}
@@ -428,7 +428,7 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                     </div>
                     <span className="tnum shrink-0 text-[12px] text-muted" title="Geschätzte Dauer inkl. Pausen und Gerät einstellen">~{fmtMin(Math.max(1, Math.round(p.minutes)))}</span>
                     </button>
-                    <button data-noswipe onClick={() => setWhyOpen(whyOpen === p.exerciseId ? null : p.exerciseId)} aria-expanded={whyOpen === p.exerciseId} aria-label={`Warum ${ex.name}?`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full">
+                    <button onClick={() => setWhyOpen(whyOpen === p.exerciseId ? null : p.exerciseId)} aria-expanded={whyOpen === p.exerciseId} aria-label={`Warum ${ex.name}?`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full">
                       <Info size={16} className={cn('transition', whyOpen === p.exerciseId ? 'text-accent' : 'text-muted/60')} />
                     </button>
                     </div>
@@ -1203,6 +1203,8 @@ export function SwipeDays({ plan, day, onDay }: { plan: Plan; day: string; onDay
   const days = Array.from({ length: PAST + PLAN_DAYS }, (_, i) => addDays(today, i - PAST));
   const idx = Math.max(0, days.indexOf(day));
   const start = useRef<{ x: number; y: number; t: number } | null>(null);
+  // Zeitpunkt des letzten Wischers: der direkt folgende Tipp (z. B. auf eine Übung) wird verworfen
+  const swipedAt = useRef(0);
   const [dx, setDx] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
   const go = (i: number) => {
@@ -1230,7 +1232,18 @@ export function SwipeDays({ plan, day, onDay }: { plan: Plan; day: string; onDay
           const ddy = e.changedTouches[0].clientY - start.current.y;
           start.current = null;
           setDx(0);
+          if (Math.abs(ddx) > 12 && Math.abs(ddx) > Math.abs(ddy)) swipedAt.current = Date.now();
           if (Math.abs(ddx) > 60 && Math.abs(ddx) > Math.abs(ddy) * 1.3) go(idx + (ddx < 0 ? 1 : -1));
+        }}
+        onTouchCancel={() => {
+          start.current = null;
+          setDx(0);
+        }}
+        onClickCapture={(e) => {
+          if (Date.now() - swipedAt.current < 400) {
+            e.stopPropagation();
+            e.preventDefault();
+          }
         }}
       >
         <div className="relative">
