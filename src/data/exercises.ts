@@ -283,7 +283,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 0,
     fatigue: 1,
-    cues: ['Leicht nach vorne geneigt, Ellbogen minimal gebeugt.', 'Führe mit dem Ellbogen, nicht mit der Hand.', 'Kontrolliert absenken.'],
+    cues: ['Aufrecht oder minimal nach vorne geneigt, Ellbogen leicht gebeugt.', 'Führe mit dem Ellbogen, nicht mit der Hand.', 'Kontrolliert absenken.'],
   },
   {
     id: 'reverse-cable-fly',
@@ -352,7 +352,7 @@ const defs: Def[] = [
     targetRir: 1,
     stretch: 2,
     fatigue: 1,
-    cues: ['Sitzend trainiert die Beinbeuger in längerer Muskellänge als liegend.', 'Oberkörper leicht nach vorne lehnen.', 'Kontrolliert zurück in die Streckung.'],
+    cues: ['Rolle knapp über der Ferse, Oberschenkelpolster fest über den Knien.', 'Rücken am Polster, Hüfte bleibt im Sitz – sitzend arbeiten die Beinbeuger in längerer Muskellänge als liegend.', 'Ganz einrollen, dann kontrolliert zurück in die Streckung.'],
   },
   {
     id: 'leg-extension',
@@ -479,12 +479,12 @@ const homeDefs: typeof defs = [
   bw({ id: 'home-curl', name: 'Bizeps-Curls einarmig (Hantel)', muscles: { biceps: 1 }, primary: 'biceps', equipment: 'dumbbell', pattern: 'curl', compound: false, repMin: 8, repMax: 20, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, unilateral: true, cues: ['Ein Arm nach dem anderen mit deiner Hantel – der andere Arm pausiert solange.', 'Ellbogen bleibt seitlich am Körper, Handfläche nach oben drehen.', 'Langsam ablassen, unten ganz strecken.'] }),
   bw({ id: 'home-hammer', name: 'Hammer-Curls einarmig (Hantel)', muscles: { biceps: 1, forearms: 0.5 }, primary: 'biceps', equipment: 'dumbbell', pattern: 'curl', compound: false, repMin: 8, repMax: 20, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, unilateral: true, cues: ['Neutraler Griff (Daumen oben).', 'Ellbogen fixiert.', 'Gute Ergänzung, wenn normale Curls zu leicht werden.'] }),
   bw({ id: 'home-oh-ext', name: 'Trizeps über Kopf einarmig (Hantel)', muscles: { triceps: 1 }, primary: 'triceps', equipment: 'dumbbell', pattern: 'overheadExt', compound: false, repMin: 10, repMax: 20, restSec: 60, targetRir: 1, stretch: 2, fatigue: 1, unilateral: true, cues: ['Hantel in einer Hand senkrecht über den Kopf, Oberarm neben dem Ohr; die andere Hand stützt den Ellbogen.', 'Unterarm langsam hinter den Kopf absenken, bis der Trizeps deutlich gedehnt ist – der Oberarm bleibt senkrecht.', 'Ohne Schwung ganz strecken, dann Seite wechseln. Einarmig ist deine Hantel schwer genug für den Bereich.'] }),
-  bw({ id: 'home-lateral', homeLoad: 'bottles' as const, upgradeTo: 'home-lateral-db', name: 'Seitheben (2 Flaschen)', muscles: { sideDelts: 1 }, primary: 'sideDelts', equipment: 'dumbbell', pattern: 'lateralRaise', compound: false, repMin: 12, repMax: 30, restSec: 90, targetRir: 1, stretch: 0, fatigue: 1, cues: ['Je eine 1-l-Flasche pro Hand, leicht vorgebeugt.', 'Arme seitlich bis Schulterhöhe, kein Schwung.', 'Zu leicht? Einarmig mit der Hantel (andere Hand festhalten).'] }),
-  bw({ id: 'home-lateral-db', name: 'Seitheben einarmig (Hantel)', muscles: { sideDelts: 1 }, primary: 'sideDelts', equipment: 'dumbbell', pattern: 'lateralRaise', compound: false, repMin: 10, repMax: 25, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, unilateral: true, cues: ['Mit der freien Hand an Türrahmen/Stuhl festhalten, leicht zur Seite lehnen.', 'Mehr Dehnung unten als stehend.', 'Arm bis knapp Schulterhöhe.'] }),
+  bw({ id: 'home-lateral', homeLoad: 'bottles' as const, upgradeTo: 'home-lateral-db', name: 'Seitheben (2 Flaschen)', muscles: { sideDelts: 1 }, primary: 'sideDelts', equipment: 'dumbbell', pattern: 'lateralRaise', compound: false, repMin: 12, repMax: 30, restSec: 90, targetRir: 1, stretch: 0, fatigue: 1, cues: ['Je eine 1-l-Flasche pro Hand, aufrecht stehen.', 'Arme seitlich bis Schulterhöhe, kein Schwung.', 'Zu leicht? Einarmig mit der Hantel (andere Hand festhalten).'] }),
+  bw({ id: 'home-lateral-db', name: 'Seitheben einarmig (Hantel)', muscles: { sideDelts: 1 }, primary: 'sideDelts', equipment: 'dumbbell', pattern: 'lateralRaise', compound: false, repMin: 10, repMax: 25, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, unilateral: true, cues: ['Mit der freien Hand seitlich festhalten (Stange, Wandkante, Türrahmen) und leicht wegkippen.', 'Mehr Dehnung unten als stehend.', 'Arm bis knapp Schulterhöhe.'] }),
   bw({ id: 'home-row', name: 'Einarmiges Rudern (Hantel)', muscles: { upperBack: 1, lats: 0.5, biceps: 0.5, rearDelts: 0.5 }, primary: 'upperBack', equipment: 'dumbbell', pattern: 'row', compound: true, repMin: 8, repMax: 20, restSec: 60, targetRir: 1, stretch: 1, fatigue: 1, unilateral: true, cues: ['Eine Hand und ein Knie auf Bett/Stuhl.', 'Ellbogen zur Hüfte ziehen.', 'Unten ganz strecken lassen.'] }),
   bw({ id: 'home-reverse-fly', homeLoad: 'bottles' as const, name: 'Reverse Flys vorgebeugt (2 Flaschen)', muscles: { rearDelts: 1, upperBack: 0.25 }, primary: 'rearDelts', equipment: 'dumbbell', pattern: 'reverseFly', compound: false, repMin: 12, repMax: 30, restSec: 60, targetRir: 1, stretch: 0, fatigue: 1, cues: ['Oberkörper fast waagerecht, je eine Flasche pro Hand.', 'Arme seitlich nach außen-hinten führen.', 'Oben kurz halten.'] }),
   bw({ id: 'home-goblet', homeLoad: 'oneDumbbell' as const, name: 'Goblet Squats (Hantel)', muscles: { quads: 1, glutes: 0.5 }, primary: 'quads', equipment: 'dumbbell', pattern: 'legPress', compound: true, repMin: 10, repMax: 25, restSec: 90, targetRir: 1, stretch: 1, fatigue: 2, cues: ['Hantel senkrecht vor der Brust halten.', 'Tief runter, Knie folgen den Zehen.', 'Oberkörper aufrecht.'] }),
-  bw({ id: 'home-sl-rdl', name: 'Einbeiniges Rumänisches Kreuzheben (Hantel)', muscles: { hamstrings: 1, glutes: 0.5 }, primary: 'hamstrings', equipment: 'dumbbell', pattern: 'rdl', compound: true, repMin: 8, repMax: 20, restSec: 60, targetRir: 1, stretch: 2, fatigue: 2, unilateral: true, cues: ['Hantel in der Hand gegenüber dem Standbein.', 'Hüfte nach hinten schieben, Rücken gerade, bis Dehnung im Beinbeuger.', 'Mit der freien Hand an der Wand stabilisieren.'] }),
+  bw({ id: 'home-sl-rdl', name: 'Einbeiniges Rumänisches Kreuzheben (Hantel)', muscles: { hamstrings: 1, glutes: 0.5 }, primary: 'hamstrings', equipment: 'dumbbell', pattern: 'rdl', compound: true, repMin: 8, repMax: 20, restSec: 60, targetRir: 1, stretch: 2, fatigue: 2, unilateral: true, cues: ['Hantel in der Hand auf der Seite des Standbeins – so fällt die Balance leichter.', 'Hüfte nach hinten schieben, Rücken gerade, bis Dehnung im Beinbeuger.', 'Mit der freien Hand an der Wand stabilisieren.'] }),
 ];
 defs.push(...homeDefs);
 
