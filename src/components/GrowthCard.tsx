@@ -3,10 +3,41 @@ import { ChevronDown } from 'lucide-react';
 import { useStore } from '../lib/store';
 import type { AppData, MuscleId } from '../lib/types';
 import { MUSCLE } from '../lib/muscles';
-import { cn, fmtNum } from '../lib/utils';
-import { GROWTH_COLOR, GROWTH_LABEL, muscleGrowth, type GrowthStatus } from '../engine/growth';
+import { cn, fmtDate, fmtNum } from '../lib/utils';
+import { GROWTH_COLOR, GROWTH_LABEL, LEVEL_LABEL, muscleGrowth, type GrowthStatus, type MuscleGrowth } from '../engine/growth';
 import { Card, SectionTitle } from './ui';
 import { FigureFrame, MuscleFigure } from './MuscleFigure';
+
+/** kleiner Balken: Tempo relativ zum Höchsttempo deines Trainingsstands */
+function TempoBar({ x }: { x: MuscleGrowth }) {
+  const pct = Math.min(100, (x.rate / 1.5) * 100);
+  return (
+    <span className="mt-1 flex items-center gap-1.5 text-[10.5px] text-muted">
+      <span className="h-1 w-12 overflow-hidden rounded-full bg-fg/10">
+        <span className="block h-full rounded-full bg-rec-green" style={{ width: `${Math.max(6, pct)}%` }} />
+      </span>
+      {LEVEL_LABEL[x.level]}
+    </span>
+  );
+}
+
+function LeanTempo({ lean }: { lean: { kg: number; max: number; level: keyof typeof LEVEL_LABEL } }) {
+  const pct = lean.max ? Math.min(100, (lean.kg / lean.max) * 100) : 0;
+  return (
+    <div className="rounded-2xl bg-raised px-3.5 py-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[13px] font-medium">Aufbau-Tempo gesamt</span>
+        <span className="tnum text-[13px] font-semibold text-rec-green">~{fmtNum(lean.kg, 2)} kg Muskel/Monat</span>
+      </div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-fg/10">
+        <div className="h-full rounded-full bg-[linear-gradient(90deg,rgb(var(--rec-yellow)),rgb(var(--rec-green)))]" style={{ width: `${Math.max(3, pct)}%` }} />
+      </div>
+      <div className="mt-1.5 text-[11.5px] text-muted">
+        {LEVEL_LABEL[lean.level]} – realistisch möglich bei deinem Trainingsstand: bis ~{fmtNum(lean.max, 2)} kg/Monat (mit genug Volumen, Kraftzuwachs und leichtem Kalorienüberschuss).
+      </div>
+    </div>
+  );
+}
 
 const ORDER: GrowthStatus[] = ['build', 'likely', 'maintain', 'stall', 'decline', 'low', 'none'];
 
@@ -50,6 +81,7 @@ export function GrowthCard() {
           </div>
         )}
       </div>
+      <LeanTempo lean={g.lean} />
       <FigureFrame>
         <MuscleFigure fills={fills} selected={open ?? undefined} onSelect={(m) => setOpen(open === m ? null : m)} className="w-full" />
       </FigureFrame>
@@ -69,14 +101,35 @@ export function GrowthCard() {
               <button onClick={() => setOpen(isOpen ? null : x.muscle)} className="flex w-full items-center gap-2.5 py-2.5 text-left" aria-expanded={isOpen}>
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: GROWTH_COLOR[x.status] }} />
                 <span className="min-w-0 flex-1 truncate text-[14px]">{MUSCLE[x.muscle].label}</span>
-                <span className="shrink-0 text-[12.5px] font-medium" style={{ color: x.status === 'likely' ? 'rgb(var(--rec-green))' : GROWTH_COLOR[x.status] }}>
-                  {GROWTH_LABEL[x.status]}
+                <span className="flex shrink-0 flex-col items-end">
+                  <span className="text-[12.5px] font-medium" style={{ color: x.status === 'likely' ? 'rgb(var(--rec-green))' : GROWTH_COLOR[x.status] }}>
+                    {GROWTH_LABEL[x.status]}
+                  </span>
+                  {x.rate > 0 && <TempoBar x={x} />}
                 </span>
                 <ChevronDown size={15} className={cn('shrink-0 text-muted transition', isOpen && 'rotate-180')} />
               </button>
               {isOpen && (
                 <div className="mb-2 ml-5 flex animate-fade-up flex-col gap-1.5 rounded-xl bg-raised px-3 py-2.5 text-[12.5px] leading-relaxed">
                   <div>{x.text}</div>
+                  {x.rate > 0 && (
+                    <div>
+                      <span className="font-medium">Geschätztes Aufbau-Tempo: </span>~{fmtNum(x.rate, 1)} % Muskelgröße pro Monat (Spanne {fmtNum(x.rate * 0.6, 1)}–{fmtNum(x.rate * 1.4, 1)} %) · {LEVEL_LABEL[x.level]}
+                    </div>
+                  )}
+                  {x.progress.length > 0 && (
+                    <ul className="flex flex-col gap-0.5">
+                      {x.progress.map((p) => (
+                        <li key={p.name} className="tnum">
+                          <span className="font-medium">{p.name}:</span> {fmtNum(p.first.weight)} kg × {fmtNum(p.first.reps)} ({fmtDate(p.first.date)}) → {fmtNum(p.last.weight)} kg × {fmtNum(p.last.reps)} ({fmtDate(p.last.date)}) ·{' '}
+                          <span className={p.pct >= 1 ? 'text-rec-green' : p.pct <= -2 ? 'text-rec-orange' : 'text-muted'}>
+                            Kraft {p.pct >= 0 ? '+' : ''}
+                            {fmtNum(p.pct)} %/4 Wo.
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <div className="tnum text-muted">
                     Volumen Ø {fmtNum(x.weekly)}/Woche · Erhalt ab ~{fmtNum(Math.round(x.maintain))} · Aufbau ab ~{fmtNum(Math.round(x.grow))} · dein Ziel {fmtNum(x.target)}
                     {x.trend != null && ` · Kraft ${x.trend >= 0 ? '+' : ''}${fmtNum(x.trend)} %/4 Wo.${x.trendFrom.length ? ` (${x.trendFrom.slice(0, 2).join(', ')})` : ''}`}
@@ -126,6 +179,12 @@ export function GrowthSummary({ onOpen }: { onOpen: () => void }) {
           </div>
         );
       })}
+      <div className="flex gap-2 text-[13px]">
+        <span className="w-[72px] shrink-0 font-semibold text-fg/80">Tempo</span>
+        <span className="tnum text-fg/80">
+          {LEVEL_LABEL[g.lean.level]} · ~{fmtNum(g.lean.kg, 2)} kg Muskel/Monat <span className="text-muted">(max. ~{fmtNum(g.lean.max, 2)})</span>
+        </span>
+      </div>
       {g.weeks < 3 && <span className="text-[11.5px] text-muted">Noch wenig Verlauf – nach ~3 Wochen zuverlässiger.</span>}
     </button>
   );
