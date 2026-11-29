@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Image as ImageIcon, PlayCircle } from 'lucide-react';
 import type { Exercise } from '../lib/types';
 import { exerciseImage, IMAGE_BG } from '../data/exerciseImages';
+import { exerciseVideo } from '../data/exerciseVideos';
 import { ExerciseAnimation } from './ExerciseAnimation';
 import { cn } from '../lib/utils';
 
@@ -11,12 +12,27 @@ import { cn } from '../lib/utils';
  */
 export function ExerciseVisual({ ex, className, dark }: { ex: Exercise; className?: string; dark?: boolean }) {
   const src = exerciseImage(ex.id);
+  const video = exerciseVideo(ex.id);
   const [anim, setAnim] = useState(false);
   const showImg = src && !anim;
+  const showVideo = anim && !!video;
   return (
-    <div className={cn('absolute inset-0', className)} style={showImg ? { background: IMAGE_BG } : undefined}>
+    <div className={cn('absolute inset-0', className)} style={showImg || showVideo ? { background: IMAGE_BG } : undefined}>
       {showImg ? (
         <img src={src} alt={`${ex.name} – Ausführung`} className="h-full w-full object-contain" draggable={false} />
+      ) : showVideo ? (
+        <video
+          key={video}
+          src={video}
+          poster={src}
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="auto"
+          aria-label={`${ex.name} – Bewegung`}
+          className="h-full w-full object-contain"
+        />
       ) : (
         <ExerciseAnimation pattern={ex.pattern} muscles={ex.muscles} className="h-full w-full p-5" />
       )}
