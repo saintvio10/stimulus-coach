@@ -645,14 +645,26 @@ export function buildSession(o: BuildOpts): PlannedSession {
 
   // Reihenfolge
   const exById = new Map(data.exercises.map((e) => [e.id, e]));
+  // Stabilität: Position der Übung in ihrer letzten Einheit (0 = vorn, 1 = hinten). Ein kleiner Zuschlag hält sie an
+  // ähnlicher Stelle – nur bei fast gleichem Rang, Prioritäten bleiben vorn. So sind „letztes Mal“-Vergleiche fairer,
+  // weil die Vorermüdung ähnlich ist.
+  const lastPos = new Map<string, number>();
+  for (const ses of [...data.sessions].filter((x) => x.status === 'done' && x.startedAt < at).sort((a, b) => b.startedAt - a.startedAt)) {
+    const doneEx = ses.exercises.filter((e) => e.sets.some((x) => x.done));
+    doneEx.forEach((e, i) => {
+      if (!lastPos.has(e.exerciseId)) lastPos.set(e.exerciseId, doneEx.length > 1 ? i / (doneEx.length - 1) : 0.5);
+    });
+  }
+  const STABILITY = 0.04;
   const orderKey = (p: PlannedExercise) => {
     const ex = exById.get(p.exerciseId)!;
     const pw = priorityWeight(ex.primary, data.profile);
     const last = ex.primary === 'abs' || ex.primary === 'calves' ? -2 : 0;
-    if (data.settings.orderMode === 'compound') return (ex.compound ? 2 : 0) + pw + last;
+    const stay = -STABILITY * (lastPos.get(p.exerciseId) ?? 0.5);
+    if (data.settings.orderMode === 'compound') return (ex.compound ? 2 : 0) + pw + last + stay;
     // Prioritäts-Modus: Prioritätsmuskeln zuerst; schwere Mehrgelenksübungen für Beine trotzdem früh,
     // um sie nicht im ermüdeten Zustand auszuführen.
-    return pw + (ex.compound ? 0.12 : 0) + (ex.fatigue >= 3 ? 0.2 : 0) + last;
+    return pw + (ex.compound ? 0.12 : 0) + (ex.fatigue >= 3 ? 0.2 : 0) + last + stay;
   };
   planned.sort((a, b) => orderKey(b) - orderKey(a));
   if (data.settings.orderMode !== 'compound' && planned.length >= 3)

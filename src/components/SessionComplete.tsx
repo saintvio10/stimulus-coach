@@ -156,8 +156,9 @@ function CompareTable({ c, sets, bodyweight }: { c: ExerciseCompare; sets: SetLo
               </td>
               <td className="py-1.5 pr-2 text-white/55">{x ? (x.failure ? 'MV' : x.rir ?? '–') : ''}</td>
               <td className="py-1.5 text-white/55">{l ? fmtSet(l.weight, l.reps) : '–'}</td>
-              <td className={cn('whitespace-nowrap py-1.5 pr-1 text-right text-[12px] font-semibold', better ? 'text-rec-green' : worse ? 'text-rec-red/90' : 'text-white/40')}>
-                {!x || !d ? '' : d.verdict === 'na' && d.last ? <span className="font-normal" title="Gewicht zu verschieden für einen Kraftvergleich">{`${x.weight! > d.last.weight ? '+' : '−'}${fmtNum(Math.abs((x.weight ?? 0) - d.last.weight), 2)} kg`}</span> : d.verdict === 'new' ? <span className="font-normal">neu</span> : d.repDiff != null ? (d.repDiff === 0 ? '=' : `${d.repDiff > 0 ? '+' : '−'}${Math.abs(d.repDiff)} Wdh.`) : `${(d.pct ?? 0) >= 0 ? '+' : '−'}${fmtNum(Math.abs(d.pct ?? 0), 1)} %`}
+              <td className={cn('whitespace-nowrap py-1.5 pr-1 text-right text-[12px] font-semibold', better ? 'text-rec-green' : worse ? 'text-rec-red/90' : 'text-white/40')} title={d?.verdict === 'later' ? 'etwas schwächer, aber deutlich später in der Einheit (Vorermüdung)' : d?.despite ? 'besser trotz späterer Position' : undefined}>
+                {d?.despite && '💪 '}
+                {!x || !d ? '' : d.verdict === 'na' && d.last ? <span className="font-normal" title="Gewicht zu verschieden für einen Kraftvergleich">{`${x.weight! > d.last.weight ? '+' : '−'}${fmtNum(Math.abs((x.weight ?? 0) - d.last.weight), 2)} kg`}</span> : d.verdict === 'later' ? <span className="font-normal">{d.repDiff != null ? `−${Math.abs(d.repDiff)} Wdh.` : `−${fmtNum(Math.abs(d.pct ?? 0), 1)} %`} <span className="text-[10.5px]">später</span></span> : d.verdict === 'new' ? <span className="font-normal">neu</span> : d.repDiff != null ? (d.repDiff === 0 ? '=' : `${d.repDiff > 0 ? '+' : '−'}${Math.abs(d.repDiff)} Wdh.`) : `${(d.pct ?? 0) >= 0 ? '+' : '−'}${fmtNum(Math.abs(d.pct ?? 0), 1)} %`}
               </td>
             </tr>
           );
@@ -197,11 +198,20 @@ function TrendChip({ c }: { c: ExerciseCompare }) {
   if (c.pct == null) return <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-white/45">neu</span>;
   const up = c.trend === 'up';
   const better = c.setDiffs.filter((d) => d.verdict === 'better').length;
+  const despite = (c.positionDelta ?? 0) >= 2;
+  // etwas schwächer, aber deutlich später in der Einheit → grau, kein Rückgang
+  if (c.trend === 'later' && better === 0)
+    return (
+      <span className="tnum shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-white/55" title="Vorermüdung durch spätere Position – zählt nicht als Rückgang">
+        später in der Einheit
+      </span>
+    );
   // bester Satz nicht besser, aber einzelne Sätze besser als beim letzten Mal → trotzdem grün
   if (!up && better > 0)
     return (
       <span className="tnum flex shrink-0 items-center gap-0.5 rounded-full bg-rec-green/15 px-2 py-0.5 text-[11.5px] font-semibold text-rec-green">
         <TrendingUp size={12} /> {better} {better === 1 ? 'Satz' : 'Sätze'} besser
+        {despite && ' 💪'}
       </span>
     );
   const down = c.trend === 'down';
@@ -214,6 +224,7 @@ function TrendChip({ c }: { c: ExerciseCompare }) {
     >
       {up ? <TrendingUp size={12} /> : down ? <TrendingDown size={12} /> : <Minus size={12} />}
       {up && c.weightUp ? `+${fmtNum(c.weightUp, 2)} kg` : `${c.pct > 0 ? '+' : ''}${fmtNum(c.pct, Math.abs(c.pct) < 10 ? 1 : 0)} %`}
+      {up && despite && ' 💪'}
     </span>
   );
 }

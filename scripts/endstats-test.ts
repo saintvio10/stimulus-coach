@@ -54,6 +54,23 @@ ok(compareSet({ weight: 50, reps: 10 }, null).verdict === 'new', 'Satz gab es le
   const kk = exerciseComparison(tt, [...hh, tt], d.exercises).find((x) => x.id === 'preacher-curl')!;
   ok(kk.setDiffs.every((x) => x.verdict === 'better' && x.repDiff === 1), 'jeder Satz +1 Wdh. → jeder Satz „besser“');
 }
+// Reihenfolge: deutlich später in der Einheit
+{
+  const fill = [se('lat-pulldown', [[60, 10]]), se('pushup', [[0, 15]])];
+  const hh = [sess('r1', 10, [se('preacher-curl', [[22.5, 10], [22.5, 9]]), ...fill])]; // letztes Mal als 1. Übung
+  const small = sess('r2', 24, [...fill, se('preacher-curl', [[22.5, 9], [22.5, 8]])], 'active'); // heute als 3. Übung, −1 Wdh.
+  const k1 = exerciseComparison(small, [...hh, small], d.exercises).find((x) => x.id === 'preacher-curl')!;
+  ok(k1.positionDelta === 2 && k1.trend === 'later' && k1.setDiffs.every((x) => x.verdict === 'later'), `2 Plätze später, −1 Wdh. → grau „später in der Einheit“ statt rot (${k1.trend})`);
+  const big = sess('r3', 24, [...fill, se('preacher-curl', [[22.5, 5], [22.5, 4]])], 'active'); // deutlicher Einbruch
+  const k2 = exerciseComparison(big, [...hh, big], d.exercises).find((x) => x.id === 'preacher-curl')!;
+  ok(k2.trend === 'down' && k2.setDiffs[0].verdict === 'worse', `deutlicher Einbruch (> 10 %) bleibt rot, auch wenn später (${k2.trend})`);
+  const good = sess('r4', 24, [...fill, se('preacher-curl', [[22.5, 11], [22.5, 9]])], 'active');
+  const k3 = exerciseComparison(good, [...hh, good], d.exercises).find((x) => x.id === 'preacher-curl')!;
+  ok(k3.trend === 'up' && k3.setDiffs[0].despite === true && k3.notes.some((n) => /trotz/.test(n)), 'besser trotz späterer Position → 💪-Hinweis');
+  const same = sess('r5', 24, [se('preacher-curl', [[22.5, 9], [22.5, 8]]), ...fill], 'active'); // gleiche Position, −1 Wdh.
+  const k4 = exerciseComparison(same, [...hh, same], d.exercises).find((x) => x.id === 'preacher-curl')!;
+  ok(k4.trend === 'down', 'gleiche Position, weniger Wdh. → weiterhin rot');
+}
 // Weniger Sätze (z. B. Gym schließt) ≠ schwächer
 {
   const t1 = sess('now1', 24, [se('pushup', [[0, 16]]), se('preacher-curl', [[22.5, 9]])], 'active');

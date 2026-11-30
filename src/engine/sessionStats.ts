@@ -49,7 +49,9 @@ export interface ExerciseCompare {
    * Bewertung: up/down/flat. Mehr Gewicht bei etwas weniger Wdh. ist normale Progression (Epley überschätzt hohe Wdh.) –
    * bis −5 % e1RM gilt das als Fortschritt („+2,5 kg“).
    */
-  trend: 'up' | 'down' | 'flat' | 'new' | 'na';
+  trend: 'up' | 'down' | 'flat' | 'new' | 'na' | 'later';
+  /** Plätze, um die die Übung heute später kam als beim letzten Mal (negativ = früher) */
+  positionDelta: number | null;
   /** Vergleichsbasis: bester Satz (ähnliches Gewicht), gleiches Gewicht in beiden Einheiten, oder nicht vergleichbar */
   basis: 'best' | 'sameWeight' | 'none';
   /** Vergleich am gleichen Gewicht (wenn die besten Sätze zu verschieden waren) */
@@ -93,7 +95,10 @@ export interface SetDiff {
   pct: number | null;
   /** Wdh.-Unterschied bei gleichem Gewicht */
   repDiff: number | null;
-  verdict: 'better' | 'same' | 'worse' | 'na' | 'new';
+  /** 'later' = etwas schwächer, aber die Übung kam heute deutlich später (Vorermüdung) → nicht als Rückgang gewertet */
+  verdict: 'better' | 'same' | 'worse' | 'later' | 'na' | 'new';
+  /** besser, obwohl die Übung heute deutlich später kam */
+  despite?: boolean;
 }
 
 /**
@@ -176,6 +181,7 @@ export function exerciseComparison(session: Session, history: Session[], exercis
       }
     }
     const notes: string[] = [];
+    let positionDelta: number | null = null;
     if (last) {
       if (basis === 'none') notes.push(`anderes Gewicht als zuletzt (${fmtNum(cur.best.weight)} statt ${fmtNum(last.m.best.weight)} kg) – nicht direkt vergleichbar`);
       if (basis === 'sameWeight') notes.push(`verglichen am gleichen Gewicht (${fmtNum(sameWeight!.weight)} kg), weil die schwersten Sätze zu verschieden waren`);
@@ -185,13 +191,28 @@ export function exerciseComparison(session: Session, history: Session[], exercis
       const pos = (s: Session) => s.exercises.filter((e) => e.sets.some((x) => x.done)).findIndex((e) => e.exerciseId === se.exerciseId);
       const pNow = pos(session);
       const pLast = pos(last.s);
-      if (pNow >= 0 && pLast >= 0 && pNow - pLast >= 2) notes.push(`heute als ${pNow + 1}. statt ${pLast + 1}. Übung – mehr Vorermüdung`);
+      if (pNow >= 0 && pLast >= 0) positionDelta = pNow - pLast;
+      if (positionDelta != null && positionDelta >= 2) notes.push(`heute als ${pNow + 1}. statt ${pLast + 1}. Übung – mehr Vorermüdung`);
     }
     const simpleSets = (xs: SetLog[]) => xs.map((x) => ({ weight: x.weight ?? 0, reps: repsMin(x) }));
     const lastSimple = simpleSets(lastSets);
-    const setDiffs: SetDiff[] = last ? simpleSets(doneSets).map((t, k) => ({ k, ...compareSet(t, lastSimple[k] ?? null) })) : [];
-    const trend: ExerciseCompare['trend'] =
+    // Deutlich später in der Einheit (≥ 2 Plätze): kleiner Rückgang (< 10 %) ist typische Vorermüdung (Reihenfolge-Effekt,
+    // z. B. Simão et al. 2012) → grau statt rot; besser trotz späterer Position → besonders gelobt. Keine Umrechnung der Werte.
+    const later = (positionDelta ?? 0) >= 2;
+    const FATIGUE_TOLERANCE = -10;
+    const setDiffs: SetDiff[] = last
+      ? simpleSets(doneSets).map((t, k) => {
+          const d = compareSet(t, lastSimple[k] ?? null);
+          if (later && d.verdict === 'worse' && (d.pct ?? -100) > FATIGUE_TOLERANCE) return { k, ...d, verdict: 'later' as const };
+          if (later && d.verdict === 'better') return { k, ...d, despite: true };
+          return { k, ...d };
+        })
+      : [];
+    const rawTrend: ExerciseCompare['trend'] =
       !last ? 'new' : basis === 'none' ? 'na' : (basis === 'best' && weightUp) || (pct ?? 0) >= 0.5 ? 'up' : (pct ?? 0) <= -0.5 ? 'down' : 'flat';
+    const trend: ExerciseCompare['trend'] = rawTrend === 'down' && later && (pct ?? -100) > FATIGUE_TOLERANCE ? 'later' : rawTrend;
+    if (trend === 'later') notes.push(`etwas schwächer (${fmtNum(pct ?? 0, 1)} %), aber deutlich später in der Einheit – zählt nicht als Rückgang`);
+    else if (later && (rawTrend === 'up' || setDiffs.some((d) => d.verdict === 'better'))) notes.push('besser trotz späterer Position in der Einheit – besonders stark 💪');
     out.push({
       id: se.exerciseId,
       name: exMap.get(se.exerciseId)?.name ?? se.exerciseId,
@@ -213,6 +234,7 @@ export function exerciseComparison(session: Session, history: Session[], exercis
       basis,
       sameWeight,
       notes,
+      positionDelta,
       setDiffs,
       improved: trend === 'up' || setDiffs.some((d) => d.verdict === 'better'),
     });
