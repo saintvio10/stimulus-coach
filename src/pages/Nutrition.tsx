@@ -233,7 +233,7 @@ function Target({ label, value, goal, display, sub, ok }: { label: string; value
         <span className="tnum text-[13px] font-semibold">{Math.round((value / goal) * 100)}%</span>
       </Ring>
       <div>
-        <div className="tnum text-[14px] font-semibold">{display}</div>
+        <div className={cn('tnum text-[14px] font-semibold', ok && 'text-rec-green')}>{display}</div>
         <div className="text-[11px] text-muted">
           {label} · {sub}
         </div>

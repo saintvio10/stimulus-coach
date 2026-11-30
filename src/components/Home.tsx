@@ -12,7 +12,7 @@ import type { MuscleId } from '../lib/types';
 import { useMuscleStates } from '../lib/hooks';
 import { MUSCLE } from '../lib/muscles';
 import { readinessLabel, readinessScore } from '../engine/readiness';
-import { addDays, cn, dateKey, fmtNum, relDayLabel, weekdayOf, WEEKDAYS_SHORT, WEEKDAYS_LONG, MONTHS, fmtMin } from '../lib/utils';
+import { addDays, cn, dateKey, fmtNum, relDayLabel, weekdayOf, WEEKDAYS_SHORT, WEEKDAYS_LONG, MONTHS, fmtMin, diffDays } from '../lib/utils';
 import { Badge, Button, Chip, GlowProgress, Ring, Sheet } from './ui';
 import { sessionTiming } from '../engine/timing';
 import { sessionStats, sessionsThisWeek } from '../engine/sessionStats';
@@ -103,6 +103,15 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
       /* ignore */
     }
   };
+  // Wird unten ein Tag außerhalb der sichtbaren 7 Tage angezeigt, blättert der Streifen mit
+  useEffect(() => {
+    const p = Math.floor(diffDays(selected, today) / 7);
+    if (p !== page && p >= -8 && p <= 3) {
+      setDir(p > page ? 'r' : 'l');
+      setPage(p);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
   const days = Array.from({ length: PLAN_DAYS }, (_, i) => addDays(today, page * 7 + i));
   const rangeLabel =
     page === 0 ? 'Ab heute' : page === 1 ? 'Nächste 7 Tage' : page === -1 ? 'Letzte 7 Tage' : `${Number(days[0].slice(8))}.${Number(days[0].slice(5, 7))}. – ${Number(days[6].slice(8))}.${Number(days[6].slice(5, 7))}.`;
@@ -185,6 +194,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
                 toast(`${relDayLabel(d)}: ${next === 'yes' ? 'Zeit ✓' : next === 'maybe' ? 'Vielleicht – wird vorläufig eingeplant' : 'Keine Zeit'}`);
               }}
               aria-pressed={a === 'yes'}
+              aria-current={d === selected ? 'date' : undefined}
               aria-label={`${relDayLabel(d)}: ${STATUS_LABEL[look]}${look === 'rest' && away && a === 'yes' ? ', ohne Gym' : ''} – tippen zum Umschalten`}
               className={cn(
                 'relative flex flex-col items-center gap-2 rounded-full border pb-3 pt-3 transition active:scale-95',
@@ -200,6 +210,8 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
                         ? 'border-[#8b7cf6]/45 bg-[linear-gradient(180deg,rgba(139,124,246,0.18),rgba(139,124,246,0.04))]'
                         : 'border-line/[0.07] bg-surface',
                 isToday && 'ring-2 ring-fg/25',
+                // gerade unten angezeigter Tag: glühender Rand
+                d === selected && 'z-10 -translate-y-0.5 ring-2 ring-fg/90 shadow-[0_0_12px_rgb(var(--fg)/0.45),0_0_28px_rgb(var(--fg)/0.2)]',
               )}
             >
               <span className={cn('text-[11px] font-medium', look === 'open' ? 'text-muted' : 'text-fg')}>{isToday ? 'Heute' : WEEKDAYS_SHORT[weekdayOf(d)]}</span>
@@ -365,6 +377,8 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                     className={cn(
                       'flex items-center gap-3 rounded-2xl px-2 py-1.5 transition',
                       cur && 'bg-white/[0.06] shadow-[0_0_0_1px_rgba(255,255,255,0.55),0_0_22px_rgba(255,255,255,0.22)]',
+                      // noch kommende Übungen etwas zurückgenommen, damit die aktuelle hervorsticht
+                      !cur && !fin && !e.skipped && 'opacity-[0.62]',
                       e.skipped && 'opacity-40',
                     )}
                   >

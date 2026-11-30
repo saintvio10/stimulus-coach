@@ -44,18 +44,20 @@ export function ExerciseHistory({ ex, sessions, excludeSessionId }: { ex: Exerci
             if (r.excluded) notes.push(r.reason === 'device' ? 'anderes Gerät – nicht gewertet' : r.reason === 'typo' ? 'Eingabefehler – nicht gewertet' : 'nicht gewertet');
             if (prev && prev.sets.length !== r.sets.length) notes.push(`${r.sets.length} statt ${prev.sets.length} Sätze`);
             if (prev && r.avgRir != null && prev.avgRir != null && Math.abs(r.avgRir - prev.avgRir) >= 1.5) notes.push(`andere Anstrengung (Ø ${fmtNum(r.avgRir, 1)} vs. ${fmtNum(prev.avgRir, 1)} RIR)`);
+            // stärker als beim letzten Mal (gewertete Einheiten) → grün
+            const up = !!prev && !r.excluded && !prev.excluded && r.e1 > prev.e1 * 1.005;
             return (
               <div key={r.date + i} className={cn('flex flex-col gap-1 text-[12.5px]', r.excluded && 'opacity-50')}>
                 <div className="flex items-center gap-2">
                   <span className="w-16 shrink-0 text-muted">{fmtShortDay(r.date)}</span>
                   <span className="tnum min-w-0 flex-1 truncate">{r.sets.map((x) => `${fmtNum(x.w)}×${x.r}`).join(' · ')}</span>
-                  <span className="tnum shrink-0 text-muted">{r.avgRir != null ? `RIR ${fmtNum(r.avgRir, 1)}` : ''}</span>
+                  <span className={cn('tnum shrink-0', r.avgRir != null && r.avgRir <= 2.2 ? 'text-rec-green' : 'text-muted')}>{r.avgRir != null ? `RIR ${fmtNum(r.avgRir, 1)}` : ''}</span>
                 </div>
                 <div className="flex items-center gap-2 pl-[4.5rem]">
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-bg">
-                    <span className="block h-full rounded-full bg-accent" style={{ width: `${(r.e1 / max) * 100}%` }} />
+                    <span className={cn('block h-full rounded-full', up ? 'bg-rec-green' : 'bg-accent')} style={{ width: `${(r.e1 / max) * 100}%` }} />
                   </span>
-                  <span className="tnum w-16 shrink-0 text-right text-[11.5px] text-muted">e1RM {fmtNum(r.e1, 1)}</span>
+                  <span className={cn('tnum w-16 shrink-0 text-right text-[11.5px]', up ? 'font-semibold text-rec-green' : 'text-muted')}>e1RM {fmtNum(r.e1, 1)}</span>
                 </div>
                 {notes.length > 0 && <div className="pl-[4.5rem] text-[11px] text-muted">eingeschränkt vergleichbar: {notes.join(', ')}</div>}
               </div>

@@ -444,7 +444,16 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
                 <div className="text-[12px] font-semibold uppercase tracking-[0.12em] text-rec-green">Übung geschafft</div>
                 <div className="mt-1 text-[20px] font-semibold leading-tight">{fex.name}</div>
                 <div className="tnum mt-1 text-[13px] text-white/55">
-                  {doneS.map((x) => `${fmtNum(x.weight ?? 0)}×${x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps}`).join(' · ')} · Ziel {fse.repMin}–{fse.repMax} Wdh.
+                  {doneS.map((x, k) => {
+                    const r = x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0;
+                    return (
+                      <span key={x.id}>
+                        {k > 0 && ' · '}
+                        <span className={cn(r >= fse.repMax && 'font-semibold text-rec-green')}>{`${fmtNum(x.weight ?? 0)}×${r}`}</span>
+                      </span>
+                    );
+                  })}{' '}
+                  · Ziel {fse.repMin}–{fse.repMax} Wdh.
                 </div>
                 {v && (
                   <>

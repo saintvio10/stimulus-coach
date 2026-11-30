@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Clock, Dumbbell, Flame, Layers, Scale, Target, TrendingUp, Trophy, Footprints } from 'lucide-react';
 import { useStore } from '../lib/store';
+import { gainCorridor } from '../engine/stats';
 import { usePlan } from '../lib/hooks';
 import type { AppData } from '../lib/types';
 import { MUSCLE } from '../lib/muscles';
@@ -38,14 +39,14 @@ function Delta({ cur, prev, unit = '', pct }: { cur: number; prev: number; unit?
   );
 }
 
-function Tile({ icon, label, value, sub }: { icon: ReactNode; label: string; value: ReactNode; sub?: ReactNode }) {
+function Tile({ icon, label, value, sub, good }: { icon: ReactNode; label: string; value: ReactNode; sub?: ReactNode; /** Wert ist wirklich gut → leicht grün */ good?: boolean }) {
   return (
     <Card className="p-4 sm:p-4">
       <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
         {icon}
         {label}
       </div>
-      <div className="tnum mt-1.5 text-[24px] font-semibold leading-none tracking-tight">{value}</div>
+      <div className={cn('tnum mt-1.5 text-[24px] font-semibold leading-none tracking-tight', good && 'text-rec-green')}>{value}</div>
       {sub && <div className="mt-1.5 text-[11.5px]">{sub}</div>}
     </Card>
   );
@@ -94,7 +95,7 @@ export default function WeekReviewPage() {
               <circle cx="50" cy="50" r="44" fill="none" stroke="rgb(var(--rec-green))" strokeWidth="8" strokeLinecap="round" strokeDasharray={ring} strokeDashoffset={ring * (1 - r.score / 100)} className="transition-[stroke-dashoffset] duration-700" />
             </svg>
             <div className="text-center">
-              <div className="tnum text-[30px] font-bold leading-none">{r.score}</div>
+              <div className={cn('tnum text-[30px] font-bold leading-none', r.score >= 80 && 'text-rec-green')}>{r.score}</div>
               <div className="mt-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted">Score</div>
             </div>
           </div>
@@ -116,9 +117,9 @@ export default function WeekReviewPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3">
-            <Tile icon={<Dumbbell size={12} />} label="Einheiten" value={r.sessions} sub={<Delta cur={r.sessions} prev={r.prevSessions} />} />
+            <Tile icon={<Dumbbell size={12} />} label="Einheiten" value={r.sessions} good={r.sessions >= s.settings.sessionsPerWeek} sub={<Delta cur={r.sessions} prev={r.prevSessions} />} />
             <Tile icon={<Clock size={12} />} label="Trainingszeit" value={fmtMin(r.minutes)} sub={<span className="text-muted">{r.reps} Wiederholungen</span>} />
-            <Tile icon={<Layers size={12} />} label="Sätze" value={r.sets} sub={<Delta cur={r.sets} prev={r.prevSets} />} />
+            <Tile icon={<Layers size={12} />} label="Sätze" value={r.sets} good={r.muscles.length > 0 && reached >= r.muscles.length * 0.8} sub={<Delta cur={r.sets} prev={r.prevSets} />} />
             <Tile icon={<TrendingUp size={12} />} label="Volumen" value={`${fmtNum(r.volume / 1000, 1)} t`} sub={<Delta cur={r.volume} prev={r.prevVolume} pct />} />
           </div>
 
@@ -178,14 +179,16 @@ export default function WeekReviewPage() {
             <Tile
               icon={<Flame size={12} />}
               label="Intensität"
+              good={r.avgRir != null && r.avgRir <= 2.2}
               value={r.avgRir != null ? `Ø ${fmtNum(r.avgRir, 1)} RIR` : '–'}
               sub={<span className="text-muted">{r.avgRir == null ? '' : r.avgRir <= 2.2 ? 'nah genug am Versagen' : 'mehr Richtung Versagen'}</span>}
             />
-            <Tile icon={<Clock size={12} />} label="Satzabstand" value={r.avgGapSec != null ? `${Math.floor(r.avgGapSec / 60)}:${String(Math.round(r.avgGapSec % 60)).padStart(2, '0')}` : '–'} sub={<span className="text-muted">Ø von Satz zu Satz</span>} />
+            <Tile icon={<Clock size={12} />} label="Satzabstand" good={r.avgGapSec != null && r.avgGapSec >= 110 && r.avgGapSec <= 240} value={r.avgGapSec != null ? `${Math.floor(r.avgGapSec / 60)}:${String(Math.round(r.avgGapSec % 60)).padStart(2, '0')}` : '–'} sub={<span className="text-muted">Ø von Satz zu Satz</span>} />
             {r.weight && (
               <Tile
                 icon={<Scale size={12} />}
                 label="Körpergewicht"
+                good={r.weight.prevAvg != null && (() => { const pct = ((r.weight!.avg - r.weight!.prevAvg!) / r.weight!.prevAvg!) * 100; const [lo, hi] = gainCorridor(s.profile.experience); return pct >= lo && pct <= hi; })()}
                 value={`${fmtNum(r.weight.avg, 1)} kg`}
                 sub={
                   r.weight.prevAvg != null ? (

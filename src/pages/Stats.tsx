@@ -4,21 +4,21 @@ import { useStore } from '../lib/store';
 import { useRouter } from '../lib/hooks';
 import type { AppData } from '../lib/types';
 import { MUSCLE } from '../lib/muscles';
-import { fmtNum } from '../lib/utils';
+import { fmtNum, cn } from '../lib/utils';
 import { Card, Empty, PageHeader, SectionTitle, Segmented } from '../components/ui';
 import { overallStats, fmtMinSec } from '../engine/sessionStats';
 import { personalTarget } from '../engine/planner';
 
 type Range = '30' | '90' | 'all';
 
-function Big({ icon, label, value, unit, sub }: { icon: ReactNode; label: string; value: ReactNode; unit?: string; sub?: ReactNode }) {
+function Big({ icon, label, value, unit, sub, good }: { icon: ReactNode; label: string; value: ReactNode; unit?: string; sub?: ReactNode; /** Wert ist wirklich gut → leicht grün */ good?: boolean }) {
   return (
     <Card className="p-4 sm:p-4">
       <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
         {icon}
         {label}
       </div>
-      <div className="tnum mt-1.5 text-[26px] font-semibold leading-none tracking-tight">
+      <div className={cn('tnum mt-1.5 text-[26px] font-semibold leading-none tracking-tight', good && 'text-rec-green')}>
         {value}
         {unit && <span className="ml-1 text-[15px] font-medium text-muted">{unit}</span>}
       </div>
@@ -27,14 +27,14 @@ function Big({ icon, label, value, unit, sub }: { icon: ReactNode; label: string
   );
 }
 
-function Row({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
+function Row({ label, value, hint, good }: { label: string; value: ReactNode; hint?: string; good?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-2.5">
       <div className="min-w-0">
         <div className="text-[14px]">{label}</div>
         {hint && <div className="text-[11.5px] text-muted">{hint}</div>}
       </div>
-      <div className="tnum shrink-0 text-right text-[15px] font-semibold">{value}</div>
+      <div className={cn('tnum shrink-0 text-right text-[15px] font-semibold', good && 'text-rec-green')}>{value}</div>
     </div>
   );
 }
@@ -70,7 +70,7 @@ export default function StatsPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3">
-            <Big icon={<Dumbbell size={12} />} label="Trainings" value={st.sessions} sub={`Ø ${fmtNum(st.perWeek, 1)} pro Woche`} />
+            <Big icon={<Dumbbell size={12} />} label="Trainings" value={st.sessions} good={st.sessions > 0 && st.perWeek >= s.settings.sessionsPerWeek} sub={`Ø ${fmtNum(st.perWeek, 1)} pro Woche`} />
             <Big icon={<Clock size={12} />} label="Trainingszeit" value={fmtNum(st.hours, 1)} unit="h" sub={st.avgMin ? `Ø ${st.avgMin} min pro Einheit` : undefined} />
             <Big icon={<Layers size={12} />} label="Sätze" value={st.sets.toLocaleString('de-DE')} sub={`${st.reps.toLocaleString('de-DE')} Wiederholungen`} />
             <Big icon={<TrendingUp size={12} />} label="Volumen" value={fmtNum(st.volume / 1000, 1)} unit="t" sub="bewegtes Gewicht" />
@@ -79,7 +79,7 @@ export default function StatsPage() {
           <Card>
             <SectionTitle>Gewohnheiten</SectionTitle>
             <div className="divide-y divide-line/[0.06]">
-              <Row label="Wochen-Serie" value={<><Flame size={14} className="mr-1 inline text-rec-orange" />{st.streak} {st.streak === 1 ? 'Woche' : 'Wochen'}</>} hint={`Rekord: ${st.longestStreak} Wochen am Stück`} />
+              <Row label="Wochen-Serie" good={st.streak >= 2} value={<><Flame size={14} className="mr-1 inline text-rec-orange" />{st.streak} {st.streak === 1 ? 'Woche' : 'Wochen'}</>} hint={`Rekord: ${st.longestStreak} Wochen am Stück`} />
               {st.favDay && <Row label="Häufigster Trainingstag" value={st.favDay} />}
               {st.avgStart && <Row label="Ø Startzeit" value={`${st.avgStart} Uhr`} />}
               {st.favExercise && <Row label="Lieblingsübung" value={st.favExercise.name} hint={`${st.favExercise.sets} Sätze ${rangeTxt}`} />}
@@ -94,7 +94,7 @@ export default function StatsPage() {
             </SectionTitle>
             {st.avgGapSec != null ? (
               <div className="divide-y divide-line/[0.06]">
-                <Row label="Ø Abstand von Satz zu Satz" value={fmtMinSec(st.avgGapSec)} hint="inkl. Satz – Ziel: 2–3 min bei Grundübungen, 1,5–2 min bei Isolation" />
+                <Row label="Ø Abstand von Satz zu Satz" good={st.avgGapSec >= 110 && st.avgGapSec <= 240} value={fmtMinSec(st.avgGapSec)} hint="inkl. Satz – Ziel: 2–3 min bei Grundübungen, 1,5–2 min bei Isolation" />
                 {st.avgRestPerSession != null && <Row label="Ø Pausenzeit pro Training" value={`${Math.round(st.avgRestPerSession)} min`} hint="geschätzt: Satzabstand minus ~40 s Arbeit" />}
               </div>
             ) : (
@@ -109,7 +109,7 @@ export default function StatsPage() {
               </span>
             </SectionTitle>
             <div className="divide-y divide-line/[0.06]">
-              <Row label="Neue Rekorde" value={st.prs} hint={rangeTxt} />
+              <Row label="Neue Rekorde" good={st.prs > 0} value={st.prs} hint={rangeTxt} />
               {st.heaviest && <Row label="Schwerster Satz" value={`${fmtNum(st.heaviest.weight)} kg × ${st.heaviest.reps}`} hint={st.heaviest.name} />}
             </div>
             {st.topGains.length > 0 && (

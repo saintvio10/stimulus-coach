@@ -106,11 +106,11 @@ export default function MusclesPage() {
   );
 }
 
-function Tile({ label, value }: { label: string; value: string }) {
+function Tile({ label, value, good }: { label: string; value: string; good?: boolean }) {
   return (
     <div className="min-w-0 rounded-xl bg-raised px-3 py-2.5">
       <div className="truncate text-[11px] text-muted">{label}</div>
-      <div className="tnum mt-0.5 text-[14px] font-semibold">{value}</div>
+      <div className={cn('tnum mt-0.5 text-[14px] font-semibold', good && 'text-rec-green')}>{value}</div>
     </div>
   );
 }
@@ -139,7 +139,7 @@ function MuscleDetails({ sel, states, events, plan }: { sel: MuscleId; states: R
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Tile label="Letztes Training" value={lastTxt} />
-        <Tile label="Erholung (Schätzung)" value={recoveryInfo(st).label} />
+        <Tile label="Erholung (Schätzung)" value={recoveryInfo(st).label} good={['idle', 'recovered'].includes(recoveryInfo(st).level)} />
         <Tile label="Direkte Sätze 7 / 14 T" value={`${fmtNum(st.direct7)} / ${fmtNum(st.direct14)}`} />
         <Tile label="Indirekte Sätze (geschätzt)" value={`${fmtNum(st.indirect7)} / ${fmtNum(st.indirect14)}`} />
         <Tile label="Volumenlast 7 T" value={`${fmtNum(st.load7 / 1000, 1)} t`} />
@@ -165,7 +165,7 @@ function MuscleDetails({ sel, states, events, plan }: { sel: MuscleId; states: R
       <div>
         <div className="mb-1.5 flex justify-between text-[12px]">
           <span className="text-muted">7-Tage-Volumen vs. Ziel</span>
-          <span className="tnum">
+          <span className={cn('tnum', st.vol7 >= target * 0.95 && 'font-semibold text-rec-green')}>
             {fmtNum(st.vol7)} / {fmtNum(target)} Sätze
           </span>
         </div>

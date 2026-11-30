@@ -33,14 +33,14 @@ function Count({ value, digits = 0, delay = 0 }: { value: number; digits?: numbe
   return <>{fmtNum(v, digits)}</>;
 }
 
-function Tile({ icon, label, children, sub, delay }: { icon: ReactNode; label: string; children: ReactNode; sub?: ReactNode; delay: number }) {
+function Tile({ icon, label, children, sub, delay, good }: { icon: ReactNode; label: string; children: ReactNode; sub?: ReactNode; delay: number; /** Wert ist wirklich gut → leicht grün */ good?: boolean }) {
   return (
     <div className="animate-fade-up rounded-2xl bg-white/[0.05] p-3.5 ring-1 ring-white/[0.06]" style={{ animationDelay: `${delay}ms` }}>
       <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/45">
         {icon}
         {label}
       </div>
-      <div className="tnum mt-1.5 text-[24px] font-semibold leading-none tracking-tight text-white">{children}</div>
+      <div className={cn('tnum mt-1.5 text-[24px] font-semibold leading-none tracking-tight', good ? 'text-rec-green' : 'text-white')}>{children}</div>
       {sub && <div className="mt-1.5 text-[11.5px] text-white/50">{sub}</div>}
     </div>
   );
@@ -238,6 +238,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
         ) : (
           <>Ø {fmtNum(st.avgRir, 1)} RIR – nächstes Mal 1–2 Wdh. näher ans Versagen gehen bringt mehr Reiz</>
         ),
+      tone: st.avgRir <= 2.2 ? 'green' : undefined,
     });
 
   // Nach unten wischen schließt die Auswertung (nur wenn ganz nach oben gescrollt)
@@ -297,7 +298,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
 
         {/* Kennzahlen */}
         <div className="grid grid-cols-2 gap-2.5">
-          <Tile icon={<Clock size={12} />} label="Dauer" delay={250} sub={session.estMinutes ? `geplant ~${fmtMin(session.estMinutes)}` : undefined}>
+          <Tile icon={<Clock size={12} />} label="Dauer" delay={250} good={!!session.estMinutes && st.durationMin <= session.estMinutes + 5} sub={session.estMinutes ? `geplant ~${fmtMin(session.estMinutes)}` : undefined}>
             {st.durationMin >= 60 ? (
               <>
                 {Math.floor(st.durationMin / 60)} <span className="text-[15px] text-white/60">h</span> {st.durationMin % 60 ? <>{st.durationMin % 60} <span className="text-[15px] text-white/60">min</span></> : null}
@@ -311,7 +312,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
           <Tile icon={<Flame size={12} />} label="Kalorien" delay={275} sub={`geschätzt · ${fmtNum(bw.kg)} kg${bw.measured ? '' : ' (angen.)'}`}>
             ~<Count value={kcal} /> <span className="text-[15px] text-white/60">kcal</span>
           </Tile>
-          <Tile icon={<Dumbbell size={12} />} label={st.volume > 0 ? 'Volumen' : 'Wiederholungen'} delay={300} sub={st.volume > 0 ? 'Gewicht × Wdh.' : 'mit Körpergewicht'}>
+          <Tile icon={<Dumbbell size={12} />} label={st.volume > 0 ? 'Volumen' : 'Wiederholungen'} delay={300} good={(st.prev?.volumePct ?? 0) >= 3} sub={st.volume > 0 ? 'Gewicht × Wdh.' : 'mit Körpergewicht'}>
             {st.volume <= 0 ? (
               <Count value={st.reps} />
             ) : st.volume >= 1000 ? (
@@ -324,10 +325,10 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
               </>
             )}
           </Tile>
-          <Tile icon={<Layers size={12} />} label="Sätze" delay={350} sub={`${st.reps} Wiederholungen`}>
+          <Tile icon={<Layers size={12} />} label="Sätze" delay={350} good={!!session.plannedSets && st.sets >= session.plannedSets} sub={`${st.reps} Wiederholungen`}>
             <Count value={st.sets} />
           </Tile>
-          <Tile icon={<Hourglass size={12} />} label="Pausen" delay={400} sub={st.avgGapSec != null ? `Ø ${fmtMinSec(st.avgGapSec)} von Satz zu Satz` : 'Wird ab jetzt pro Satz gemessen'}>
+          <Tile icon={<Hourglass size={12} />} label="Pausen" delay={400} good={st.avgGapSec != null && st.avgGapSec >= 110 && st.avgGapSec <= 240} sub={st.avgGapSec != null ? `Ø ${fmtMinSec(st.avgGapSec)} von Satz zu Satz` : 'Wird ab jetzt pro Satz gemessen'}>
             {st.restMin != null ? (
               <>
                 <Count value={st.restMin} /> <span className="text-[15px] text-white/60">min</span>
@@ -336,7 +337,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
               '–'
             )}
           </Tile>
-          <Tile icon={<TrendingUp size={12} />} label="Stärker" delay={450} sub={avgPct != null ? `Ø ${avgPct > 0 ? '+' : ''}${fmtNum(avgPct, 1)} % ggü. letztem Mal` : 'Vergleich ab dem 2. Mal'}>
+          <Tile icon={<TrendingUp size={12} />} label="Stärker" delay={450} good={withPrev.length > 0 && stronger * 2 >= withPrev.length && (avgPct ?? 0) > 0} sub={avgPct != null ? `Ø ${avgPct > 0 ? '+' : ''}${fmtNum(avgPct, 1)} % ggü. letztem Mal` : 'Vergleich ab dem 2. Mal'}>
             {withPrev.length ? (
               <>
                 <Count value={stronger} /> <span className="text-[15px] text-white/60">/ {withPrev.length}</span>
