@@ -97,20 +97,16 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
             <li key={se.uid}>
               <button onClick={() => setOpen(isOpen ? null : se.uid)} className="flex w-full items-center gap-3 py-2.5 text-left" aria-expanded={isOpen}>
                 <span className={cn('min-w-0 flex-1 truncate text-[14px] font-medium', up ? 'text-rec-green' : 'text-white')}>{ex?.name ?? se.exerciseId}</span>
-                {up && (
-                  <span className="tnum flex shrink-0 items-center gap-0.5 rounded-full bg-rec-green/15 px-2 py-0.5 text-[11.5px] font-semibold text-rec-green">
-                    <TrendingUp size={12} />
-                    {c!.weightUp ? `+${fmtNum(c!.weightUp, 2)} kg` : c!.pct != null ? `+${fmtNum(c!.pct, Math.abs(c!.pct) < 10 ? 1 : 0)} %` : 'stärker'}
-                  </span>
-                )}
+                {c && <TrendChip c={c} />}
                 <span className={cn('tnum shrink-0 text-[12px]', up ? 'text-rec-green/80' : 'text-white/55')}>{sets.length} {sets.length === 1 ? 'Satz' : 'Sätze'}</span>
                 <span className={cn('shrink-0 text-white/50 transition', isOpen && 'rotate-180')}>▾</span>
               </button>
+              {isOpen && c && <CompareDetail c={c} />}
               {isOpen && (
                 <table className="tnum mb-2 w-full text-left text-[13px]">
                   <thead>
                     <tr className="text-[11px] uppercase tracking-wider text-white/40">
-                      <th className="py-1 font-medium">Satz</th>
+                      <th className="py-1 font-medium">{c?.prevBest ? 'Heute' : 'Satz'}</th>
                       <th className="py-1 font-medium">Gewicht</th>
                       <th className="py-1 font-medium">Wdh.</th>
                       <th className="py-1 text-right font-medium">RIR</th>
@@ -132,20 +128,47 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
           );
         })}
       </ul>
+      {cmp.some((c) => c.pct != null) && (
+        <p className="pb-2 pt-1 text-[11px] leading-snug text-white/35">
+          % = bester Satz (geschätzte Maximalkraft aus Gewicht × geschafften Wdh.) im Vergleich zur letzten Einheit mit dieser Übung. Mehr Gewicht mit etwas weniger Wdh. zählt als normale Steigerung. Antippen zeigt Verlauf und alle Sätze.
+        </p>
+      )}
     </div>
   );
 }
 
-const setTxt = (c: ExerciseCompare, b: { weight: number; reps: number }) => (c.weighted ? `${fmtNum(b.weight)} kg × ${b.reps}` : `${b.reps} Wdh.`);
+/** Abzeichen: Veränderung ggü. dem letzten Mal (grün stärker, rot schwächer, grau gleich/neu) */
+/** „18:04 – 19:12 Uhr“ (läuft noch → „seit 18:04 Uhr“) */
+function timeRange(from: number, to?: number): string {
+  const f = (t: number) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  return to ? `${f(from)} – ${f(to)} Uhr` : `seit ${f(from)} Uhr`;
+}
 
-function CompareRow({ c, delay }: { c: ExerciseCompare; delay: number }) {
+function TrendChip({ c }: { c: ExerciseCompare }) {
+  if (c.pct == null) return <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-white/45">neu</span>;
+  const up = c.trend === 'up';
+  const down = c.trend === 'down';
+  return (
+    <span
+      className={cn(
+        'tnum flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[11.5px] font-semibold',
+        up ? 'bg-rec-green/15 text-rec-green' : down ? 'bg-rec-red/15 text-rec-red' : 'bg-white/[0.07] text-white/55',
+      )}
+    >
+      {up ? <TrendingUp size={12} /> : down ? <TrendingDown size={12} /> : <Minus size={12} />}
+      {up && c.weightUp ? `+${fmtNum(c.weightUp, 2)} kg` : `${c.pct > 0 ? '+' : ''}${fmtNum(c.pct, Math.abs(c.pct) < 10 ? 1 : 0)} %`}
+    </span>
+  );
+}
+
+/** Aufgeklappt: bester Satz vs. letztes Mal, Verlauf (Grafik), seit Beginn, Sätze von damals */
+function CompareDetail({ c }: { c: ExerciseCompare }) {
   const tone = c.trend === 'up' ? 'up' : c.trend === 'down' ? 'down' : 'flat';
   return (
-    <li className="flex animate-fade-up items-center gap-3 py-2.5" style={{ animationDelay: `${delay}ms` }}>
+    <div className="mb-2 flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5">
       <div className="min-w-0 flex-1">
-        <div className="text-[14px] font-medium leading-tight text-white">{c.name}</div>
-        <div className="tnum mt-1 text-[12px] leading-snug text-white/55">
-          <span className="text-white/85">{setTxt(c, c.best)}</span>
+        <div className="tnum text-[12.5px] leading-snug text-white/60">
+          Bester Satz <span className={cn('font-semibold', tone === 'up' ? 'text-rec-green' : tone === 'down' ? 'text-rec-red' : 'text-white')}>{setTxt(c, c.best)}</span>
           {c.prevBest ? (
             <>
               {' '}· zuletzt {setTxt(c, c.prevBest)} ({fmtShortDay(c.prevBest.date)})
@@ -156,46 +179,25 @@ function CompareRow({ c, delay }: { c: ExerciseCompare; delay: number }) {
         </div>
         {c.prevBest && (
           <div className="tnum mt-0.5 text-[11.5px] leading-snug text-white/45">
-            Sätze: {c.sets.map((x) => setTxt(c, x)).join(' · ')}
-            <br />
             {fmtShortDay(c.prevBest.date)}: {c.prevSets.map((x) => setTxt(c, x)).join(' · ')}
-            {c.volumePct != null && Math.abs(c.volumePct) >= 1 && ` · Volumen ${c.volumePct > 0 ? '+' : ''}${fmtNum(c.volumePct, 0)} %`}
+            {c.volumePct != null && Math.abs(c.volumePct) >= 1 && (
+              <span className={c.volumePct > 0 ? 'text-rec-green' : ''}>{` · Volumen ${c.volumePct > 0 ? '+' : ''}${fmtNum(c.volumePct, 0)} %`}</span>
+            )}
           </div>
         )}
         {c.first && Math.abs(c.first.pct) >= 1 && (
-          <div className="tnum mt-0.5 text-[11.5px] text-white/40">
+          <div className={cn('tnum mt-0.5 text-[11.5px]', c.first.pct > 0 ? 'text-rec-green/90' : 'text-white/40')}>
             seit {fmtDate(c.first.date)}: {c.first.pct > 0 ? '+' : ''}
             {fmtNum(c.first.pct, 0)} %
           </div>
         )}
       </div>
       <Spark values={c.history} tone={tone} />
-      <div
-        className={cn(
-          'tnum flex w-[76px] shrink-0 flex-col items-end whitespace-nowrap text-[13px] font-semibold leading-tight',
-          tone === 'up' ? 'text-rec-green' : tone === 'down' ? 'text-rec-red' : 'text-white/50',
-        )}
-      >
-        {c.pct == null ? (
-          <span className="text-[11.5px] font-medium text-white/40">neu</span>
-        ) : c.weightUp ? (
-          <>
-            <span className="flex items-center gap-0.5">
-              <TrendingUp size={13} />+{fmtNum(c.weightUp, 2)} kg
-            </span>
-            <span className="text-[10.5px] font-medium text-white/40">mehr Gewicht</span>
-          </>
-        ) : (
-          <span className="flex items-center gap-0.5">
-            {tone === 'up' ? <TrendingUp size={13} /> : tone === 'down' ? <TrendingDown size={13} /> : <Minus size={13} />}
-            {c.pct > 0 ? '+' : ''}
-            {fmtNum(c.pct, Math.abs(c.pct) < 10 ? 1 : 0)} %
-          </span>
-        )}
-      </div>
-    </li>
+    </div>
   );
 }
+
+const setTxt = (c: ExerciseCompare, b: { weight: number; reps: number }) => (c.weighted ? `${fmtNum(b.weight)} kg × ${b.reps}` : `${b.reps} Wdh.`);
 
 /** anschauliche Vergleiche fürs bewegte Gewicht */
 function tonnageFact(kg: number): string | null {
@@ -233,22 +235,18 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
   const highlights: { icon: ReactNode; text: ReactNode; tone?: 'gold' | 'green' }[] = [];
   for (const p of records) highlights.push({ icon: <Trophy size={16} />, text: p, tone: 'gold' });
   if (st.bestGain) highlights.push({ icon: <TrendingUp size={16} />, text: <><b>{st.bestGain.name}</b> {fmtNum(st.bestGain.pct, 1)} % stärker als letztes Mal (bester Satz)</>, tone: 'green' });
-  if (st.prev?.volumePct != null && Math.abs(st.prev.volumePct) >= 3)
+  if (st.prev?.volumePct != null && st.prev.volumePct >= 3)
     highlights.push({
       icon: <BarChart3 size={16} />,
       text: <>{st.prev.volumePct > 0 ? '+' : ''}{fmtNum(st.prev.volumePct, 0)} % Volumen ggü. dem letzten „{session.title.split(' (')[0]}“ ({relDayLabel(st.prev.date).split(',')[0]})</>,
-      tone: st.prev.volumePct > 0 ? 'green' : undefined,
+      tone: 'green',
     });
-  if (st.avgRir != null)
+  // Highlights zeigen nur Positives – Verbesserungshinweise stehen bei den Übungen
+  if (st.avgRir != null && st.avgRir <= 2.2)
     highlights.push({
       icon: <Flame size={16} />,
-      text:
-        st.avgRir <= 2.2 ? (
-          <>Ø {fmtNum(st.avgRir, 1)} RIR – nah genug am Versagen, genau der Bereich für maximalen Reiz</>
-        ) : (
-          <>Ø {fmtNum(st.avgRir, 1)} RIR – nächstes Mal 1–2 Wdh. näher ans Versagen gehen bringt mehr Reiz</>
-        ),
-      tone: st.avgRir <= 2.2 ? 'green' : undefined,
+      text: <>Ø {fmtNum(st.avgRir, 1)} RIR – nah genug am Versagen, genau der Bereich für maximalen Reiz</>,
+      tone: 'green',
     });
 
   // Nach unten wischen schließt die Auswertung (nur wenn ganz nach oben gescrollt)
@@ -303,6 +301,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
             <p className="mt-1 text-[14px] text-white/60">
               {review ? relDayLabel(session.date) : `${session.title.split(' (')[0]} · ${relDayLabel(session.date).split(',')[0]}`} · {st.exercises} {st.exercises === 1 ? 'Übung' : 'Übungen'}
             </p>
+            <p className="tnum mt-0.5 text-[13px] text-white/45">{timeRange(session.startedAt, session.endedAt)}</p>
           </div>
         </div>
 
@@ -380,22 +379,6 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
 
         {/* Satzprotokoll: alle Übungen dieser Einheit mit den damals gespeicherten Sätzen */}
         <SetLogList session={session} delay={560} cmp={cmp} />
-
-        {/* Vergleich je Übung */}
-        {cmp.length > 0 && (
-          <div className="animate-fade-up rounded-[24px] bg-white/[0.05] px-4 pb-2 pt-4 ring-1 ring-white/[0.06]" style={{ animationDelay: '600ms' }}>
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="text-[12px] font-semibold uppercase tracking-wider text-white/45">Vergleich zum letzten Mal</div>
-              <div className="text-[11px] text-white/35">bester Satz</div>
-            </div>
-            <ul className="mt-1 divide-y divide-white/[0.06]">
-              {cmp.map((c, i) => (
-                <CompareRow key={c.id} c={c} delay={650 + i * 60} />
-              ))}
-            </ul>
-            <p className="pb-2 pt-1 text-[11px] leading-snug text-white/35">% = Leistung des besten Satzes (geschätzte Maximalkraft aus Gewicht × geschafften Wdh.) im Vergleich zur letzten Einheit mit dieser Übung – mehr Gewicht oder mehr Wdh. zählen als Fortschritt. Mehr Gewicht mit etwas weniger Wdh. ist normale Steigerung. Linie: letzte Einheiten.</p>
-          </div>
-        )}
 
         {/* Fakten */}
         {(fact || st.reps > 0) && (
