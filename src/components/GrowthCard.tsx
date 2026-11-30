@@ -59,7 +59,7 @@ export function GrowthCard() {
   const list = [...g.muscles].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
   const wt = g.weight;
   return (
-    <Card className="flex flex-col gap-3">
+    <Card id="growth" className="flex flex-col gap-3">
       <SectionTitle>Aufbau oder Erhalt?</SectionTitle>
       {g.weeks < 3 && (
         <p className="-mt-1 rounded-xl bg-raised px-3 py-2 text-[12px] text-muted">

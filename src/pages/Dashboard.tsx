@@ -9,7 +9,7 @@ import { DayHero, DayPicker, HomeHeader, QuickStart, SwipeDays, WeeklyNeed } fro
 import { MUSCLE, MUSCLES, RECOVERY_COLORS, minDose14, weeklyTarget } from '../lib/muscles';
 import { readinessLabel, readinessScore } from '../engine/readiness';
 import { avgDurationMin, doneSessions, personalRecords, weekStreak } from '../engine/stats';
-import { cn, dateKey, fmtDuration, fmtNum, parseKey, relDayLabel, WEEKDAYS_LONG, MONTHS, DAY, fmtMin } from '../lib/utils';
+import { cn, dateKey, scrollToTopOf, fmtDuration, fmtNum, parseKey, relDayLabel, WEEKDAYS_LONG, MONTHS, DAY, fmtMin } from '../lib/utils';
 import type { AppData } from '../lib/types';
 import { planToday, personalTarget } from '../engine/planner';
 import { WeightCard } from '../components/Extras';
@@ -72,7 +72,13 @@ export default function Dashboard() {
       <BackupReminder />
       <WeightCard />
       <WeeklyNeed plan={plan} />
-      <GrowthSummary onOpen={() => go('muskeln')} />
+      <GrowthSummary
+        onOpen={() => {
+          // direkt zum Abschnitt „Muskelaufbau“ (Aufbau/Erhalt je Muskel), nicht oben zur Figur
+          go('muskeln');
+          setTimeout(() => scrollToTopOf('growth'), 300);
+        }}
+      />
       <WeekReviewCard onOpen={() => go('rueckblick')} />
       <QuickStart />
 
