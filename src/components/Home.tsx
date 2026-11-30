@@ -348,7 +348,9 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
         {active && isToday ? (
           <>
             <h2 className="text-[26px] font-semibold leading-tight">{active.title}</h2>
-            <p className="text-[13px] text-muted">Training läuft · {active.exercises.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0)} Sätze erledigt</p>
+            <p className="text-[13px] text-muted">
+              {active.exercises.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0)} von {active.exercises.reduce((a, e) => a + (e.skipped ? e.sets.filter((x) => x.done).length : e.sets.length), 0)} Sätzen erledigt
+            </p>
             <ActiveTimingBar session={active} />
             <ul className="flex flex-col gap-1.5">
               {active.exercises.map((e) => {
@@ -382,8 +384,15 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                 );
               })}
             </ul>
-            <Button variant="primary" size="lg" className="h-14" onClick={() => go('training')}>
-              <Play size={16} /> Fortsetzen
+            <Button variant="primary" size="lg" className="h-14 justify-between px-5" onClick={() => go('training')} aria-label="Training läuft – zum Training">
+              <span className="flex items-center gap-2.5">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rec-green opacity-60" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rec-green" />
+                </span>
+                Training läuft
+              </span>
+              <ElapsedClock since={active.startedAt} />
             </Button>
           </>
         ) : doneHere.length ? (
@@ -1413,4 +1422,14 @@ function ActiveTimingBar({ session }: { session: Session }) {
   const exercises = useStore((s) => s.exercises);
   const t = sessionTiming(session, { sessions, settings, exercises }, now);
   return <GlowProgress value={t.progress} height={30} label={<span className="text-[12px]">{t.label}</span>} />;
+}
+
+/** Laufende Trainingsdauer (sekundengenau, eigene Komponente – nur sie aktualisiert sich jede Sekunde) */
+function ElapsedClock({ since }: { since: number }) {
+  const now = useNow(1000);
+  const sec = Math.max(0, Math.floor((now - since) / 1000));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const ss = String(sec % 60).padStart(2, '0');
+  return <span className="tnum text-[17px] font-semibold">{h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`}</span>;
 }
