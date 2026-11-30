@@ -128,6 +128,10 @@ interface Result {
   overloadWeeks: number;
   incOffers: number;
   exercisesUsed: number;
+  /** Kraftzuwachs der meistgenutzten Übung je Muskel (Mittel über Muskeln) */
+  strengthMain: number;
+  /** Kraftzuwachs gewichtet nach Zahl der Einheiten je Übung */
+  strengthW: number;
   directSetsMean: number;
   neglectedWeeks: number;
 }
@@ -142,6 +146,8 @@ function simulate(P: Profile, s0: number): Result {
   const prof = d.profile as AppData['profile'] & { priorityTies?: PriorityGroup[] };
   const STRICT = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env.SIM_STRICT === '1';
   if (P.equalPrio && !STRICT && 'priorityTies' in d.profile) prof.priorityTies = d.profile.priorities.slice(1);
+  // Diagnose: strenge Standard-Reihenfolge der alten Version (Bizeps, Trizeps, … zuerst)
+  if (STRICT) prof.priorityTies = [];
   if (P.priorities && 'priorityTies' in d.profile) prof.priorityTies = [];
   Object.assign(d.settings, { sessionsPerWeek: P.sessionsPerWeek, maxSessionsPerWeek: P.maxPerWeek, maxConsecutive: P.maxCons, defaultMinutes: P.minutes, preferredDays: P.days, onboarded: true });
   d.settings.targets = { ...d.settings.targets, kcalMin: P.kcalStart - 100, kcalMax: P.kcalStart + 100 };
@@ -162,7 +168,7 @@ function simulate(P: Profile, s0: number): Result {
   const weekly = (m: MuscleId, t: number) => load.filter((x) => x.m === m && x.t < t && t - x.t < 7 * 86400_000).reduce((a, x) => a + x.sets, 0);
 
   let weight = 75;
-  const r: Result = { profile: P.name, seed: s0, sessions: 0, setsPerWeek: 0, consViolations: 0, capViolations: 0, avgFill: 0, overruns: 0, hypertrophy: 0, hypertrophyPrio: 0, strength: 0, deloads: 0, volFactor: 1, avgRestSet: 0, restExtensions: 0, prs: 0, repPrs: 0, e1rmPrs: 0, failurePenalties: 0, kcalChanges: 0, kcalFlips: 0, gainRate: 0, overloadWeeks: 0, incOffers: 0, exercisesUsed: 0, directSetsMean: 0, neglectedWeeks: 0 };
+  const r: Result = { profile: P.name, seed: s0, sessions: 0, setsPerWeek: 0, consViolations: 0, capViolations: 0, avgFill: 0, overruns: 0, hypertrophy: 0, hypertrophyPrio: 0, strength: 0, deloads: 0, volFactor: 1, avgRestSet: 0, restExtensions: 0, prs: 0, repPrs: 0, e1rmPrs: 0, failurePenalties: 0, kcalChanges: 0, kcalFlips: 0, gainRate: 0, overloadWeeks: 0, incOffers: 0, exercisesUsed: 0, strengthMain: 0, strengthW: 0, directSetsMean: 0, neglectedWeeks: 0 };
   let fillSum = 0;
   let restSum = 0;
   let restN = 0;
@@ -201,6 +207,7 @@ function simulate(P: Profile, s0: number): Result {
       const chronic = Math.max(0, weekly(ex.primary, t) - P.mrv);
       const fat = 1 - Math.min(0.15, 0.01 * pre) - Math.min(0.1, 0.01 * chronic);
       let carry = 0; // Ermüdung aus vorherigen Sätzen dieser Übung
+      const realRirs: number[] = []; // wahre Nähe zum Versagen je Satz (Körpermodell)
       let prevRest = 999;
       let prevFail = false;
       for (let k = 0; k < se.sets.length; k++) {
@@ -217,6 +224,7 @@ function simulate(P: Profile, s0: number): Result {
         else trueRir = Math.max(0, Math.round(se.targetRir + 0.6 * gauss()));
         const reps = Math.max(1, Math.min(40, Math.floor(capR - trueRir)));
         const realRir = Math.max(0, Math.min(6, capR - reps));
+        realRirs.push(realRir);
         st.reps = reps;
         // Protokoll: ehrlich (geschätzt, ±1), Versagen = MV-Taste, vorausgefüllt = unverändert
         if (P.style === 'prefill') st.rir = se.targetRir;
@@ -264,7 +272,11 @@ function simulate(P: Profile, s0: number): Result {
       totalSets += n;
       for (const [m, c] of Object.entries(ex.muscles) as [MuscleId, number][]) if (c >= 0.5) load.push({ t, m, sets: c * n });
       // Kraft: wächst mit harten Sätzen, gebremst durch Ermüdung/Überlastung
-      const hard = se.sets.filter((x) => x.done && Math.max(0, 30 * (T / Math.max(1, x.weight ?? 1) - 1) - exReps(x)) <= 3.5).length;
+      // „harte“ Sätze = tatsächlich nahe am Versagen (wahrer RIR ≤ 3,5 inkl. Ermüdung aus Vorsätzen).
+      // Frühere Fassung maß an der frischen Maximalkraft und wertete ermüdete, aber harte Folgesätze fälschlich als leicht.
+      const hard = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env.SIM_OLDHARD === '1'
+        ? se.sets.filter((x) => x.done && Math.max(0, 30 * (T / Math.max(1, x.weight ?? 1) - 1) - exReps(x)) <= 3.5).length
+        : realRirs.filter((r) => r <= 3.5).length;
       const gain = STR_RATE[P.exp] * (Math.min(hard, 4) / 4) * (fat > 0.92 ? 1 : 0.6);
       truth.set(ex.id, T * (1 + gain));
       for (const o of d.exercises) if (o.id !== ex.id && o.primary === ex.primary) truth.set(o.id, truth.get(o.id)! * (1 + gain * 0.4));
@@ -364,6 +376,14 @@ function simulate(P: Profile, s0: number): Result {
   r.hypertrophyPrio = +(topMs.reduce((a, m) => a + (size[m.id]! - 100), 0) / topMs.length).toFixed(2);
   const used = [...new Set(d.sessions.flatMap((s) => s.exercises.map((e) => e.exerciseId)))];
   r.exercisesUsed = used.length;
+  const expo = new Map<string, number>();
+  for (const s1 of d.sessions) for (const e of s1.exercises) if (e.sets.some((x) => x.done)) expo.set(e.exerciseId, (expo.get(e.exerciseId) ?? 0) + 1);
+  const gainOf = (id: string) => truth.get(id)! / truth0.get(id)! - 1;
+  const mains = ms.map((m) => [...expo.entries()].filter(([id]) => exMap.get(id)?.primary === m.id).sort((a, b) => b[1] - a[1])[0]?.[0]).filter((x): x is string => !!x);
+  r.strengthMain = +((mains.reduce((a, id) => a + gainOf(id), 0) / Math.max(1, mains.length)) * 100).toFixed(1);
+  const tot = [...expo.values()].reduce((a, b) => a + b, 0);
+  if ((globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env.SIM_DUMP) console.log('EXPO ' + JSON.stringify(Object.fromEntries([...expo.entries()].sort((a, b) => b[1] - a[1]).map(([id, n]) => [id, `${n}x ${(gainOf(id) * 100).toFixed(0)}%`]))));
+  r.strengthW = +(([...expo.entries()].reduce((a, [id, n]) => a + gainOf(id) * n, 0) / Math.max(1, tot)) * 100).toFixed(1);
   r.strength = +((used.reduce((a, id) => a + truth.get(id)! / truth0.get(id)! - 1, 0) / Math.max(1, used.length)) * 100).toFixed(1);
   r.setsPerWeek = +(totalSets / (DAYS / 7)).toFixed(1);
   r.avgFill = +(fillSum / Math.max(1, r.sessions)).toFixed(2);
@@ -382,7 +402,7 @@ for (const P of PROFILES) {
   if (ONLY && !P.name.includes(ONLY)) continue;
   for (let s = 1; s <= SEEDS; s++) all.push(simulate(P, s));
 }
-const keys: (keyof Result)[] = ['sessions', 'setsPerWeek', 'consViolations', 'capViolations', 'avgFill', 'overruns', 'hypertrophy', 'hypertrophyPrio', 'strength', 'deloads', 'volFactor', 'avgRestSet', 'restExtensions', 'prs', 'repPrs', 'e1rmPrs', 'failurePenalties', 'kcalChanges', 'kcalFlips', 'gainRate', 'overloadWeeks', 'neglectedWeeks', 'incOffers', 'exercisesUsed'];
+const keys: (keyof Result)[] = ['sessions', 'setsPerWeek', 'consViolations', 'capViolations', 'avgFill', 'overruns', 'hypertrophy', 'hypertrophyPrio', 'strength', 'deloads', 'volFactor', 'avgRestSet', 'restExtensions', 'prs', 'repPrs', 'e1rmPrs', 'failurePenalties', 'kcalChanges', 'kcalFlips', 'gainRate', 'overloadWeeks', 'neglectedWeeks', 'incOffers', 'exercisesUsed', 'strengthMain', 'strengthW'];
 const summary: Record<string, Record<string, number>> = {};
 for (const P of PROFILES) {
   const rs = all.filter((x) => x.profile === P.name);
