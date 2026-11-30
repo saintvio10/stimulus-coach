@@ -100,8 +100,10 @@ export function useSwipeDismiss(
       ? {}
       : {
           transform: phase === 'out' ? 'translateY(110%)' : `translateY(${dy}px)`,
-          transition: phase === 'drag' ? 'none' : 'transform .24s cubic-bezier(.2,.8,.2,1)',
-          willChange: 'transform',
+          // je weiter nach unten gezogen, desto durchsichtiger (bis ~35 % kurz vor dem Schließen)
+          opacity: phase === 'out' ? 0 : Math.max(0.35, 1 - dy / 450),
+          transition: phase === 'drag' ? 'none' : 'transform .24s cubic-bezier(.2,.8,.2,1), opacity .24s ease-out',
+          willChange: 'transform, opacity',
         };
   /** Abdunklung dahinter blendet beim Ziehen aus */
   const backdropOpacity = phase === 'out' ? 0 : phase === 'drag' || phase === 'back' ? Math.max(0, 1 - dy / 500) : 1;
