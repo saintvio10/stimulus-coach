@@ -47,6 +47,13 @@ ok(compareSet({ weight: 50, reps: 10 }, null).verdict === 'new', 'Satz gab es le
   const kk = exerciseComparison(tt, [...hh, tt], d.exercises).find((x) => x.id === 'preacher-curl')!;
   ok(kk.trend === 'flat' && kk.improved && kk.setDiffs[1].verdict === 'better', `2 statt 3 Sätze, Satz 2 besser (+1 Wdh.) → grün markiert (improved)`);
 }
+{
+  // Beispiel: 10 kg – letztes Mal 10 und 9 Wdh., heute 11 und 10 → beide Sätze besser
+  const hh = [sess('q1', 10, [se('preacher-curl', [[10, 10], [10, 9]])])];
+  const tt = sess('q', 24, [se('preacher-curl', [[10, 11], [10, 10]])], 'active');
+  const kk = exerciseComparison(tt, [...hh, tt], d.exercises).find((x) => x.id === 'preacher-curl')!;
+  ok(kk.setDiffs.every((x) => x.verdict === 'better' && x.repDiff === 1), 'jeder Satz +1 Wdh. → jeder Satz „besser“');
+}
 // Weniger Sätze (z. B. Gym schließt) ≠ schwächer
 {
   const t1 = sess('now1', 24, [se('pushup', [[0, 16]]), se('preacher-curl', [[22.5, 9]])], 'active');

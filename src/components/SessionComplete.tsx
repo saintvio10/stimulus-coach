@@ -3,13 +3,13 @@ import { BarChart3, Check, Clock, Dumbbell, Flame, Hourglass, Layers, Minus, Rep
 import { useStore } from '../lib/store';
 import { useSwipeDismiss } from '../lib/swipeDismiss';
 import { usePlan, useRouter, useToast } from '../lib/hooks';
-import type { AppData, MuscleId, Session } from '../lib/types';
+import type { AppData, MuscleId, Session, SetLog } from '../lib/types';
 import { personalTarget } from '../engine/planner';
 import { MUSCLE } from '../lib/muscles';
 import { ScrubChart } from './ScrubChart';
 import { Confirm } from './ui';
 import { cn, fmtDate, fmtMin, fmtNum, fmtShortDay, relDayLabel } from '../lib/utils';
-import { bodyWeightAt, estimateKcal, exerciseComparison, sessionStats, sessionsThisWeek, fmtMinSec, KCAL_MET, type ExerciseCompare, type SetDiff } from '../engine/sessionStats';
+import { bodyWeightAt, estimateKcal, exerciseComparison, sessionStats, sessionsThisWeek, fmtMinSec, KCAL_MET, type ExerciseCompare } from '../engine/sessionStats';
 import { streakInfo } from '../engine/stats';
 import { weeklyQuests } from '../engine/quests';
 import { RPE_SCALE, rpeLabel, sessionLoad } from '../engine/srpe';
@@ -79,15 +79,17 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
                 <span className={cn('shrink-0 text-white/50 transition', isOpen && 'rotate-180')}>▾</span>
               </button>
               {isOpen && c && <CompareDetail c={c} />}
-              {isOpen && (
+              {isOpen &&
+                (c?.prevBest ? (
+                  <CompareTable c={c} sets={sets} bodyweight={!unit} />
+                ) : (
                 <table className="tnum mb-2 w-full text-left text-[13px]">
                   <thead>
                     <tr className="text-[11px] uppercase tracking-wider text-white/40">
-                      <th className="py-1 font-medium">{c?.prevBest ? 'Heute' : 'Satz'}</th>
+                      <th className="py-1 font-medium">Satz</th>
                       <th className="py-1 font-medium">Gewicht</th>
                       <th className="py-1 font-medium">Wdh.</th>
                       <th className="py-1 text-right font-medium">RIR</th>
-                      {c?.prevBest && <th className="py-1 pl-2 text-right font-medium">vs. zuletzt</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -97,12 +99,11 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
                         <td className="py-1.5 text-white">{x.weight != null && (x.weight > 0 || unit) ? `${fmtNum(x.weight, 2)} kg` : 'Körpergewicht'}</td>
                         <td className="py-1.5 text-white">{x.repsL != null && x.repsR != null && x.repsL !== x.repsR ? `L ${x.repsL} · R ${x.repsR}` : x.reps ?? '–'}</td>
                         <td className="py-1.5 text-right text-white/70">{x.failure ? 'MV' : x.rir ?? '–'}</td>
-                        {c?.prevBest && <SetDiffCell d={c.setDiffs[i]} />}
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              )}
+                ))}
             </li>
           );
         })}
@@ -116,19 +117,66 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
   );
 }
 
-/** Satz-Vergleich in der Tabelle: „+2 Wdh.“ / „+3 %“ grün, schlechter rot, nicht vergleichbar grau */
-function SetDiffCell({ d }: { d?: SetDiff }) {
-  if (!d || d.verdict === 'new') return <td className="py-1.5 pl-2 text-right text-white/30">–</td>;
-  if (d.verdict === 'na') return <td className="py-1.5 pl-2 text-right text-[11.5px] text-white/35">anderes Gew.</td>;
-  const txt = d.repDiff != null ? (d.repDiff === 0 ? '=' : `${d.repDiff > 0 ? '+' : '−'}${Math.abs(d.repDiff)} Wdh.`) : `${(d.pct ?? 0) > 0 ? '+' : (d.pct ?? 0) < 0 ? '−' : ''}${fmtNum(Math.abs(d.pct ?? 0), 1)} %`;
+/** Heute vs. letztes Mal, Satz für Satz: bessere Sätze komplett grün, schlechtere rot; unten die Summe */
+function CompareTable({ c, sets, bodyweight }: { c: ExerciseCompare; sets: SetLog[]; bodyweight: boolean }) {
+  const reps = (x: SetLog) => (x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0);
+  const fmtSet = (w: number, r: number | string) => (bodyweight && !w ? `${r}` : `${fmtNum(w, 2)} × ${r}`);
+  const rows = Math.max(sets.length, c.prevSets.length);
+  const sumR = sets.reduce((a, x) => a + reps(x), 0);
+  const sumRL = c.prevSets.reduce((a, x) => a + x.reps, 0);
+  const vol = sets.reduce((a, x) => a + (x.weight ?? 0) * reps(x), 0);
+  const volL = c.prevSets.reduce((a, x) => a + x.weight * x.reps, 0);
   return (
-    <td
-      className={cn('py-1.5 pl-2 text-right text-[12px] font-semibold', d.verdict === 'better' ? 'text-rec-green' : d.verdict === 'worse' ? 'text-rec-red/80' : 'text-white/45')}
-      title={d.last ? `zuletzt ${d.last.weight ? `${fmtNum(d.last.weight)} kg × ` : ''}${d.last.reps}` : undefined}
-    >
-      {txt}
-      {d.last && <span className="block text-[10.5px] font-normal text-white/35">{`${d.last.weight ? `${fmtNum(d.last.weight)}×` : ''}${d.last.reps}`}</span>}
-    </td>
+    <table className="tnum mb-2 w-full text-left text-[13px]" data-testid="compare-table">
+      <thead>
+        <tr className="text-[10.5px] uppercase tracking-wider text-white/40">
+          <th className="w-6 py-1 font-medium">#</th>
+          <th className="py-1 font-medium">Heute{bodyweight ? ' (Wdh.)' : ' (kg × Wdh.)'}</th>
+          <th className="py-1 pr-2 font-medium">RIR</th>
+          <th className="py-1 font-medium">Letztes Mal</th>
+          <th className="py-1 text-right font-medium">±</th>
+        </tr>
+      </thead>
+      <tbody>
+        {Array.from({ length: rows }, (_, i) => {
+          const x = sets[i];
+          const d = c.setDiffs[i];
+          const l = c.prevSets[i];
+          const better = d?.verdict === 'better';
+          const worse = d?.verdict === 'worse';
+          return (
+            <tr
+              key={x?.id ?? `l${i}`}
+              className={cn('border-t border-white/[0.05]', better && 'bg-rec-green/[0.08]', worse && 'bg-rec-red/[0.06]')}
+              data-verdict={d?.verdict ?? (x ? 'none' : 'missing')}
+            >
+              <td className={cn('py-1.5 pl-1', better ? 'text-rec-green' : 'text-white/50')}>{i + 1}</td>
+              <td className={cn('py-1.5 font-semibold', better ? 'text-rec-green' : worse ? 'text-rec-red/90' : 'text-white', !x && 'font-normal text-white/30')}>
+                {x ? (x.repsL != null && x.repsR != null && x.repsL !== x.repsR ? fmtSet(x.weight ?? 0, `L${x.repsL}/R${x.repsR}`) : fmtSet(x.weight ?? 0, reps(x))) : 'nicht gemacht'}
+              </td>
+              <td className="py-1.5 pr-2 text-white/55">{x ? (x.failure ? 'MV' : x.rir ?? '–') : ''}</td>
+              <td className="py-1.5 text-white/55">{l ? fmtSet(l.weight, l.reps) : '–'}</td>
+              <td className={cn('whitespace-nowrap py-1.5 pr-1 text-right text-[12px] font-semibold', better ? 'text-rec-green' : worse ? 'text-rec-red/90' : 'text-white/40')}>
+                {!x || !d ? '' : d.verdict === 'na' ? <span className="font-normal">anderes Gew.</span> : d.verdict === 'new' ? <span className="font-normal">neu</span> : d.repDiff != null ? (d.repDiff === 0 ? '=' : `${d.repDiff > 0 ? '+' : '−'}${Math.abs(d.repDiff)} Wdh.`) : `${(d.pct ?? 0) >= 0 ? '+' : '−'}${fmtNum(Math.abs(d.pct ?? 0), 1)} %`}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+      <tfoot>
+        <tr className="border-t border-white/10 text-[12px] text-white/60">
+          <td className="py-1.5 pl-1">Σ</td>
+          <td className="py-1.5">
+            {sets.length} {sets.length === 1 ? 'Satz' : 'Sätze'} · {sumR} Wdh.{!bodyweight && vol > 0 ? ` · ${fmtNum(vol, 0)} kg` : ''}
+          </td>
+          <td />
+          <td className="py-1.5">
+            {c.prevSets.length} {c.prevSets.length === 1 ? 'Satz' : 'Sätze'} · {sumRL} Wdh.{!bodyweight && volL > 0 ? ` · ${fmtNum(volL, 0)} kg` : ''}
+          </td>
+          <td className="py-1.5 pr-1 text-right text-white/40">{sets.length === c.prevSets.length && sumR !== sumRL ? `${sumR > sumRL ? '+' : '−'}${Math.abs(sumR - sumRL)}` : ''}</td>
+        </tr>
+      </tfoot>
+    </table>
   );
 }
 
