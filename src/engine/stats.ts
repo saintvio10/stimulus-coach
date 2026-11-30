@@ -98,16 +98,77 @@ export function sessionSets(s: Session): number {
 }
 
 /** Wochenserie: aufeinanderfolgende Kalenderwochen mit ≥ 1 Training (aktuelle Woche zählt, sobald trainiert) */
-export function weekStreak(sessions: Session[], today = dateKey()): number {
-  const weeks = new Set(sessions.filter((s) => s.status === 'done').map((s) => startOfWeek(s.date)));
-  let w = startOfWeek(today);
-  if (!weeks.has(w)) w = addDays(w, -7);
-  let n = 0;
-  while (weeks.has(w)) {
-    n++;
-    w = addDays(w, -7);
-  }
-  return n;
+/** Joker-Regeln der Wochen-Serie */
+export const STREAK_JOKER = { start: 1, every: 4, max: 2 } as const;
+
+export interface StreakInfo {
+  /** erfüllte Wochen der laufenden Serie (die aktuelle Woche zählt, sobald ihr Ziel erreicht ist) */
+  weeks: number;
+  /** verfügbare Joker – jeder rettet eine verpasste Woche */
+  jokers: number;
+  /** Wochenbeginn der zuletzt per Joker geretteten Woche (in der laufenden Serie) */
+  lastSaved: string | null;
+  /** erfüllte Wochen bis zum nächsten Joker (0, wenn schon das Maximum da ist) */
+  toNextJoker: number;
+  goal: number;
+  /** Einheiten in der laufenden Woche (bis einschließlich `today`) */
+  thisWeek: number;
+  /** längste Serie überhaupt (erfüllte Wochen) */
+  best: number;
+}
+
+/**
+ * Fehlertolerante Wochen-Serie: Eine Woche zählt (+1), wenn das Wochenziel (Einheiten/Woche) erreicht ist.
+ * Trainiert, aber unter dem Ziel → die Serie hält, wächst aber nicht. Gar nicht trainiert → ein Joker rettet die
+ * Serie (zählt aber nicht mit).
+ * Start mit 1 Joker, +1 je 4 erfüllte Wochen, max. 2. Ohne Joker beginnt die Serie von vorn.
+ * Hintergrund: einzelne Ausfälle schaden dem Gewohnheitsaufbau kaum (Lally et al. 2010), ein Zurücksetzen auf null
+ * nach einem Ausrutscher demotiviert dagegen stark („what-the-hell effect“).
+ */
+export function streakInfo(sessions: Session[], goal: number, today = dateKey()): StreakInfo {
+  const g = Math.max(1, Math.round(goal || 1));
+  const count = new Map<string, number>();
+  for (const s of sessions) if (s.status === 'done' && s.date <= today) count.set(startOfWeek(s.date), (count.get(startOfWeek(s.date)) ?? 0) + 1);
+  const cw = startOfWeek(today);
+  const thisWeek = count.get(cw) ?? 0;
+  let weeks = 0,
+    jokers: number = STREAK_JOKER.start,
+    since = 0,
+    best = 0,
+    lastSaved: string | null = null;
+  const hit = () => {
+    weeks++;
+    since++;
+    if (since >= STREAK_JOKER.every) {
+      since = 0;
+      if (jokers < STREAK_JOKER.max) jokers++;
+    }
+    best = Math.max(best, weeks);
+  };
+  const first = [...count.keys()].sort()[0];
+  if (first)
+    for (let w = first; w < cw; w = addDays(w, 7)) {
+      const n = count.get(w) ?? 0;
+      if (n >= g) hit();
+      else if (n > 0) {
+        // trainiert, aber unter dem Ziel: Serie hält (wächst nicht) – jedes Training zählt
+      } else if (weeks > 0 && jokers > 0) {
+        jokers--;
+        lastSaved = w;
+      } else {
+        weeks = 0;
+        since = 0;
+        jokers = STREAK_JOKER.start;
+        lastSaved = null;
+      }
+    }
+  if (thisWeek >= g) hit();
+  return { weeks, jokers, lastSaved, toNextJoker: jokers >= STREAK_JOKER.max ? 0 : STREAK_JOKER.every - since, goal: g, thisWeek, best };
+}
+
+/** Wochen-Serie (Anzahl erfüllter Wochen, siehe streakInfo) */
+export function weekStreak(sessions: Session[], today = dateKey(), goal = 1): number {
+  return streakInfo(sessions, goal, today).weeks;
 }
 
 export function avgDurationMin(sessions: Session[]): number | null {

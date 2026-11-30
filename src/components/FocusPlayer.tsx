@@ -10,11 +10,12 @@ import { BodyMap, targetFills } from './BodyMap';
 import { MUSCLE } from '../lib/muscles';
 import { cn, fmtMin, fmtNum, loadHint, nextWeight, prevWeight } from '../lib/utils';
 import { sessionTiming } from '../engine/timing';
-import { exerciseVerdict, setFeedback } from '../engine/verdict';
+import { beatInfo, exerciseVerdict, setFeedback } from '../engine/verdict';
 import { unlockAudio } from './RestTimer';
 import { restAfterSet, transitionRest } from '../engine/rest';
 import { LiveAdjustBanner } from './LiveAdjustBanner';
 import { setPR } from '../engine/prs';
+import { BeatHint } from './BeatHint';
 import { useFocusNav, usePRCelebration, useSetPopup } from '../lib/hooks';
 import { GlowProgress } from './ui';
 import { FocusProgress } from './FocusProgress';
@@ -97,6 +98,12 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
     setWatch({ start: Date.now(), acc: 0, running: false });
     setHideStart(false);
   }, [se?.uid, setIndex]);
+  // Ziel für diesen Satz: was schlägt das letzte Mal? (nur neu berechnen, wenn sich Satz/Gewicht ändern)
+  const beat = useMemo(
+    () => (ex && se && setIndex >= 0 ? beatInfo(ex, setIndex, prior, s.sessions, session, w ?? 0) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ex, se?.uid, setIndex, prior, s.sessions, session.id, w],
+  );
   const timerNow = s.timer;
   const restingNow = !!timerNow && (timerNow.pausedLeft ?? (timerNow.endsAt - now) / 1000) > 0;
   useEffect(() => {
@@ -325,6 +332,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
                 <Stepper label="Wiederholungen" value={String(reps)} onMinus={() => setReps(Math.max(0, reps - 1))} onPlus={() => setReps(reps + 1)} />
               </div>
             )}
+            {beat && <BeatHint dark info={beat} reps={ex.unilateral ? Math.min(reps, repsR) : reps} />}
             <div className="flex items-center gap-2">
               <span className="w-10 text-[11px] font-semibold uppercase tracking-wider text-white/45">RIR</span>
               <div className="grid flex-1 grid-cols-5 gap-1">

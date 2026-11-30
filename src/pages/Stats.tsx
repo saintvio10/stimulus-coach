@@ -79,7 +79,7 @@ export default function StatsPage() {
           <Card>
             <SectionTitle>Gewohnheiten</SectionTitle>
             <div className="divide-y divide-line/[0.06]">
-              <Row label="Wochen-Serie" good={st.streak >= 2} value={<><Flame size={14} className="mr-1 inline text-rec-orange" />{st.streak} {st.streak === 1 ? 'Woche' : 'Wochen'}</>} hint={`Rekord: ${st.longestStreak} Wochen am Stück`} />
+              <Row label="Wochen-Serie" good={st.streak >= 2} value={<><Flame size={14} className="mr-1 inline text-rec-orange" />{st.streak} {st.streak === 1 ? 'Woche' : 'Wochen'}</>} hint={`Wochen mit erreichtem Ziel (${s.settings.sessionsPerWeek}×) · Rekord: ${st.longestStreak} · ein Joker rettet eine verpasste Woche`} />
               {st.favDay && <Row label="Häufigster Trainingstag" value={st.favDay} />}
               {st.avgStart && <Row label="Ø Startzeit" value={`${st.avgStart} Uhr`} />}
               {st.favExercise && <Row label="Lieblingsübung" value={st.favExercise.name} hint={`${st.favExercise.sets} Sätze ${rangeTxt}`} />}

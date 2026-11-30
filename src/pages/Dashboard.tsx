@@ -18,6 +18,7 @@ import { RecentWorkouts } from '../components/RecentWorkouts';
 import { RecoveryBars } from '../components/RecoveryBars';
 import { GrowthSummary } from '../components/GrowthCard';
 import { WeekReviewCard } from './WeekReview';
+import { StreakCard } from '../components/StreakCard';
 
 export default function Dashboard() {
   const s = useStore();
@@ -53,7 +54,7 @@ export default function Dashboard() {
 
   const last30 = done.filter((x) => parseKey(x.date).getTime() > Date.now() - 30 * DAY).length;
   const avgDur = avgDurationMin(done);
-  const streak = weekStreak(s.sessions);
+  const streak = weekStreak(s.sessions, dateKey(), s.settings.sessionsPerWeek);
   const vol7 = MUSCLES.filter((m) => !m.indirectOnly).reduce((a, m) => a + states[m.id].direct7, 0);
   const under = MUSCLES.filter((m) => !m.indirectOnly && states[m.id].vol14 < minDose14(m.id, s.profile, spw, s.settings));
 
@@ -64,6 +65,7 @@ export default function Dashboard() {
         <DayPicker plan={plan} selected={day} onSelect={setDay} />
       </div>
       <SwipeDays plan={plan} day={day} onDay={setDay} />
+      <StreakCard />
       <RecentWorkouts />
       <BackupReminder />
       <WeightCard />

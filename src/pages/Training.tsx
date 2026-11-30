@@ -24,6 +24,7 @@ import {
   Unlink2,
 } from 'lucide-react';
 import { useStore } from '../lib/store';
+import { BeatHint } from '../components/BeatHint';
 import { useCompletion, useFocusRequest, useNow, usePlan, usePRCelebration, useRouter, useSetPopup, useToast } from '../lib/hooks';
 import type { AppData, Exercise, Session, SessionExercise } from '../lib/types';
 import { buildPlan, planToday } from '../engine/planner';
@@ -39,7 +40,7 @@ import { ExerciseHistory } from '../components/ExerciseHistory';
 import { TimeLeftButton } from '../components/TimeLeft';
 import { LiveAdjustBanner } from '../components/LiveAdjustBanner';
 import { timeEstimator } from '../engine/timing';
-import { exerciseVerdict, setFeedback } from '../engine/verdict';
+import { beatInfo, exerciseVerdict, setFeedback } from '../engine/verdict';
 import { BusySheet } from '../components/BusySheet';
 import { DoneSheet } from '../components/DoneSheet';
 import { WeightStepsSheet } from '../components/WeightSteps';
@@ -323,6 +324,13 @@ function ExerciseCard({
   const rec = se.recWeight ?? advice.weight;
   const painJ = painConflict(ex, s.checkIns[dateKey()]?.pain);
   const prIds = useMemo(() => prSetIds(s.sessions, session, ex), [s.sessions, session, ex]);
+  // Ziel für den nächsten offenen Satz: was schlägt das letzte Mal?
+  const activeIdx = se.sets.findIndex((x) => !x.done);
+  const activeW = activeIdx >= 0 ? se.sets[activeIdx].weight ?? rec ?? 0 : 0;
+  const beat = useMemo(
+    () => (activeIdx >= 0 && !se.skipped ? beatInfo(ex, activeIdx, prior, s.sessions, session, activeW) : null),
+    [ex, activeIdx, prior, s.sessions, session, activeW, se.skipped],
+  );
   const incAdvice = (se.adviceType ?? advice.type) === 'increase';
   // Reduktionen bleiben immer übersteuerbar (vorsichtig oder deutlich)
   const decAdvice = (se.adviceType ?? advice.type) === 'decrease';
@@ -826,6 +834,13 @@ function ExerciseCard({
                         MV
                       </button>
                     </div>
+                  )}
+                  {activeSet && beat && (
+                    <BeatHint
+                      className="ml-[2.25rem]"
+                      info={beat}
+                      reps={ex.unilateral ? Math.min(st.repsL ?? st.reps ?? 0, st.repsR ?? st.reps ?? 0) || null : st.reps}
+                    />
                   )}
                   {st.done && (
                     <div className="tnum pl-[2.25rem] text-[11.5px] text-muted">

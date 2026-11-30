@@ -1,6 +1,7 @@
 import type { CheckIn, Exercise, Session, SessionExercise, Settings } from '../lib/types';
 import { adviseExercise, exposures } from './progression';
 import { e1rm, fmtNum } from '../lib/utils';
+import { setPR } from './prs';
 
 export type VerdictTone = 'good' | 'light' | 'heavy' | 'mixed';
 
@@ -104,11 +105,60 @@ export function exerciseVerdict(
   return { tone, title, points: points.slice(0, 4), next };
 }
 
+/** Vergleichssatz vom letzten Mal: derselbe Satz (k), sonst der letzte damals */
+function lastSetFor(ex: Exercise, k: number, prior: Session[]) {
+  const last = exposures(ex.id, prior)[0];
+  if (!last) return null;
+  const l = last.sets[k] ?? last.sets[last.sets.length - 1];
+  return l ? { w: l.weight ?? 0, reps: repsOf(l), date: last.date, same: !!last.sets[k] } : null;
+}
+
+/**
+ * „Letztes Mal geschlagen“: gleiches Gewicht → mehr Wdh.; anderes Gewicht → höhere Kraft (e1RM aus den tatsächlich
+ * geschafften Wdh., ohne RIR – wie bei den Rekorden). Gibt die nötigen Wdh. bei Gewicht w zurück (null = unrealistisch).
+ */
+export function repsToBeat(last: { w: number; reps: number }, w: number): number | null {
+  if (Math.abs(last.w - w) < 1e-9) return last.reps + 1;
+  if (w <= 0 || last.w <= 0) return null;
+  const target = e1rm(last.w, last.reps);
+  for (let r = 1; r <= 40; r++) if (e1rm(w, r) > target + 1e-9) return r;
+  return null;
+}
+export const beatsLast = (last: { w: number; reps: number }, w: number, reps: number) => {
+  const need = repsToBeat(last, w);
+  return need != null && reps >= need;
+};
+
+export interface BeatInfo {
+  last: { w: number; reps: number; date: string; same: boolean };
+  /** Wdh. bei diesem Gewicht, um das letzte Mal zu übertreffen */
+  need: number | null;
+  /** Wdh. bei diesem Gewicht für einen Rekord (1 = schon das Gewicht ist ein Rekord) */
+  pr: number | null;
+}
+
+/** Ziel VOR dem Satz: was schlägt das letzte Mal, was wäre ein Rekord? */
+export function beatInfo(ex: Exercise, k: number, prior: Session[], history: Session[], session: Session, w: number): BeatInfo | null {
+  const last = lastSetFor(ex, k, prior);
+  if (!last) return null;
+  if (ex.equipment !== 'bodyweight' && !(w > 0)) return null;
+  const need = repsToBeat(last, w);
+  let pr: number | null = null;
+  for (let r = 1; r <= 40; r++)
+    if (setPR(history, session, ex, { id: '__probe', w, reps: r, rir: null })) {
+      pr = r;
+      break;
+    }
+  return { last, need: need != null && need <= 40 ? need : null, pr };
+}
+
 export interface SetFeedback {
   tone: 'great' | 'good' | 'ok' | 'low' | 'light';
   title: string;
   line: string;
   hint?: string;
+  /** letztes Mal übertroffen → kleine Feier */
+  beat?: boolean;
 }
 
 /**
@@ -143,9 +193,13 @@ export function setFeedback(
   else if (r >= goal) (tone = 'good'), (title = 'Ziel erreicht');
   else if (r >= se.repMin) (tone = 'ok'), (title = 'Im Zielbereich');
   else (tone = 'low'), (title = 'Unter dem Zielbereich');
+  // Letztes Mal geschlagen (gleicher Satz) → Belohnung, auch wenn der Satz über dem Zielbereich lag
+  const ref = lastSetFor(ex, k, prior);
+  const beat = !!ref && ref.reps > 0 && beatsLast(ref, done.w, r);
+  if (beat) (tone = 'great'), (title = r > se.repMax ? 'Letztes Mal geschlagen – Gewicht kann hoch' : 'Letztes Mal geschlagen!');
   let hint: string | undefined;
   if (done.rir != null && done.rir >= 3 && tone !== 'low') hint = `Noch ${done.rir} Wdh. im Tank – nächster Satz näher ans Versagen`;
   else if (tone === 'low' && k > 0) hint = 'Ermüdung in späteren Sätzen ist normal';
-  else if (tone === 'light') hint = 'Nächster Satz: Gewicht eine Stufe höher';
-  return { tone, title, line: parts.join(' · '), hint };
+  else if (r > se.repMax) hint = 'Nächster Satz: Gewicht eine Stufe höher';
+  return { tone, title, line: parts.join(' · '), hint, beat };
 }

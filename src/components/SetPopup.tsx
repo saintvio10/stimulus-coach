@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { useSetPopup } from '../lib/hooks';
+import { useStore } from '../lib/store';
 import { cn } from '../lib/utils';
 
 const STYLE = {
@@ -12,6 +14,11 @@ const STYLE = {
 /** Feedback-Pop-up nach jedem Satz – oben, über allem, verschwindet nach 3 s (antippen schließt sofort) */
 export function SetPopup() {
   const { data, id, hide } = useSetPopup();
+  const vibrate = useStore((s) => s.settings.vibrate);
+  const beat = !!data?.beat;
+  useEffect(() => {
+    if (beat && vibrate) navigator.vibrate?.([25, 40, 25]);
+  }, [id, beat, vibrate]);
   if (!data) return null;
   const st = STYLE[data.tone];
   return (
@@ -19,11 +26,14 @@ export function SetPopup() {
       <button
         key={id}
         onClick={hide}
-        className={cn('pointer-events-auto w-full max-w-md animate-fade-up overflow-hidden rounded-[22px] bg-[#1c1c1f]/95 text-left text-white shadow-2xl ring-1 backdrop-blur', st.ring)}
+        className={cn(
+          'pointer-events-auto w-full max-w-md overflow-hidden rounded-[22px] text-left text-white shadow-2xl backdrop-blur',
+          beat ? 'beat-celebrate bg-[#10241b]/95' : cn('animate-fade-up bg-[#1c1c1f]/95 ring-1', st.ring),
+        )}
         role="status"
       >
         <div className="flex items-start gap-3 px-4 py-3">
-          <span className={cn('mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-[15px] font-bold text-black', st.dot)}>{st.icon}</span>
+          <span className={cn('mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-[15px] font-bold text-black', st.dot)}>{beat ? '💪' : st.icon}</span>
           <div className="min-w-0">
             <div className={cn('text-[15px] font-bold leading-snug', st.title)}>{data.title}</div>
             <div className="tnum mt-0.5 text-[13px] text-white/80">{data.line}</div>

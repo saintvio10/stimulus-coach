@@ -70,6 +70,8 @@ export interface SetPopupData {
   title: string;
   line: string;
   hint?: string;
+  /** letztes Mal übertroffen → Feier (Glühen + Vibration) */
+  beat?: boolean;
   exercise: string;
   set: number;
 }

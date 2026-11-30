@@ -1,7 +1,7 @@
 import type { AppData, Exercise, MuscleId, Session, SetLog } from '../lib/types';
 import { MUSCLE, MUSCLES } from '../lib/muscles';
 import { addDays, dateKey, e1rm, fmtNum, startOfWeek, WEEKDAYS_LONG, weekdayOf } from '../lib/utils';
-import { sessionSets, sessionVolume, weekStreak } from './stats';
+import { sessionSets, sessionVolume, streakInfo, weekStreak } from './stats';
 import { activityMinutes } from './activities';
 
 /** geschätzte reine Arbeitszeit pro Satz (s) – der Rest des Satzabstands ist Pause */
@@ -218,19 +218,6 @@ export function sessionsThisWeek(sessions: Session[], today = dateKey()) {
   return sessions.filter((s) => s.status === 'done' && s.date >= w && s.date <= addDays(w, 6)).length;
 }
 
-export function longestWeekStreak(sessions: Session[]): number {
-  const weeks = [...new Set(sessions.filter((s) => s.status === 'done').map((s) => startOfWeek(s.date)))].sort();
-  let best = 0,
-    cur = 0,
-    prev: string | null = null;
-  for (const w of weeks) {
-    cur = prev && addDays(prev, 7) === w ? cur + 1 : 1;
-    best = Math.max(best, cur);
-    prev = w;
-  }
-  return best;
-}
-
 export interface OverallStats {
   sessions: number;
   hours: number;
@@ -300,8 +287,8 @@ export function overallStats(data: AppData, days: number | null, today = dateKey
     avgGapSec: withGap.length ? withGap.reduce((a, x) => a + x.avgGapSec!, 0) / withGap.length : null,
     avgRestPerSession: withGap.length ? withGap.reduce((a, x) => a + (x.restMin ?? 0), 0) / withGap.length : null,
     prs: ss.reduce((a, s) => a + (s.prs?.length ?? 0), 0),
-    streak: weekStreak(all, today),
-    longestStreak: longestWeekStreak(all),
+    streak: weekStreak(all, today, data.settings.sessionsPerWeek),
+    longestStreak: streakInfo(all, data.settings.sessionsPerWeek, today).best,
     perWeek: ss.length / weeks,
     favExercise: fav ? { name: exMap.get(fav[0])?.name ?? fav[0], sets: fav[1] } : null,
     favDay: favD ? WEEKDAYS_LONG[favD[0]] : null,
@@ -435,7 +422,7 @@ export function weekReview(data: AppData, start: string, targetOf: (m: MuscleId)
     activities: acts.length,
     activityMin: acts.reduce((a, x) => a + activityMinutes(x), 0),
     weight: wa != null ? { avg: wa, prevAvg: wAvg(prevStart, addDays(start, -1)) } : null,
-    streak: weekStreak(all, end < today ? end : today),
+    streak: weekStreak(all, end < today ? end : today, data.settings.sessionsPerWeek),
     score: cur.ss.length ? score : 0,
     headline,
     focus,

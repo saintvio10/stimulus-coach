@@ -7,7 +7,7 @@ import type { MuscleId, Session } from '../lib/types';
 import { MUSCLE } from '../lib/muscles';
 import { cn, fmtDate, fmtMin, fmtNum, fmtShortDay, relDayLabel } from '../lib/utils';
 import { bodyWeightAt, estimateKcal, exerciseComparison, sessionStats, sessionsThisWeek, fmtMinSec, KCAL_MET, type ExerciseCompare } from '../engine/sessionStats';
-import { weekStreak } from '../engine/stats';
+import { streakInfo } from '../engine/stats';
 import { FigureFrame, MuscleFigure } from './MuscleFigure';
 import { BackupButton } from './Backup';
 
@@ -224,7 +224,8 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
   const tut = Math.round((st.reps * 3) / 60);
   const fact = tonnageFact(st.volume);
   const week = sessionsThisWeek(s.sessions, session.date);
-  const streak = weekStreak(s.sessions, session.date);
+  const streak = streakInfo(s.sessions, s.settings.sessionsPerWeek, session.date);
+  const goal = streak.goal;
   const fills = useMemo(() => {
     const max = Math.max(1, ...st.muscles.map((m) => m.sets));
     const out: Partial<Record<MuscleId, string>> = {};
@@ -426,7 +427,19 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
         <div className="flex animate-fade-up items-center gap-3 rounded-2xl bg-white/[0.05] px-4 py-3 text-[13.5px] ring-1 ring-white/[0.06]" style={{ animationDelay: '800ms' }}>
           <Repeat2 size={18} className="shrink-0 text-white/60" />
           <span>
-            <b>{week}.</b> Einheit diese Woche{streak >= 2 && <> · <b>{streak} Wochen</b> in Folge trainiert 🔥</>}
+            {week === goal ? (
+              <>
+                <b className="text-rec-green">Wochenziel erreicht!</b> Serie: <b>{streak.weeks} {streak.weeks === 1 ? 'Woche' : 'Wochen'}</b> 🔥
+              </>
+            ) : week < goal ? (
+              <>
+                <b>{week}.</b> Einheit diese Woche · noch {goal - week} bis zum Wochenziel{streak.weeks > 0 && <> – dann <b>{streak.weeks + 1} Wochen</b> Serie 🔥</>}
+              </>
+            ) : (
+              <>
+                <b>{week}.</b> Einheit diese Woche – Bonus · Serie: <b>{streak.weeks} {streak.weeks === 1 ? 'Woche' : 'Wochen'}</b> 🔥
+              </>
+            )}
           </span>
         </div>
 
