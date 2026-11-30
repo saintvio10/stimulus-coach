@@ -298,7 +298,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
 
         {/* Kennzahlen */}
         <div className="grid grid-cols-2 gap-2.5">
-          <Tile icon={<Clock size={12} />} label="Dauer" delay={250} good={!!session.estMinutes && st.durationMin <= session.estMinutes + 5} sub={session.estMinutes ? `geplant ~${fmtMin(session.estMinutes)}` : undefined}>
+          <Tile icon={<Clock size={12} />} label="Dauer" delay={250} sub={session.estMinutes ? `geplant ~${fmtMin(session.estMinutes)}` : undefined}>
             {st.durationMin >= 60 ? (
               <>
                 {Math.floor(st.durationMin / 60)} <span className="text-[15px] text-white/60">h</span> {st.durationMin % 60 ? <>{st.durationMin % 60} <span className="text-[15px] text-white/60">min</span></> : null}
@@ -325,10 +325,10 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
               </>
             )}
           </Tile>
-          <Tile icon={<Layers size={12} />} label="Sätze" delay={350} good={!!session.plannedSets && st.sets >= session.plannedSets} sub={`${st.reps} Wiederholungen`}>
+          <Tile icon={<Layers size={12} />} label="Sätze" delay={350} sub={`${st.reps} Wiederholungen`}>
             <Count value={st.sets} />
           </Tile>
-          <Tile icon={<Hourglass size={12} />} label="Pausen" delay={400} good={st.avgGapSec != null && st.avgGapSec >= 110 && st.avgGapSec <= 240} sub={st.avgGapSec != null ? `Ø ${fmtMinSec(st.avgGapSec)} von Satz zu Satz` : 'Wird ab jetzt pro Satz gemessen'}>
+          <Tile icon={<Hourglass size={12} />} label="Pausen" delay={400} sub={st.avgGapSec != null ? `Ø ${fmtMinSec(st.avgGapSec)} von Satz zu Satz` : 'Wird ab jetzt pro Satz gemessen'}>
             {st.restMin != null ? (
               <>
                 <Count value={st.restMin} /> <span className="text-[15px] text-white/60">min</span>
