@@ -1,5 +1,5 @@
 // Endscreen-Statistik: Kalorien und Vergleich je Übung zum letzten Mal
-import { bodyWeightAt, estimateKcal, exerciseComparison } from '../src/engine/sessionStats';
+import { bodyWeightAt, compareSet, estimateKcal, exerciseComparison } from '../src/engine/sessionStats';
 import { defaultData } from './profile-fixture';
 import type { Session, SetLog } from '../src/lib/types';
 const d = defaultData();
@@ -33,6 +33,20 @@ ok(curl.history.length === 4 && curl.history[3] === curl.value, 'Verlauf: 3 alte
 ok(curl.first?.date === '2026-11-03' && curl.first.pct > 10, `seit Beginn +${curl.first?.pct.toFixed(0)} %`);
 const pu = c.find((x) => x.id === 'pushup')!;
 ok(!pu.weighted && pu.value === 18 && pu.prevValue === 16, 'Körpergewicht: Vergleich über den besten Satz (18 vs 16) – unabhängig von der Satzzahl');
+// Satz-für-Satz-Regel
+ok(compareSet({ weight: 50, reps: 11 }, { weight: 50, reps: 10 }).verdict === 'better' && compareSet({ weight: 50, reps: 11 }, { weight: 50, reps: 10 }).repDiff === 1, 'gleiches Gewicht, 1 Wdh. mehr → besser (+1 Wdh.)');
+ok(compareSet({ weight: 47.5, reps: 13 }, { weight: 50, reps: 10 }).verdict === 'better', '5 % weniger Gewicht, 3 Wdh. mehr → besser (Epley)');
+ok(compareSet({ weight: 47.5, reps: 12 }, { weight: 50, reps: 10 }).verdict === 'same', '5 % weniger Gewicht, 2 Wdh. mehr → etwa gleich');
+ok(compareSet({ weight: 52.5, reps: 9 }, { weight: 50, reps: 10 }).verdict === 'better', 'mehr Gewicht, 1 Wdh. weniger → besser (normale Steigerung)');
+ok(compareSet({ weight: 35, reps: 15 }, { weight: 50, reps: 8 }).verdict === 'na', '30 % weniger Gewicht → nicht vergleichbar');
+ok(compareSet({ weight: 50, reps: 10 }, null).verdict === 'new', 'Satz gab es letztes Mal nicht → neu');
+{
+  // nur 2 statt 3 Sätze, bester Satz gleich, aber Satz 2 besser → trotzdem „stärker“
+  const hh = [sess('p1', 10, [se('preacher-curl', [[22.5, 10], [22.5, 8], [22.5, 7]])])];
+  const tt = sess('n', 24, [se('preacher-curl', [[22.5, 10], [22.5, 9]])], 'active');
+  const kk = exerciseComparison(tt, [...hh, tt], d.exercises).find((x) => x.id === 'preacher-curl')!;
+  ok(kk.trend === 'flat' && kk.improved && kk.setDiffs[1].verdict === 'better', `2 statt 3 Sätze, Satz 2 besser (+1 Wdh.) → grün markiert (improved)`);
+}
 // Weniger Sätze (z. B. Gym schließt) ≠ schwächer
 {
   const t1 = sess('now1', 24, [se('pushup', [[0, 16]]), se('preacher-curl', [[22.5, 9]])], 'active');

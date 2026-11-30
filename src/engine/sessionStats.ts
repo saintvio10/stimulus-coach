@@ -56,6 +56,10 @@ export interface ExerciseCompare {
   sameWeight: { weight: number; reps: number; prevReps: number } | null;
   /** Einschränkungen der Vergleichbarkeit (weniger Sätze, später in der Einheit, anderes Gewicht) – nie als Verschlechterung gewertet */
   notes: string[];
+  /** Satz für Satz: heute Satz k vs. Satz k beim letzten Mal (siehe compareSet) */
+  setDiffs: SetDiff[];
+  /** stärker geworden: bester Satz besser ODER mindestens ein Satz besser als derselbe Satz beim letzten Mal */
+  improved: boolean;
   /** Gewichtsplus ggü. letztem Mal (kg), wenn der Fortschritt übers Gewicht kam */
   weightUp: number | null;
   /** Verlauf der Kennzahl über die letzten Einheiten (alt → heute) */
@@ -79,6 +83,40 @@ function bestSet(sets: SetLog[]) {
     if (!b || e > b.e) b = { weight: x.weight, reps: repsMin(x), e };
   }
   return b;
+}
+
+export interface SetDiff {
+  k: number;
+  today: { weight: number; reps: number };
+  last: { weight: number; reps: number } | null;
+  /** Veränderung der geschätzten Kraft in % (null = nicht vergleichbar) */
+  pct: number | null;
+  /** Wdh.-Unterschied bei gleichem Gewicht */
+  repDiff: number | null;
+  verdict: 'better' | 'same' | 'worse' | 'na' | 'new';
+}
+
+/**
+ * Regel für den Vergleich zweier Sätze:
+ * – gleiches Gewicht: jede Wdh. mehr ist besser, jede weniger schlechter;
+ * – Gewicht bis 20 % anders: geschätzte Kraft nach Epley (Gewicht × (1 + Wdh./30)). Faustregel bei ~10 Wdh.:
+ *   2,5 % weniger Gewicht ≈ 1 Wdh. mehr nötig. Mehr Gewicht mit etwas weniger Wdh. (bis −5 %) gilt als besser;
+ * – mehr als 20 % Unterschied: nicht vergleichbar (Kraftschätzungen über weit entfernte Wdh.-Bereiche sind unzuverlässig).
+ */
+export function compareSet(today: { weight: number; reps: number }, last: { weight: number; reps: number } | null): Omit<SetDiff, 'k'> {
+  if (!last) return { today, last, pct: null, repDiff: null, verdict: 'new' };
+  const w = today.weight,
+    lw = last.weight;
+  if (Math.abs(w - lw) < 1e-9) {
+    const repDiff = today.reps - last.reps;
+    const pct = w > 0 ? (perf(w, today.reps) / perf(w, last.reps) - 1) * 100 : (today.reps / Math.max(1, last.reps) - 1) * 100;
+    return { today, last, pct, repDiff, verdict: repDiff > 0 ? 'better' : repDiff < 0 ? 'worse' : 'same' };
+  }
+  if (w <= 0 || lw <= 0 || Math.abs(w - lw) > 0.2 * Math.max(w, lw)) return { today, last, pct: null, repDiff: null, verdict: 'na' };
+  const pct = (perf(w, today.reps) / perf(lw, last.reps) - 1) * 100;
+  const heavier = w > lw;
+  const verdict = pct >= 0.5 || (heavier && pct > -5) ? 'better' : pct <= -0.5 ? 'worse' : 'same';
+  return { today, last, pct, repDiff: null, verdict };
 }
 
 /** Je Übung: heute vs. letztes Mal (bester Satz, e1RM bzw. Wdh.), Verlauf und Fortschritt seit Beginn */
@@ -149,6 +187,9 @@ export function exerciseComparison(session: Session, history: Session[], exercis
       const pLast = pos(last.s);
       if (pNow >= 0 && pLast >= 0 && pNow - pLast >= 2) notes.push(`heute als ${pNow + 1}. statt ${pLast + 1}. Übung – mehr Vorermüdung`);
     }
+    const simpleSets = (xs: SetLog[]) => xs.map((x) => ({ weight: x.weight ?? 0, reps: repsMin(x) }));
+    const lastSimple = simpleSets(lastSets);
+    const setDiffs: SetDiff[] = last ? simpleSets(doneSets).map((t, k) => ({ k, ...compareSet(t, lastSimple[k] ?? null) })) : [];
     const trend: ExerciseCompare['trend'] =
       !last ? 'new' : basis === 'none' ? 'na' : (basis === 'best' && weightUp) || (pct ?? 0) >= 0.5 ? 'up' : (pct ?? 0) <= -0.5 ? 'down' : 'flat';
     out.push({
@@ -172,6 +213,8 @@ export function exerciseComparison(session: Session, history: Session[], exercis
       basis,
       sameWeight,
       notes,
+      setDiffs,
+      improved: trend === 'up' || setDiffs.some((d) => d.verdict === 'better'),
     });
   }
   return out;

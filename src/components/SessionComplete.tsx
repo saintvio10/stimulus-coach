@@ -9,7 +9,7 @@ import { MUSCLE } from '../lib/muscles';
 import { ScrubChart } from './ScrubChart';
 import { Confirm } from './ui';
 import { cn, fmtDate, fmtMin, fmtNum, fmtShortDay, relDayLabel } from '../lib/utils';
-import { bodyWeightAt, estimateKcal, exerciseComparison, sessionStats, sessionsThisWeek, fmtMinSec, KCAL_MET, type ExerciseCompare } from '../engine/sessionStats';
+import { bodyWeightAt, estimateKcal, exerciseComparison, sessionStats, sessionsThisWeek, fmtMinSec, KCAL_MET, type ExerciseCompare, type SetDiff } from '../engine/sessionStats';
 import { streakInfo } from '../engine/stats';
 import { weeklyQuests } from '../engine/quests';
 import { RPE_SCALE, rpeLabel, sessionLoad } from '../engine/srpe';
@@ -67,9 +67,9 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
           const isOpen = open === se.uid;
           const unit = ex?.equipment === 'bodyweight' && !sets.some((x) => x.weight) ? null : 'kg';
           const c = cmp.find((x) => x.id === se.exerciseId);
-          const up = c?.trend === 'up';
+          const up = !!c?.improved;
           // bester Satz der Übung (für die Hervorhebung im Satzprotokoll)
-          const bestId = up ? sets.find((x) => (x.weight ?? 0) === c!.best.weight && (x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps) === c!.best.reps)?.id : undefined;
+          const bestId = c?.trend === 'up' ? sets.find((x) => (x.weight ?? 0) === c!.best.weight && (x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps) === c!.best.reps)?.id : undefined;
           return (
             <li key={se.uid}>
               <button onClick={() => setOpen(isOpen ? null : se.uid)} className="flex w-full items-center gap-3 py-2.5 text-left" aria-expanded={isOpen}>
@@ -87,6 +87,7 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
                       <th className="py-1 font-medium">Gewicht</th>
                       <th className="py-1 font-medium">Wdh.</th>
                       <th className="py-1 text-right font-medium">RIR</th>
+                      {c?.prevBest && <th className="py-1 pl-2 text-right font-medium">vs. zuletzt</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -95,7 +96,8 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
                         <td className="py-1.5 text-white/60">{i + 1}</td>
                         <td className="py-1.5 text-white">{x.weight != null && (x.weight > 0 || unit) ? `${fmtNum(x.weight, 2)} kg` : 'Körpergewicht'}</td>
                         <td className="py-1.5 text-white">{x.repsL != null && x.repsR != null && x.repsL !== x.repsR ? `L ${x.repsL} · R ${x.repsR}` : x.reps ?? '–'}</td>
-                        <td className="py-1.5 text-right text-white/70">{x.failure ? '0 (Versagen)' : x.rir ?? '–'}</td>
+                        <td className="py-1.5 text-right text-white/70">{x.failure ? 'MV' : x.rir ?? '–'}</td>
+                        {c?.prevBest && <SetDiffCell d={c.setDiffs[i]} />}
                       </tr>
                     ))}
                   </tbody>
@@ -107,10 +109,26 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
       </ul>
       {cmp.some((c) => c.pct != null) && (
         <p className="pb-2 pt-1 text-[11px] leading-snug text-white/35">
-          % = bester Satz (geschätzte Maximalkraft aus Gewicht × geschafften Wdh.) im Vergleich zur letzten Einheit mit dieser Übung. Mehr Gewicht mit etwas weniger Wdh. zählt als normale Steigerung. Antippen zeigt Verlauf und alle Sätze.
+          % = bester Satz (geschätzte Maximalkraft aus Gewicht × geschafften Wdh.) im Vergleich zur letzten Einheit mit dieser Übung. Grün = stärker – auch wenn nur ein Satz besser war als derselbe Satz beim letzten Mal; weniger Sätze zählen nie als schwächer. Regel je Satz: gleiches Gewicht → jede Wdh. mehr zählt; bis 20 % weniger Gewicht → Kraftschätzung (bei ~10 Wdh. gleichen 2,5 % weniger Gewicht etwa 1 Wdh. mehr aus). Antippen zeigt Verlauf und alle Sätze.
         </p>
       )}
     </div>
+  );
+}
+
+/** Satz-Vergleich in der Tabelle: „+2 Wdh.“ / „+3 %“ grün, schlechter rot, nicht vergleichbar grau */
+function SetDiffCell({ d }: { d?: SetDiff }) {
+  if (!d || d.verdict === 'new') return <td className="py-1.5 pl-2 text-right text-white/30">–</td>;
+  if (d.verdict === 'na') return <td className="py-1.5 pl-2 text-right text-[11.5px] text-white/35">anderes Gew.</td>;
+  const txt = d.repDiff != null ? (d.repDiff === 0 ? '=' : `${d.repDiff > 0 ? '+' : '−'}${Math.abs(d.repDiff)} Wdh.`) : `${(d.pct ?? 0) > 0 ? '+' : (d.pct ?? 0) < 0 ? '−' : ''}${fmtNum(Math.abs(d.pct ?? 0), 1)} %`;
+  return (
+    <td
+      className={cn('py-1.5 pl-2 text-right text-[12px] font-semibold', d.verdict === 'better' ? 'text-rec-green' : d.verdict === 'worse' ? 'text-rec-red/80' : 'text-white/45')}
+      title={d.last ? `zuletzt ${d.last.weight ? `${fmtNum(d.last.weight)} kg × ` : ''}${d.last.reps}` : undefined}
+    >
+      {txt}
+      {d.last && <span className="block text-[10.5px] font-normal text-white/35">{`${d.last.weight ? `${fmtNum(d.last.weight)}×` : ''}${d.last.reps}`}</span>}
+    </td>
   );
 }
 
@@ -122,9 +140,17 @@ function timeRange(from: number, to?: number): string {
 }
 
 function TrendChip({ c }: { c: ExerciseCompare }) {
-  if (c.trend === 'na') return <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-white/45" title="anderes Gewicht – nicht direkt vergleichbar">anderes Gewicht</span>;
+  if (c.trend === 'na' && !c.improved) return <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-white/45" title="anderes Gewicht – nicht direkt vergleichbar">anderes Gewicht</span>;
   if (c.pct == null) return <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-white/45">neu</span>;
   const up = c.trend === 'up';
+  const better = c.setDiffs.filter((d) => d.verdict === 'better').length;
+  // bester Satz nicht besser, aber einzelne Sätze besser als beim letzten Mal → trotzdem grün
+  if (!up && better > 0)
+    return (
+      <span className="tnum flex shrink-0 items-center gap-0.5 rounded-full bg-rec-green/15 px-2 py-0.5 text-[11.5px] font-semibold text-rec-green">
+        <TrendingUp size={12} /> {better} {better === 1 ? 'Satz' : 'Sätze'} besser
+      </span>
+    );
   const down = c.trend === 'down';
   return (
     <span
@@ -270,7 +296,8 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
   const ringV = useCountUp(ratio, 1100, 150);
   const cmp = useMemo(() => exerciseComparison(session, s.sessions, s.exercises), [session, s.sessions, s.exercises]);
   const withPrev = cmp.filter((c) => c.pct != null);
-  const stronger = withPrev.filter((c) => c.trend === 'up').length;
+  const compared = cmp.filter((c) => c.prevBest);
+  const stronger = compared.filter((c) => c.improved).length;
   const avgPct = withPrev.length ? withPrev.reduce((a, c) => a + c.pct!, 0) / withPrev.length : null;
   const bw = bodyWeightAt(s.body, session.date);
   const kcal = estimateKcal(st.durationMin, bw.kg);
@@ -411,10 +438,10 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
               '–'
             )}
           </Tile>
-          <Tile icon={<TrendingUp size={12} />} label="Stärker" delay={450} good={withPrev.length > 0 && stronger * 2 >= withPrev.length && (avgPct ?? 0) > 0} sub={avgPct != null ? `Ø ${avgPct > 0 ? '+' : ''}${fmtNum(avgPct, 1)} % ggü. letztem Mal` : 'Vergleich ab dem 2. Mal'}>
-            {withPrev.length ? (
+          <Tile icon={<TrendingUp size={12} />} label="Stärker" delay={450} good={stronger >= 1} sub={stronger >= 1 ? `${stronger === 1 ? 'Übung' : 'Übungen'} stärker als letztes Mal` : avgPct != null ? `Ø ${avgPct > 0 ? '+' : ''}${fmtNum(avgPct, 1)} % ggü. letztem Mal` : 'Vergleich ab dem 2. Mal'}>
+            {compared.length ? (
               <>
-                <Count value={stronger} /> <span className="text-[15px] text-white/60">/ {withPrev.length}</span>
+                <Count value={stronger} /> <span className="text-[15px] text-white/60">/ {compared.length}</span>
               </>
             ) : (
               '–'

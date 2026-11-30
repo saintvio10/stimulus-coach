@@ -26,7 +26,7 @@ export function weeklyQuests(data: AppData, targetOf: (m: MuscleId) => number, t
   const prs = wk.ss.reduce((a, s) => a + (s.prs?.length ?? 0), 0);
   // stärker als beim letzten Mal (je Übung einmal gezählt)
   const up = new Set<string>();
-  for (const s of wk.ss) for (const c of exerciseComparison(s, data.sessions, data.exercises)) if (c.trend === 'up') up.add(c.id);
+  for (const s of wk.ss) for (const c of exerciseComparison(s, data.sessions, data.exercises)) if (c.improved) up.add(c.id);
   const strongerTarget = Math.min(3, Math.max(2, goal + 1));
   const muscles = MUSCLES.filter((m) => !m.indirectOnly);
   const missing = muscles.filter((m) => (wk.m.get(m.id) ?? 0) < targetOf(m.id) * 0.9);
