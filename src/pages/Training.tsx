@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { haptic, useLongPress, useScrub } from '../lib/gestures';
+import { SwipeComplete } from '../components/SwipeComplete';
 import { ExerciseVisual } from '../components/ExerciseVisual';
 import {
   ArrowDown,
@@ -313,6 +315,10 @@ function ExerciseCard({
   const [showCues, setShowCues] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
   const [noteFor, setNoteFor] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  // kurze Animation am gerade abgehakten Satz / an der fertigen Übung
+  const [justDone, setJustDone] = useState<string | null>(null);
+  const [exDone, setExDone] = useState(false);
   const [missing, setMissing] = useState<string | null>(null);
   const toast = useToast((t) => t.show);
   const prior = useMemo(() => s.sessions.filter((x) => x.id !== session.id), [s.sessions, session.id]);
@@ -376,6 +382,13 @@ function ExerciseCard({
       const fb = setFeedback(ex, se, idx, { w: weight ?? 0, reps: doneReps, rir: st.failure ? 0 : doneRir }, prior, advice.repTarget);
       useSetPopup.getState().show({ ...fb, exercise: ex.name, set: idx + 1 });
     }
+    haptic(pr ? [20, 30, 20] : 14);
+    setJustDone(setId);
+    setTimeout(() => setJustDone((x) => (x === setId ? null : x)), 700);
+    if (se.sets.every((x) => x.done || x.id === setId)) {
+      setExDone(true);
+      setTimeout(() => setExDone(false), 1400);
+    }
     s.updateSet(session.id, se.uid, setId, {
       done: true,
       weight,
@@ -416,6 +429,7 @@ function ExerciseCard({
         se.skipped && 'opacity-50',
         open && !isCurrent && 'ring-1 ring-line/10',
         isCurrent && 'border-white/50 shadow-[0_0_0_1px_rgba(255,255,255,0.4),0_0_24px_rgba(255,255,255,0.2)]',
+        exDone && 'animate-ex-done',
       )}
     >
       <button onClick={onToggle} className="flex w-full items-center gap-3 p-4 text-left">
@@ -724,15 +738,22 @@ function ExerciseCard({
             {se.sets.map((st, i) => {
               const activeSet = !st.done && se.sets.findIndex((x) => !x.done) === i;
               return (
-                <div
-                  key={st.id}
+                <SwipeComplete key={st.id} disabled={st.done || se.skipped} onComplete={() => completeSet(st.id, i)}>
+                <PressRow
+                  onLong={() => setMenuFor(menuFor === st.id ? null : st.id)}
                   className={cn(
                     'flex flex-col gap-2 rounded-2xl p-1.5 transition',
                     st.done ? 'bg-rec-green/[0.08]' : activeSet ? 'bg-raised ring-1 ring-accent/30' : 'bg-raised/50',
+                    justDone === st.id && 'animate-set-done',
                   )}
                 >
                   <div className="grid grid-cols-[1.75rem_1fr_1fr_3.25rem] items-center gap-2">
-                    <button className="tnum text-center text-[14px] font-semibold text-muted" onClick={() => setNoteFor(noteFor === st.id ? null : st.id)} aria-label={`Satz ${i + 1}: Notiz und Optionen`}>
+                    <button
+                      className="tnum select-none text-center text-[14px] font-semibold text-muted [-webkit-touch-callout:none]"
+                      onClick={() => setMenuFor(menuFor === st.id ? null : st.id)}
+                      aria-label={`Satz ${i + 1}: Optionen`}
+                      aria-expanded={menuFor === st.id}
+                    >
                       {st.note ? <MessageSquare size={14} className="mx-auto text-accent" /> : i + 1}
                     </button>
                     <NumStepper
@@ -851,6 +872,37 @@ function ExerciseCard({
                       {st.failure && ' · Muskelversagen'}
                     </div>
                   )}
+                  {menuFor === st.id && (
+                    <div className="flex flex-wrap gap-1.5 pl-[2.25rem]" role="menu" aria-label={`Satz ${i + 1}: Optionen`}>
+                      <Chip active={false} className="h-8" onClick={() => (setNoteFor(st.id), setMenuFor(null))}>
+                        <MessageSquare size={13} /> Notiz
+                      </Chip>
+                      <Chip
+                        active={!!st.failure}
+                        className="h-8"
+                        onClick={() => {
+                          s.updateSet(session.id, se.uid, st.id, { failure: !st.failure, rir: !st.failure ? 0 : st.rir, rirSet: true });
+                          setMenuFor(null);
+                        }}
+                      >
+                        Muskelversagen
+                      </Chip>
+                      <Chip
+                        active={false}
+                        className="h-8 text-rec-red"
+                        onClick={() => {
+                          s.removeSet(session.id, se.uid, st.id);
+                          setMenuFor(null);
+                          toast(`Satz ${i + 1} gelöscht`);
+                        }}
+                      >
+                        <Trash2 size={13} /> Löschen
+                      </Chip>
+                      <Chip active={false} className="h-8" onClick={() => setMenuFor(null)}>
+                        Schließen
+                      </Chip>
+                    </div>
+                  )}
                   {noteFor === st.id && (
                     <div className="flex gap-1.5 pl-[2.25rem]">
                       <Input
@@ -865,11 +917,15 @@ function ExerciseCard({
                       </Button>
                     </div>
                   )}
-                </div>
+                </PressRow>
+                </SwipeComplete>
               );
             })}
             <LiveAdjustBanner sessionId={session.id} se={se} ex={ex} />
-            <p className="px-1 text-[11px] text-muted">Vorausgefüllt mit der Empfehlung. Ein geändertes Gewicht wird automatisch in die folgenden Sätze übernommen – meist musst du nur die Wiederholungen anpassen. Tippe auf die Satznummer für Notiz/Löschen.</p>
+            <p className="px-1 text-[11px] text-muted">Vorausgefüllt mit der Empfehlung. Ein geändertes Gewicht wird automatisch in die folgenden Sätze übernommen – meist musst du nur die Wiederholungen anpassen.</p>
+            <p className="px-1 text-[11px] text-muted">
+              <b className="text-fg/80">Gesten:</b> Satz nach rechts wischen = erledigt · Zahl gedrückt halten und hoch/runter ziehen = ändern · Satz gedrückt halten oder Satznummer antippen = Notiz, Muskelversagen, Löschen.
+            </p>
           </div>
 
           {complete && (
@@ -1082,6 +1138,16 @@ function Big({ label, value, unit, accent }: { label: string; value: string; uni
   );
 }
 
+/** Satzzeile: gedrückt halten öffnet die Optionen (Notiz, Muskelversagen, Löschen) */
+function PressRow({ onLong, className, children }: { onLong: () => void; className?: string; children: React.ReactNode }) {
+  const ref = useLongPress<HTMLDivElement>(onLong);
+  return (
+    <div ref={ref} className={className}>
+      {children}
+    </div>
+  );
+}
+
 function NumStepper({
   invalid,
   id,
@@ -1106,15 +1172,22 @@ function NumStepper({
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? (value == null ? '' : decimal ? String(value).replace('.', ',') : String(value));
   const tap = (d: 1 | -1) => {
-    try {
-      navigator.vibrate?.(8);
-    } catch {
-      /* ignore */
-    }
+    haptic(8);
     onStep(d);
   };
+  // gedrückt halten und hoch/runter ziehen = Wert ändern (ohne mehrfach zu tippen)
+  const scrub = useScrub<HTMLDivElement>(onStep, { hold: 260, disabled });
   return (
-    <div className={cn('flex h-12 min-w-0 items-center overflow-hidden rounded-xl bg-bg', disabled && 'opacity-70', invalid && 'ring-2 ring-rec-red/70')}>
+    <div
+      ref={scrub.ref}
+      data-scrub
+      className={cn(
+        'flex h-12 min-w-0 items-center overflow-hidden rounded-xl bg-bg transition-shadow [-webkit-touch-callout:none]',
+        disabled && 'opacity-70',
+        invalid && 'ring-2 ring-rec-red/70',
+        scrub.active && 'scale-[1.03] ring-2 ring-accent shadow-[0_0_16px_rgb(var(--accent)/0.35)]',
+      )}
+    >
       <button type="button" disabled={disabled} onClick={() => tap(-1)} className="grid h-full w-9 shrink-0 place-items-center text-muted active:bg-raised disabled:opacity-40" aria-label={`${label} verringern`}>
         <Minus size={16} />
       </button>

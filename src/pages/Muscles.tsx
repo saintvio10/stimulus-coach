@@ -3,7 +3,9 @@ import { useMemo, useState } from 'react';
 import { Bar as RBar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useStore } from '../lib/store';
 import { useMuscleStates, usePlan } from '../lib/hooks';
-import { Badge, Bar, Card, PageHeader, SectionTitle, Segmented } from '../components/ui';
+import { Badge, Bar, Button, Card, PageHeader, SectionTitle, Segmented } from '../components/ui';
+import { MuscleQuick } from '../components/MuscleQuick';
+import { Play } from 'lucide-react';
 import { FigureFrame, MuscleFigure } from '../components/MuscleFigure';
 import { RecoveryBars } from '../components/RecoveryBars';
 import { GrowthCard } from '../components/GrowthCard';
@@ -22,6 +24,7 @@ export default function MusclesPage() {
   const [sel, setSel] = useState<MuscleId | null>(null);
   const pick = (m: MuscleId | null) => setSel(m && m !== sel ? m : null);
   const [side, setSide] = useState<'both' | 'front' | 'back'>('both');
+  const [quick, setQuick] = useState<MuscleId | null>(null);
   const colors = Object.fromEntries(MUSCLES.map((m) => [m.id, states[m.id].color])) as Record<MuscleId, RecoveryColor>;
   const spw = plan.spw;
 
@@ -60,7 +63,12 @@ export default function MusclesPage() {
         </Card>
 
         {sel ? (
-          <MuscleDetails sel={sel} states={states} events={events} plan={plan} />
+          <div className="flex flex-col gap-2">
+            <MuscleDetails sel={sel} states={states} events={events} plan={plan} />
+            <Button variant="primary" onClick={() => setQuick(sel)}>
+              <Play size={15} fill="currentColor" /> {MUSCLE[sel].short} jetzt trainieren
+            </Button>
+          </div>
         ) : (
           <Card className="flex flex-col gap-2 text-[13px]">
             <div className="label">Gesamtansicht</div>
@@ -69,6 +77,7 @@ export default function MusclesPage() {
         )}
       </div>
 
+      <MuscleQuick muscle={quick} onClose={() => setQuick(null)} />
       <GrowthCard />
 
       <Card>

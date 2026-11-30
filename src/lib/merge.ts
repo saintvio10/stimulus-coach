@@ -144,6 +144,12 @@ function mergeSession(a: Session, b: Session): Session {
       }
     }
   }
+  // Bewertung „Wie war's?“: die zuletzt abgegebene gilt
+  const rated = [a, b].filter((x) => x.rpe != null).sort((x, y) => (y.rpeAt ?? 0) - (x.rpeAt ?? 0))[0];
+  if (rated) {
+    out.rpe = rated.rpe;
+    out.rpeAt = rated.rpeAt;
+  }
   if (a.status === 'done' || b.status === 'done') {
     out.status = 'done';
     out.endedAt = Math.max(a.endedAt ?? 0, b.endedAt ?? 0) || out.endedAt;

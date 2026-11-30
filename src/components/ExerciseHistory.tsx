@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { Exercise, Session } from '../lib/types';
 import { cn, e1rm, fmtNum, fmtShortDay } from '../lib/utils';
+import { ScrubChart } from './ScrubChart';
 
 /** Verlauf einer Übung: letzte Einheiten mit allen Sätzen, RIR, e1RM und Vergleichbarkeits-Hinweisen */
 export function ExerciseHistory({ ex, sessions, excludeSessionId }: { ex: Exercise; sessions: Session[]; excludeSessionId?: string }) {
@@ -24,21 +25,31 @@ export function ExerciseHistory({ ex, sessions, excludeSessionId }: { ex: Exerci
           reason: se.declineReason,
         });
       }
-      if (out.length >= 6) break;
+      if (out.length >= 12) break;
     }
     return out;
   }, [sessions, ex.id, excludeSessionId]);
+  // Kurve: gewertete Einheiten (alt → neu), Rekord = höher als alle davor
+  const chart = useMemo(() => {
+    const pts = rows.filter((r) => !r.excluded).slice().reverse();
+    return pts.map((r, i) => {
+      const best = r.sets.reduce((a, x) => (e1rm(x.w, x.r, x.rir) > e1rm(a.w, a.r, a.rir) ? x : a), r.sets[0]);
+      return { label: fmtShortDay(r.date), value: r.e1, detail: `${fmtNum(best.w)} kg × ${best.r}`, pr: i > 0 && r.e1 > Math.max(...pts.slice(0, i).map((x) => x.e1)) * 1.005 };
+    });
+  }, [rows]);
   if (!rows.length) return null;
   const max = Math.max(...rows.map((r) => r.e1), 1);
+  const list = rows.slice(0, 6);
   return (
     <div className="rounded-2xl bg-raised">
       <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between px-3.5 py-2.5 text-[13px] font-medium" aria-expanded={open}>
-        Verlauf ({rows.length} Einheiten)
+        Verlauf ({rows.length} {rows.length === 1 ? 'Einheit' : 'Einheiten'})
         <ChevronDown size={16} className={cn('text-muted transition', open && 'rotate-180')} />
       </button>
       {open && (
         <div className="flex flex-col gap-2 px-3.5 pb-3">
-          {rows.map((r, i) => {
+          {chart.length >= 2 && <ScrubChart points={chart} unit=" kg" height={84} className="mb-1" />}
+          {list.map((r, i) => {
             const prev = rows[i + 1];
             const notes: string[] = [];
             if (r.excluded) notes.push(r.reason === 'device' ? 'anderes Gerät – nicht gewertet' : r.reason === 'typo' ? 'Eingabefehler – nicht gewertet' : 'nicht gewertet');

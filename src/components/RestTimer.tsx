@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Maximize2, Minus, Plus, TimerReset, X } from 'lucide-react';
+import { Maximize2, Minus, Plus, X } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { fmtClock, fmtNum } from '../lib/utils';
 import { LiveAdjustBanner } from './LiveAdjustBanner';
 import { useFocusRequest, useRouter } from '../lib/hooks';
+import { haptic, useSwipeAdjust } from '../lib/gestures';
+import { RestRing } from './RestRing';
+import { cn } from '../lib/utils';
 
 let audioCtx: AudioContext | null = null;
 export function unlockAudio() {
@@ -34,6 +37,41 @@ function beep() {
   } catch {
     /* ignore */
   }
+}
+
+/** kurzer Tick für den Countdown der letzten Sekunden */
+export function tick(high = false) {
+  try {
+    unlockAudio();
+    if (!audioCtx) return;
+    const t0 = audioCtx.currentTime;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.value = high ? 1046 : 660;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t0);
+    o.stop(t0 + 0.1);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Countdown der letzten 3 Sekunden: je ein kurzer Ton + Vibration (einmal pro Sekunde und Timer) */
+export function useCountdownCue(left: number, key: number | null, settings: { sound?: boolean; vibrate?: boolean }, paused: boolean) {
+  const last = useRef<string>('');
+  const sec = Math.ceil(left);
+  useEffect(() => {
+    if (key == null || paused || sec < 1 || sec > 3) return;
+    const k = `${key}:${sec}`;
+    if (last.current === k) return;
+    last.current = k;
+    if (settings.sound) tick();
+    if (settings.vibrate) haptic(35);
+  }, [sec, key, paused, settings.sound, settings.vibrate]);
 }
 
 export async function requestNotify(): Promise<boolean> {
@@ -84,6 +122,9 @@ export function RestTimer() {
   }, [timer]);
 
   const left = timer ? (timer.pausedLeft != null ? timer.pausedLeft : (timer.endsAt - now) / 1000) : 0;
+  useCountdownCue(left, timer ? timer.endsAt - timer.total * 1000 : null, settings, timer?.pausedLeft != null);
+  // auf der Karte waagerecht wischen: ±15 s je Schritt
+  const swipe = useSwipeAdjust<HTMLDivElement>((d) => adjust(d), { step: 15, disabled: !timer || left <= 0 });
   useEffect(() => {
     if (!timer || left > 0 || fired.current === timer.endsAt) return;
     fired.current = timer.endsAt;
@@ -114,7 +155,9 @@ export function RestTimer() {
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(80px+env(safe-area-inset-bottom,0px))] z-40 flex justify-center px-4 lg:bottom-6 lg:left-64">
       <div
-        className={`pointer-events-auto w-full max-w-md animate-fade-up overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl ${
+        ref={swipe.ref}
+        style={{ touchAction: 'pan-y', transform: swipe.dragX ? `translateX(${swipe.dragX}px)` : undefined }}
+        className={`pointer-events-auto w-full max-w-md animate-fade-up overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl transition-transform ${
           done ? 'border-rec-green/40 bg-rec-green/15' : 'border-line/10 bg-raised/90'
         }`}
       >
@@ -125,13 +168,24 @@ export function RestTimer() {
             aria-label="Fokus-Modus der aktuellen Übung öffnen"
             className="flex min-w-0 flex-1 items-center gap-3 text-left"
           >
-          <TimerReset size={18} className={done ? 'text-rec-green' : 'text-accent'} />
+          <RestRing frac={frac} left={left} done={done} size={58} stroke={5}>
+            <span className={cn('tnum text-[11px] font-bold', done ? 'text-rec-green' : 'text-muted')}>{done ? '✓' : `${Math.round(frac * 100)}%`}</span>
+          </RestRing>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[12px] font-medium text-muted" data-testid="rest-head">
               {done ? 'Pause vorbei' : `Satzpause · ${fmtClock(timer.total)} min`}
               {timer.pausedLeft != null && <span className="ml-1.5">· pausiert</span>}
             </div>
-            <div className="tnum mt-1 text-[30px] font-semibold leading-none tracking-tight" data-testid="rest-left">{done ? 'Los geht’s' : fmtClock(left)}</div>
+            <div className="tnum mt-1 flex items-baseline gap-2 text-[30px] font-semibold leading-none tracking-tight" data-testid="rest-left">
+              {done ? 'Los geht’s' : fmtClock(left)}
+              {swipe.sum !== 0 && (
+                <span className={cn('animate-fade-up text-[14px] font-bold', swipe.sum > 0 ? 'text-accent' : 'text-rec-orange')} data-testid="rest-delta">
+                  {swipe.sum > 0 ? '+' : '−'}
+                  {Math.abs(swipe.sum)} s
+                </span>
+              )}
+            </div>
+            {!done && <div className="mt-1 text-[10.5px] text-muted/80">← wischen −15 s · +15 s wischen →</div>}
           </div>
           {hasActive && <Maximize2 size={15} className="shrink-0 text-muted" />}
           </button>

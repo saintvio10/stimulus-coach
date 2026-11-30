@@ -16,6 +16,8 @@ import { restAfterSet, transitionRest } from '../engine/rest';
 import { LiveAdjustBanner } from './LiveAdjustBanner';
 import { setPR } from '../engine/prs';
 import { BeatHint } from './BeatHint';
+import { haptic, useScrub, useSwipeAdjust } from '../lib/gestures';
+import { RestRing } from './RestRing';
 import { useFocusNav, usePRCelebration, useSetPopup } from '../lib/hooks';
 import { GlowProgress } from './ui';
 import { FocusProgress } from './FocusProgress';
@@ -104,6 +106,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ex, se?.uid, setIndex, prior, s.sessions, session.id, w],
   );
+  const restSwipe = useSwipeAdjust<HTMLDivElement>((d) => s.adjustTimer(d), { step: 15, disabled: !(s.timer && (s.timer.pausedLeft ?? (s.timer.endsAt - Date.now()) / 1000) > 0) });
   const timerNow = s.timer;
   const restingNow = !!timerNow && (timerNow.pausedLeft ?? (timerNow.endsAt - now) / 1000) > 0;
   useEffect(() => {
@@ -162,6 +165,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
       const fb = setFeedback(ex, se, setIndex, { w: w ?? 0, reps: effReps, rir }, prior, advice?.repTarget ?? se.repMin);
       useSetPopup.getState().show({ ...fb, exercise: ex.name, set: setIndex + 1 });
     }
+    haptic(pr ? [20, 30, 20] : 14);
     s.setWeightFrom(session.id, se.uid, cur.id, w);
     s.updateSet(session.id, se.uid, cur.id, { done: true, weight: w, reps: effReps, ...(uni ? { repsL: reps, repsR } : {}), rir, rirSet: rirTouched, failure: rir === 0 ? cur.failure : false });
     const last = setIndex === se.sets.length - 1;
@@ -241,6 +245,27 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
               <div className="tnum text-[44px] font-bold leading-none tracking-tight text-white/35">00:00</div>
               <button onClick={startSet} className="text-[12px] font-semibold uppercase tracking-[0.12em] text-rec-green">
                 {restEndedAt ? `Pause vorbei · +${Math.floor(over / 60)}:${String(Math.floor(over % 60)).padStart(2, '0')}` : 'Bereit'} · Starten
+              </button>
+            </div>
+          ) : resting && timer ? (
+            <div ref={restSwipe.ref} className="flex items-center gap-4" style={{ touchAction: 'pan-y', transform: restSwipe.dragX ? `translateX(${restSwipe.dragX}px)` : undefined }} data-testid="focus-rest">
+              <RestRing frac={restLeft / Math.max(1, timer.total)} left={restLeft} size={104} stroke={8}>
+                <span className="tnum text-[26px] font-bold leading-none tracking-tight">
+                  {mm}:{ss}
+                </span>
+              </RestRing>
+              <div className="min-w-0 flex-1">
+                <div className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">{paused ? 'Pause angehalten' : 'Satzpause'}</div>
+                <div className="mt-1 text-[12px] text-white/45">← −15 s · wischen · +15 s →</div>
+                {restSwipe.sum !== 0 && (
+                  <div className={cn('mt-1 animate-fade-up text-[15px] font-bold', restSwipe.sum > 0 ? 'text-[rgb(var(--accent))]' : 'text-rec-orange')} data-testid="focus-rest-delta">
+                    {restSwipe.sum > 0 ? '+' : '−'}
+                    {Math.abs(restSwipe.sum)} s
+                  </div>
+                )}
+              </div>
+              <button onClick={togglePause} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10" aria-label={paused ? 'Fortsetzen' : 'Anhalten'}>
+                {paused ? <Play size={16} fill="currentColor" /> : <Pause size={16} fill="currentColor" />}
               </button>
             </div>
           ) : (
@@ -515,6 +540,8 @@ function Stepper({
   edit?: { value: number | null; onSet: (v: number | null) => void };
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  // auf der Zahl hoch/runter wischen = Wert ändern
+  const scrub = useScrub<HTMLDivElement>((d) => (d > 0 ? onPlus() : onMinus()), { hold: 0, px: 20, disabled: draft != null });
   const commit = () => {
     if (draft == null || !edit) return;
     const t = draft.trim().replace(',', '.');
@@ -526,12 +553,12 @@ function Stepper({
     setDraft(null);
   };
   return (
-    <div className="rounded-2xl bg-white/[0.05] p-2">
+    <div className={cn('rounded-2xl bg-white/[0.05] p-2 transition-shadow', scrub.active && 'ring-2 ring-[rgb(var(--accent))] shadow-[0_0_18px_rgb(var(--accent)/0.35)]')}>
       <div className="truncate px-1 text-[11px] font-semibold uppercase tracking-wider text-white/45">
         {label}
         {hint && <span className="ml-1 normal-case tracking-normal text-white/60">{hint}</span>}
       </div>
-      <div className="mt-1 flex items-center justify-between gap-1">
+      <div ref={scrub.ref} data-scrub className="mt-1 flex items-center justify-between gap-1" style={{ touchAction: 'none' }}>
         <button onClick={onMinus} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10" aria-label={`${label} verringern`}>
           <Minus size={16} />
         </button>

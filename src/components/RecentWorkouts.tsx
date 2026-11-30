@@ -72,7 +72,10 @@ function WorkoutRow({ s, onOpen }: { s: Session; onOpen: () => void }) {
 export function RecentWorkouts() {
   const sessions = useStore((s) => s.sessions);
   const done = useMemo(() => sessions.filter((s) => s.status === 'done' && s.exercises.some((e) => e.sets.some((x) => x.done))).sort((a, b) => b.startedAt - a.startedAt), [sessions]);
-  const [open, setOpen] = useState<Session | null>(null);
+  // nur die ID merken – angezeigt wird immer der aktuelle Stand (z. B. nach der Bewertung „Wie war's?“)
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = useStore((st) => (openId ? st.sessions.find((x) => x.id === openId) ?? null : null));
+  const setOpen = (x: Session | null) => setOpenId(x ? x.id : null);
   const [all, setAll] = useState(false);
   if (!done.length) return null;
   const groups = done.reduce<{ key: string; label: string; items: Session[] }[]>((acc, s) => {

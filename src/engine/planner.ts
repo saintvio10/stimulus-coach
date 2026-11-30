@@ -8,6 +8,7 @@ import { computeAllStates, eventsFromSessions, F_GREEN, type MuscleState, type S
 import { ACTIVITY_TYPES, activityLoad, activityMuscles, allEvents } from './activities';
 import { adviseExercise, exposures, bestE1rm, maxedOut } from './progression';
 import { readinessAdjust, readinessScore } from './readiness';
+import { recentHard } from './srpe';
 import { timeEstimator } from './timing';
 import { exerciseStyle, styleTarget } from './style';
 import { learnedRest } from './rest';
@@ -260,7 +261,13 @@ export function buildSession(o: BuildOpts): PlannedSession {
   for (const e of o.events) if (e.t > windowStart && e.t <= at) carry[e.muscle] = (carry[e.muscle] ?? 0) + e.sets;
   const scores = scoreMuscles(states, tpl.mask, data, at, o.sessionsPerWeek, carry);
   const readiness = isToday ? readinessScore(data.checkIns[o.date]) : null;
-  const radj = readinessAdjust(readiness);
+  const radj0 = readinessAdjust(readiness);
+  // „Wie war's?“: letzte Einheit als sehr hart bewertet (≤ 48 h) → heute ca. 10 % weniger Volumen (sofern nicht schon mehr reduziert)
+  const hard = isToday ? recentHard(data, at) : null;
+  const radj =
+    hard && radj0.volume > 0.9
+      ? { ...radj0, volume: 0.9, note: `Letzte Einheit als „${hard.label}“ bewertet: heute etwas weniger Volumen (ca. −10 %) für mehr Erholung.` }
+      : radj0;
   const short = o.minutes <= 50 && data.settings.autoSuperset;
   const budget = Math.max(15, (o.minutes - WARMUP_MIN) * radj.volume);
 

@@ -1,0 +1,83 @@
+// Interaktivität: Session-RPE (Last, Sync, Planung), Wochen-Aufgaben, „Jetzt trainieren“-Auswahl, Muskel-Kurzinfo
+import { defaultData } from './profile-fixture';
+import { generateDemo } from '../src/lib/demo';
+import { RPE_SCALE, recentHard, rpeLabel, sessionLoad } from '../src/engine/srpe';
+import { weeklyQuests } from '../src/engine/quests';
+import { lastForMuscle, pickForMuscle } from '../src/engine/muscleQuick';
+import { painConflict } from '../src/engine/joints';
+import { buildPlan, personalTarget } from '../src/engine/planner';
+import { syncMerge } from '../src/lib/merge';
+import { dateKey } from '../src/lib/utils';
+import type { AppData, MuscleId, Session } from '../src/lib/types';
+
+let fails = 0;
+const ok = (c: boolean, m: string) => {
+  if (!c) fails++;
+  console.log(`${c ? '✓' : '✗'} ${m}`);
+};
+const data = generateDemo(defaultData() as unknown as AppData) as AppData;
+const done = data.sessions.filter((s) => s.status === 'done').sort((a, b) => b.startedAt - a.startedAt);
+const last = done[0];
+
+// ── Session-RPE ──
+ok(RPE_SCALE.length === 5 && RPE_SCALE.every((x, i) => i === 0 || x.value > RPE_SCALE[i - 1].value), '5 Stufen, aufsteigend (CR-10)');
+const rated: Session = { ...last, rpe: 7, startedAt: 0, endedAt: 60 * 60000 };
+ok(sessionLoad(rated) === 420, `Trainingslast = RPE × Minuten (7 × 60 = ${sessionLoad(rated)})`);
+ok(sessionLoad({ ...last, rpe: undefined }) === null, 'ohne Bewertung keine Last');
+ok(rpeLabel(9)?.label === 'Sehr hart' && rpeLabel(10)?.label === 'Maximal' && rpeLabel(3)?.label === 'Leicht', 'Beschriftung je Stufe');
+const end = last.endedAt ?? last.startedAt;
+const hardData = { sessions: data.sessions.map((s) => (s.id === last.id ? { ...s, rpe: 9 } : s)) };
+ok(!!recentHard(hardData, end + 20 * 3600e3), '„Sehr hart“ vor 20 h → zählt');
+ok(!recentHard(hardData, end + 50 * 3600e3), '… nach 50 h nicht mehr');
+ok(!recentHard({ sessions: data.sessions.map((s) => (s.id === last.id ? { ...s, rpe: 7 } : s)) }, end + 20 * 3600e3), '„Hart“ → keine Reduktion');
+
+// Planung: am Tag nach einer „Sehr hart“-Einheit weniger Zeitbudget (≈ −10 %), mit Begründung
+const next = end + 24 * 3600e3;
+const day = dateKey(new Date(next));
+const base = { ...data, availability: { ...data.availability, [day]: 'yes' as const } };
+const p0 = buildPlan(base, next).sessions.find((p) => p.date === day && !p.rest);
+const p1 = buildPlan({ ...base, sessions: hardData.sessions }, next).sessions.find((p) => p.date === day && !p.rest);
+if (p0 && p1) {
+  const sets = (p: typeof p0) => p.exercises.reduce((a, e) => a + e.sets, 0);
+  ok(p1.reasons.some((r) => /Sehr hart/.test(r)), 'Plan nennt die Bewertung als Grund');
+  ok(sets(p1) <= sets(p0), `nach „Sehr hart“ nicht mehr Sätze (${sets(p0)} → ${sets(p1)})`);
+} else console.log('  (kein Trainingstag am Folgetag – Planprüfung übersprungen)');
+
+// Sync: die zuletzt abgegebene Bewertung gewinnt, auch wenn das andere Gerät später aktiv war
+const a = { ...data, sessions: data.sessions.map((s) => (s.id === last.id ? { ...s, rpe: 5, rpeAt: 1000 } : s)) };
+const b = { ...data, sessions: data.sessions.map((s) => (s.id === last.id ? { ...s, rpe: 9, rpeAt: 2000, endedAt: (s.endedAt ?? s.startedAt) - 1 } : s)) };
+ok(syncMerge(a, b).sessions.find((s) => s.id === last.id)?.rpe === 9, 'Sync: neuere Bewertung gewinnt');
+ok(syncMerge(b, a).sessions.find((s) => s.id === last.id)?.rpe === 9, 'Sync: Reihenfolge egal');
+const c = { ...data, sessions: data.sessions.map((s) => (s.id === last.id ? { ...s, rpe: undefined, rpeAt: undefined } : s)) };
+ok(syncMerge(c, a).sessions.find((s) => s.id === last.id)?.rpe === 5, 'Sync: Bewertung geht nicht verloren');
+
+// ── Wochen-Aufgaben ──
+const tgt = (m: MuscleId) => personalTarget(data, m, data.settings.sessionsPerWeek);
+const today = last.date;
+const q = weeklyQuests(data, tgt, today);
+ok(q.length === 4 && new Set(q.map((x) => x.id)).size === 4, '4 Aufgaben');
+ok(q.every((x) => x.progress >= 0 && x.progress <= x.target && x.done === (x.progress >= x.target)), 'Fortschritt im Rahmen, erledigt = Ziel erreicht');
+const qEmpty = weeklyQuests({ ...data, sessions: [] }, tgt, today);
+ok(qEmpty.every((x) => !x.done && x.progress === 0), 'ohne Training nichts erledigt');
+const qs = q.find((x) => x.id === 'sessions')!;
+const weekCount = data.sessions.filter((s) => s.status === 'done' && s.date <= today && s.date >= dateKey(new Date(Date.parse(today) - ((new Date(today).getDay() + 6) % 7) * 864e5))).length;
+ok(qs.progress === Math.min(weekCount, qs.target), `Einheiten diese Woche gezählt (${qs.progress})`);
+const withPr = { ...data, sessions: data.sessions.map((s) => (s.id === last.id ? { ...s, prs: ['x'] } : s)) };
+ok(weeklyQuests(withPr, tgt, today).find((x) => x.id === 'pr')!.done, 'Rekord in dieser Woche → Aufgabe erledigt');
+ok(!weeklyQuests(withPr, tgt, dateKey(new Date(Date.parse(today) + 8 * 864e5))).find((x) => x.id === 'pr')!.done, 'neue Woche → Aufgaben beginnen von vorn');
+
+// ── Jetzt trainieren ──
+const picks = pickForMuscle(data, 'chest', { today: dateKey() });
+ok(picks.length > 0 && picks.every((e) => e.primary === 'chest' || (e.muscles.chest ?? 0) >= 1), `Brust: passende Übungen (${picks.map((p) => p.id).join(', ')})`);
+ok(picks.every((e) => e.location !== 'home'), 'im Gym keine Heim-Übungen');
+const home = pickForMuscle(data, 'chest', { today: dateKey(), home: true });
+ok(home.every((e) => e.location === 'home'), 'unterwegs nur Heim-Übungen');
+const painPicks = pickForMuscle(data, 'chest', { today: dateKey(), pain: ['shoulder'] });
+ok(painPicks.every((e) => !painConflict(e, ['shoulder']).length), 'Beschwerden werden beachtet');
+ok(!pickForMuscle(data, 'chest', { today: dateKey(), exclude: picks.map((p) => p.id) }).some((e) => picks.includes(e)), 'bereits im Training → nicht doppelt');
+const lf = lastForMuscle(data, 'quads');
+ok(!!lf && lf.reps > 0, `letzte Übung für Quads: ${lf?.name} ${lf?.weight} × ${lf?.reps}`);
+ok(lastForMuscle({ ...data, sessions: [] }, 'quads') === null, 'ohne Training: keine letzte Übung');
+
+console.log(fails ? `\n${fails} Fehler` : '\nAlle Interaktions-Tests bestanden');
+if (fails) (globalThis as { process?: { exit: (n: number) => void } }).process?.exit(1);

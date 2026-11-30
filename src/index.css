@@ -72,3 +72,20 @@ input[type=number] { -moz-appearance: textfield; }
 @media (prefers-reduced-motion: reduce) {
   .beat-celebrate { animation: none; box-shadow: 0 0 0 1px rgba(61, 220, 151, 0.7), 0 0 24px rgba(61, 220, 151, 0.45); }
 }
+
+/* Satz abgehakt: kurzes grünes Aufleuchten; Übung fertig: grünes Glühen um die Karte */
+@keyframes set-done {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgb(var(--rec-green) / 0); }
+  35% { transform: scale(1.02); box-shadow: 0 0 0 2px rgb(var(--rec-green) / 0.7), 0 0 18px rgb(var(--rec-green) / 0.45); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(var(--rec-green) / 0); }
+}
+@keyframes ex-done {
+  0% { box-shadow: 0 0 0 0 rgb(var(--rec-green) / 0); }
+  30% { box-shadow: 0 0 0 2px rgb(var(--rec-green) / 0.85), 0 0 36px rgb(var(--rec-green) / 0.5); }
+  100% { box-shadow: 0 0 0 1px rgb(var(--rec-green) / 0), 0 0 0 rgb(var(--rec-green) / 0); }
+}
+.animate-set-done { animation: set-done 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.animate-ex-done { animation: ex-done 1.3s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-set-done, .animate-ex-done { animation: none; }
+}

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useSwipeDismiss } from '../lib/swipeDismiss';
 import { X } from 'lucide-react';
@@ -126,12 +126,62 @@ export function Segmented<T extends string>({
   options: { value: T; label: ReactNode }[];
   className?: string;
 }) {
+  // mit dem Finger über die Leiste wischen wählt die Option unter dem Finger (wenn alles sichtbar ist, sonst normales Scrollen)
+  const slide = useRef<{ id: number; x: number; on: boolean } | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const [fits, setFits] = useState(true);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const check = () => setFits(el.scrollWidth <= el.clientWidth + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [options.length]);
+  const pickAt = (x: number, y: number) => {
+    const el = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest('[data-seg]') as HTMLElement | null;
+    const v = el?.dataset.seg as T | undefined;
+    if (v != null && v !== value && options.some((o) => o.value === v)) {
+      try {
+        navigator.vibrate?.(4);
+      } catch {
+        /* ignore */
+      }
+      onChange(v);
+    }
+  };
   return (
-    <div className={cn('scroll-x inline-flex max-w-full rounded-full bg-raised p-1', className)}>
+    <div
+      ref={bar}
+      className={cn('scroll-x inline-flex max-w-full rounded-full bg-raised p-1', className)}
+      onPointerDown={(e) => {
+        if (!fits) return;
+        slide.current = { id: e.pointerId, x: e.clientX, on: false };
+      }}
+      onPointerMove={(e) => {
+        const st = slide.current;
+        if (!st || st.id !== e.pointerId) return;
+        if (!st.on) {
+          if (Math.abs(e.clientX - st.x) < 12) return;
+          st.on = true;
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            /* ignore */
+          }
+        }
+        pickAt(e.clientX, e.clientY);
+      }}
+      onPointerUp={() => (slide.current = null)}
+      onPointerCancel={() => (slide.current = null)}
+      style={fits ? { touchAction: 'pan-y' } : undefined}
+    >
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
+          data-seg={o.value}
           onClick={() => onChange(o.value)}
           className={cn(
             'h-8 shrink-0 rounded-full px-3 text-[13px] font-medium transition',

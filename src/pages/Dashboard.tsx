@@ -19,6 +19,7 @@ import { RecoveryBars } from '../components/RecoveryBars';
 import { GrowthSummary } from '../components/GrowthCard';
 import { WeekReviewCard } from './WeekReview';
 import { StreakCard } from '../components/StreakCard';
+import { QuestCard } from '../components/QuestCard';
 
 export default function Dashboard() {
   const s = useStore();
@@ -66,6 +67,7 @@ export default function Dashboard() {
       </div>
       <SwipeDays plan={plan} day={day} onDay={setDay} />
       <StreakCard />
+      <QuestCard />
       <RecentWorkouts />
       <BackupReminder />
       <WeightCard />

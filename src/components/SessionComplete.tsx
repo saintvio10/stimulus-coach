@@ -1,13 +1,17 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BarChart3, Check, Clock, Dumbbell, Flame, Hourglass, Layers, Minus, Repeat2, TrendingDown, TrendingUp, Trophy, X } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useSwipeDismiss } from '../lib/swipeDismiss';
-import { useRouter } from '../lib/hooks';
-import type { MuscleId, Session } from '../lib/types';
+import { usePlan, useRouter } from '../lib/hooks';
+import type { AppData, MuscleId, Session } from '../lib/types';
+import { personalTarget } from '../engine/planner';
 import { MUSCLE } from '../lib/muscles';
+import { ScrubChart } from './ScrubChart';
 import { cn, fmtDate, fmtMin, fmtNum, fmtShortDay, relDayLabel } from '../lib/utils';
 import { bodyWeightAt, estimateKcal, exerciseComparison, sessionStats, sessionsThisWeek, fmtMinSec, KCAL_MET, type ExerciseCompare } from '../engine/sessionStats';
 import { streakInfo } from '../engine/stats';
+import { weeklyQuests } from '../engine/quests';
+import { RPE_SCALE, rpeLabel, sessionLoad } from '../engine/srpe';
 import { FigureFrame, MuscleFigure } from './MuscleFigure';
 import { BackupButton } from './Backup';
 
@@ -43,34 +47,6 @@ function Tile({ icon, label, children, sub, delay, good }: { icon: ReactNode; la
       <div className={cn('tnum mt-1.5 text-[24px] font-semibold leading-none tracking-tight', good ? 'text-rec-green' : 'text-white')}>{children}</div>
       {sub && <div className="mt-1.5 text-[11.5px] text-white/50">{sub}</div>}
     </div>
-  );
-}
-
-/** kleiner Verlauf (alt → heute), letzter Punkt hervorgehoben */
-function Spark({ values, tone }: { values: number[]; tone: 'up' | 'down' | 'flat' }) {
-  const gid = `spark-${useId().replace(/:/g, '')}`;
-  if (values.length < 2) return null;
-  const W = 64,
-    H = 26,
-    P = 3;
-  const lo = Math.min(...values),
-    hi = Math.max(...values);
-  const span = hi - lo || 1;
-  const pts = values.map((v, i) => [P + (i * (W - 2 * P)) / (values.length - 1), H - P - ((v - lo) / span) * (H - 2 * P)] as const);
-  const col = tone === 'up' ? 'rgb(var(--rec-green))' : tone === 'down' ? 'rgb(var(--rec-red))' : 'rgba(255,255,255,0.55)';
-  const [lx, ly] = pts[pts.length - 1];
-  return (
-    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="shrink-0" aria-hidden>
-      <defs>
-        <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor={col} stopOpacity={0.25} />
-          <stop offset="100%" stopColor={col} stopOpacity={0} />
-        </linearGradient>
-      </defs>
-      <polygon points={`${pts[0][0]},${H} ${pts.map(([x, y]) => `${x},${y}`).join(' ')} ${lx},${H}`} fill={`url(#${gid})`} />
-      <polyline points={pts.map(([x, y]) => `${x},${y}`).join(' ')} fill="none" stroke={col} strokeOpacity={0.85} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={lx} cy={ly} r={2.8} fill={col} />
-    </svg>
   );
 }
 
@@ -165,8 +141,8 @@ function TrendChip({ c }: { c: ExerciseCompare }) {
 function CompareDetail({ c }: { c: ExerciseCompare }) {
   const tone = c.trend === 'up' ? 'up' : c.trend === 'down' ? 'down' : 'flat';
   return (
-    <div className="mb-2 flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5">
-      <div className="min-w-0 flex-1">
+    <div className="mb-2 flex flex-col gap-2 rounded-2xl bg-white/[0.04] px-3 py-2.5">
+      <div className="min-w-0">
         <div className="tnum text-[12.5px] leading-snug text-white/60">
           Bester Satz <span className={cn('font-semibold', tone === 'up' ? 'text-rec-green' : tone === 'down' ? 'text-rec-red' : 'text-white')}>{setTxt(c, c.best)}</span>
           {c.prevBest ? (
@@ -192,7 +168,70 @@ function CompareDetail({ c }: { c: ExerciseCompare }) {
           </div>
         )}
       </div>
-      <Spark values={c.history} tone={tone} />
+      {c.historyPts.length >= 2 && (
+        <ScrubChart
+          dark
+          height={64}
+          tone={tone === 'up' ? 'green' : tone === 'down' ? 'red' : 'muted'}
+          unit={c.weighted ? ' kg' : ''}
+          digits={c.weighted ? 1 : 0}
+          valueLabel={c.weighted ? 'e1RM' : 'Wdh.'}
+          points={c.historyPts.map((p, i, a) => ({
+            label: i === a.length - 1 ? 'Heute' : fmtShortDay(p.date),
+            value: p.value,
+            detail: setTxt(c, p.best),
+            pr: i > 0 && p.value > Math.max(...a.slice(0, i).map((x) => x.value)) * 1.001,
+          }))}
+        />
+      )}
+    </div>
+  );
+}
+
+/** „Wie war's?“ – ein Tipp bewertet die ganze Einheit (Session-RPE); daraus wird die Trainingslast */
+function RateSession({ session }: { session: Session }) {
+  const mutate = useStore((x) => x.mutate);
+  const vibrate = useStore((x) => x.settings.vibrate);
+  const cur = session.rpe;
+  const load = sessionLoad(session);
+  const lbl = rpeLabel(cur);
+  return (
+    <div className="flex animate-fade-up flex-col gap-2.5 rounded-2xl bg-white/[0.05] px-4 py-3 ring-1 ring-white/[0.06]" style={{ animationDelay: '320ms' }} data-testid="rate-session">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[14px] font-semibold">Wie war&apos;s?</span>
+        <span className="text-[11.5px] text-white/45">{cur == null ? 'ganze Einheit, ein Tipp' : `${lbl?.label} · Last ${load} AU`}</span>
+      </div>
+      <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Anstrengung der Einheit">
+        {RPE_SCALE.map((o) => {
+          const on = cur === o.value;
+          return (
+            <button
+              key={o.value}
+              role="radio"
+              aria-checked={on}
+              aria-label={o.label}
+              onClick={() => {
+                if (vibrate) navigator.vibrate?.(10);
+                mutate((d) => {
+                  const x = d.sessions.find((y) => y.id === session.id);
+                  if (!x) return;
+                  x.rpe = o.value;
+                  x.rpeAt = Date.now();
+                });
+              }}
+              className={cn(
+                'flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-medium transition active:scale-95',
+                on ? 'scale-105 bg-white text-black shadow-[0_0_16px_rgba(255,255,255,0.35)]' : 'bg-white/[0.06] text-white/60',
+                cur != null && !on && 'opacity-60',
+              )}
+            >
+              <span className="text-[22px] leading-none">{o.emoji}</span>
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+      {cur != null && cur >= 9 && <p className="text-[11.5px] text-white/50">Notiert – die nächste Einheit innerhalb von 48 h plant etwas weniger Volumen für mehr Erholung.</p>}
     </div>
   );
 }
@@ -225,6 +264,15 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
   const fact = tonnageFact(st.volume);
   const week = sessionsThisWeek(s.sessions, session.date);
   const streak = streakInfo(s.sessions, s.settings.sessionsPerWeek, session.date);
+  // Wochen-Aufgaben, die genau diese Einheit erledigt hat (Ziele wie auf der Übersicht)
+  const spw = usePlan().spw;
+  const questsDone = useMemo(() => {
+    const data = s as unknown as AppData;
+    const tgt = (m: MuscleId) => personalTarget(data, m, spw);
+    const before = weeklyQuests({ ...data, sessions: s.sessions.filter((x) => x.id !== session.id) }, tgt, session.date);
+    const after = weeklyQuests(data, tgt, session.date);
+    return { all: after, fresh: after.filter((q) => q.done && !before.find((b) => b.id === q.id)?.done) };
+  }, [s.sessions, s.exercises, s.settings, spw, session.id, session.date]); // eslint-disable-line react-hooks/exhaustive-deps
   const goal = streak.goal;
   const fills = useMemo(() => {
     const max = Math.max(1, ...st.muscles.map((m) => m.sets));
@@ -358,6 +406,9 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
           </Tile>
         </div>
 
+        {/* Wie war's? – Session-RPE */}
+        <RateSession session={session} />
+
         {/* Highlights */}
         {highlights.length > 0 && (
           <div className="flex flex-col gap-2">
@@ -419,6 +470,22 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
                   </li>
                 ))}
               </ul>
+            </div>
+          </div>
+        )}
+
+        {/* Wochen-Aufgaben */}
+        {questsDone.fresh.length > 0 && (
+          <div className="flex animate-fade-up flex-col gap-1.5 rounded-2xl bg-rec-green/10 px-4 py-3 text-[13.5px] ring-1 ring-rec-green/30" style={{ animationDelay: '760ms' }} data-testid="quests-fresh">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-rec-green">Wochen-Aufgabe geschafft</div>
+            {questsDone.fresh.map((q) => (
+              <div key={q.id} className="flex items-center gap-2">
+                <span className="grid h-5 w-5 place-items-center rounded-full bg-rec-green text-[11px] font-bold text-black">✓</span>
+                {q.title}
+              </div>
+            ))}
+            <div className="text-[12px] text-white/50">
+              {questsDone.all.filter((q) => q.done).length}/{questsDone.all.length} Aufgaben diese Woche erledigt
             </div>
           </div>
         )}

@@ -186,6 +186,10 @@ export interface Session {
   readiness?: number | null;
   notes?: string;
   prs?: string[];
+  /** „Wie war's?“ – Session-RPE nach Foster (CR-10-Skala 0–10), nach dem Training bewertet */
+  rpe?: number;
+  /** Zeitpunkt der Bewertung (für den Geräte-Sync) */
+  rpeAt?: number;
   demo?: boolean;
   /** geschätzte Dauer laut Plan beim Start (min) */
   estMinutes?: number;

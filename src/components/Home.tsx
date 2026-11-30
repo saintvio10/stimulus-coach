@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { exerciseImage } from '../data/exerciseImages';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Dumbbell, Info, Layers, Moon, Play, Search, SlidersHorizontal, TrendingUp, Trophy, House } from 'lucide-react';
 import { quick, useStore } from '../lib/store';
+import { haptic } from '../lib/gestures';
 import { useCompletion, useNow, useRouter, useSearch, useToast } from '../lib/hooks';
 import type { AppData, AnimPattern, Availability, HomeGroup, Session } from '../lib/types';
 import type { Plan, PlannedExercise, PlannedSession, TemplateId } from '../engine/planner';
 import { planTemplate, planToday, PLAN_DAYS, personalTarget, TEMPLATE_SHORT, TEMPLATES } from '../engine/planner';
 import { MUSCLES } from '../lib/muscles';
 import { FigureFrame, MuscleFigure } from './MuscleFigure';
+import { MuscleQuick } from './MuscleQuick';
 import type { MuscleId } from '../lib/types';
 import { useMuscleStates } from '../lib/hooks';
 import { MUSCLE } from '../lib/muscles';
@@ -113,6 +115,83 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
   const days = Array.from({ length: PLAN_DAYS }, (_, i) => addDays(today, page * 7 + i));
+  // Trainingstag gedrückt halten und auf einen anderen Tag ziehen → Training verschieben
+  const grid = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{ from: string; over: string | null } | null>(null);
+  const dragRef = useRef<{ from: string; over: string | null } | null>(null);
+  const canDrag = (d: string) =>
+    d >= today && plan.sessions.some((p) => p.date === d) && !s.sessions.some((x) => x.date === d && (x.status === 'done' || x.status === 'active'));
+  const canDragRef = useRef(canDrag);
+  canDragRef.current = canDrag;
+  const moveTraining = (from: string, to: string) => {
+    s.mutate((d) => {
+      d.availability[from] = 'no';
+      d.planOptions.preferDates = (d.planOptions.preferDates ?? []).filter((x) => x !== from);
+    });
+    quick.preferDay(to);
+    haptic([12, 30, 12]);
+    toast(`Training verschoben: ${relDayLabel(from).split(',')[0]} → ${relDayLabel(to).split(',')[0]}`);
+    onSelect(to);
+  };
+  const moveRef = useRef(moveTraining);
+  moveRef.current = moveTraining;
+  useEffect(() => {
+    const el = grid.current;
+    if (!el) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let sx = 0,
+      sy = 0;
+    const dayAt = (x: number, y: number) => ((document.elementFromPoint(x, y) as HTMLElement | null)?.closest('[data-day]') as HTMLElement | null)?.dataset.day ?? null;
+    const start = (e: TouchEvent) => {
+      const d = (e.target as HTMLElement).closest('[data-day]')?.getAttribute('data-day');
+      if (!d || e.touches.length !== 1 || !canDragRef.current(d)) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        dragRef.current = { from: d, over: d };
+        setDrag(dragRef.current);
+        haptic(15);
+      }, 380);
+    };
+    const move = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!dragRef.current) {
+        if (Math.abs(t.clientX - sx) > 8 || Math.abs(t.clientY - sy) > 8) clearTimeout(timer);
+        return;
+      }
+      e.preventDefault();
+      const over = dayAt(t.clientX, t.clientY);
+      if (over !== dragRef.current.over) {
+        dragRef.current = { ...dragRef.current, over };
+        setDrag(dragRef.current);
+        if (over) haptic(4);
+      }
+    };
+    const end = (e: TouchEvent) => {
+      clearTimeout(timer);
+      const dr = dragRef.current;
+      if (!dr) return;
+      if (e.cancelable) e.preventDefault();
+      // nicht zusätzlich als „Woche weiterblättern“ werten
+      e.stopPropagation();
+      touch.current = null;
+      dragRef.current = null;
+      setDrag(null);
+      if (dr.over && dr.over !== dr.from && dr.over >= today) moveRef.current(dr.from, dr.over);
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end, { passive: false });
+    el.addEventListener('touchcancel', end);
+    return () => {
+      clearTimeout(timer);
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end);
+      el.removeEventListener('touchcancel', end);
+    };
+  }, [page, today]);
   const rangeLabel =
     page === 0 ? 'Ab heute' : page === 1 ? 'Nächste 7 Tage' : page === -1 ? 'Letzte 7 Tage' : `${Number(days[0].slice(8))}.${Number(days[0].slice(5, 7))}. – ${Number(days[6].slice(8))}.${Number(days[6].slice(5, 7))}.`;
   return (
@@ -120,7 +199,13 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h2 className="text-[19px] font-semibold tracking-tight">Wann hast du Zeit?</h2>
-          <div className="text-[12px] text-muted">Antippen: Zeit → Ohne Gym → Vielleicht → Keine Zeit</div>
+          <div className="text-[12px] text-muted">
+            {drag ? (
+              <span className="font-medium text-accent">Auf den neuen Tag ziehen und loslassen</span>
+            ) : (
+              <>Antippen: Zeit → Ohne Gym → Vielleicht → Keine Zeit · Trainingstag gedrückt halten & ziehen: verschieben</>
+            )}
+          </div>
         </div>
         <div className="flex gap-1">
           <button onClick={() => openStart(true)} aria-label="Verfügbarkeit planen" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg">
@@ -145,6 +230,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
       </div>
       <div
         key={page}
+        ref={grid}
         data-noswipe
         className={cn('grid grid-cols-7 gap-1.5', dir === 'r' && 'animate-slide-in-r', dir === 'l' && 'animate-slide-in-l')}
         style={{ touchAction: 'pan-y' }}
@@ -152,7 +238,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
         onTouchEnd={(e) => {
           const st = touch.current;
           touch.current = null;
-          if (!st) return;
+          if (!st || drag) return;
           const dx = e.changedTouches[0].clientX - st.x;
           const dy = e.changedTouches[0].clientY - st.y;
           if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
@@ -193,6 +279,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
                 s.setAvailability(d, next);
                 toast(`${relDayLabel(d)}: ${next === 'yes' ? 'Zeit ✓' : next === 'maybe' ? 'Vielleicht – wird vorläufig eingeplant' : 'Keine Zeit'}`);
               }}
+              data-day={d}
               aria-pressed={a === 'yes'}
               aria-current={d === selected ? 'date' : undefined}
               aria-label={`${relDayLabel(d)}: ${STATUS_LABEL[look]}${look === 'rest' && away && a === 'yes' ? ', ohne Gym' : ''} – tippen zum Umschalten`}
@@ -211,7 +298,10 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
                         : 'border-line/[0.07] bg-surface',
                 isToday && 'ring-2 ring-fg/25',
                 // gerade unten angezeigter Tag: glühender Rand
-                d === selected && 'z-10 -translate-y-0.5 ring-2 ring-fg/90 shadow-[0_0_12px_rgb(var(--fg)/0.45),0_0_28px_rgb(var(--fg)/0.2)]',
+                d === selected && !drag && 'z-10 -translate-y-0.5 ring-2 ring-fg/90 shadow-[0_0_12px_rgb(var(--fg)/0.45),0_0_28px_rgb(var(--fg)/0.2)]',
+                // Verschieben: gezogener Tag hebt sich ab, Ziel leuchtet blau
+                drag?.from === d && 'z-10 scale-110 opacity-60 ring-2 ring-accent',
+                drag && drag.over === d && drag.from !== d && (past ? 'ring-2 ring-rec-red/70' : 'z-10 -translate-y-1 scale-105 ring-2 ring-accent shadow-[0_0_18px_rgb(var(--accent)/0.6)]'),
               )}
             >
               <span className={cn('text-[11px] font-medium', look === 'open' ? 'text-muted' : 'text-fg')}>{isToday ? 'Heute' : WEEKDAYS_SHORT[weekdayOf(d)]}</span>
@@ -1065,6 +1155,8 @@ export function WeeklyNeed({ plan }: { plan: Plan }) {
   const data = s as unknown as AppData;
   const { states } = useMuscleStates();
   const [open, setOpen] = useState<MuscleId | null>(null);
+  // Tipp auf die Figur → Kurzinfo mit „Jetzt trainieren“; Tipp auf die Liste → Details aufklappen
+  const [quick, setQuick] = useState<MuscleId | null>(null);
   const spw = plan.spw; // gemeinsames Wochenziel für alle Ansichten
   const today = dateKey();
   const rows = s.profile.priorities
@@ -1097,11 +1189,12 @@ export function WeeklyNeed({ plan }: { plan: Plan }) {
           {reached} erreicht · {covered} geplant · {rows.length - reached - covered} offen
         </span>
       </div>
-      <p className="mb-4 text-[12px] text-muted">Sätze pro Muskel in den letzten 7 Tagen plus die geplanten Einheiten – gemessen an deinem Wochenziel.</p>
+      <p className="mb-4 text-[12px] text-muted">Sätze pro Muskel in den letzten 7 Tagen plus die geplanten Einheiten – gemessen an deinem Wochenziel. Muskel in der Figur antippen für Erholung, letzte Übung und „Jetzt trainieren“.</p>
       <div className="card mb-3 flex flex-col gap-3 p-3">
         <FigureFrame>
-          <MuscleFigure fills={fills} selected={open ?? undefined} onSelect={(m) => setOpen(open === m ? null : m)} className="w-full" />
+          <MuscleFigure fills={fills} selected={quick ?? open ?? undefined} onSelect={(m) => setQuick(m)} className="w-full" />
         </FigureFrame>
+        <MuscleQuick muscle={quick} onClose={() => setQuick(null)} />
         <div className="flex items-end justify-between gap-3 px-1">
           <div className="flex gap-5">
             <div>

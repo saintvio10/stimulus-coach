@@ -54,6 +54,8 @@ export interface ExerciseCompare {
   weightUp: number | null;
   /** Verlauf der Kennzahl über die letzten Einheiten (alt → heute) */
   history: number[];
+  /** dieselben Punkte mit Datum und bestem Satz (für das Verlaufsdiagramm) */
+  historyPts: { date: string; value: number; best: { weight: number; reps: number } }[];
   /** seit der ersten Aufzeichnung */
   first: { date: string; pct: number } | null;
   /** alle Sätze heute und in der Vergleichseinheit (Gewicht × Wdh.) – zeigt, was genau verglichen wurde */
@@ -117,6 +119,7 @@ export function exerciseComparison(session: Session, history: Session[], exercis
       trend,
       weightUp,
       history: [...past.slice(-7).map((x) => x.m.value), cur.value],
+      historyPts: [...past.slice(-7).map((x) => ({ date: x.s.date, value: x.m.value, best: x.m.best })), { date: session.date, value: cur.value, best: cur.best }],
       first: firstP && past.length >= 2 ? { date: firstP.s.date, pct: (cur.value / firstP.m.value - 1) * 100 } : null,
       sets: simple(doneSets),
       prevSets: simple(lastSets),
@@ -342,7 +345,7 @@ export interface WeekReview {
   focus: string[];
 }
 
-const weekSets = (data: AppData, start: string) => {
+export const weekSets = (data: AppData, start: string) => {
   const end = addDays(start, 6);
   const ss = data.sessions.filter((s) => s.status === 'done' && s.date >= start && s.date <= end);
   const exMap = new Map(data.exercises.map((e) => [e.id, e]));
