@@ -105,7 +105,7 @@ export default function StatsPage() {
           <Card>
             <SectionTitle>
               <span className="inline-flex items-center gap-1.5">
-                <Trophy size={15} className="text-rec-yellow" /> Rekorde & Fortschritt
+                <Trophy size={15} className="text-gold" /> Rekorde & Fortschritt
               </span>
             </SectionTitle>
             <div className="divide-y divide-line/[0.06]">

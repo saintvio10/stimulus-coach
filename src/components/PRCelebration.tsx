@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { Trophy } from 'lucide-react';
 import { usePRCelebration } from '../lib/hooks';
 
-const COLORS = ['#ffd166', '#3ddc97', '#7c8cff', '#ff8fab', '#ffffff', '#ffb347'];
+const COLORS = ['#e6b85a', '#fbe7a6', '#3ddc97', '#7c8cff', '#ff8fab', '#ffffff', '#ffb347'];
 
 /** Konfetti + Pokal, sobald ein Satz ein Rekord ist (≈ 2,8 s, antippen schließt) */
 export function PRCelebration() {
@@ -38,7 +38,7 @@ export function PRCelebration() {
       <style>{`
         @keyframes pr-fall { 0% { transform: translate3d(0,-20px,0) rotate(0deg); opacity: 1 } 100% { transform: translate3d(var(--dx),105vh,0) rotate(var(--rot)); opacity: .9 } }
         @keyframes pr-pop { 0% { transform: scale(.4); opacity: 0 } 55% { transform: scale(1.08); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
-        @keyframes pr-glow { 0%,100% { box-shadow: 0 0 30px rgba(255,209,102,.45) } 50% { box-shadow: 0 0 60px rgba(255,209,102,.8) } }
+        @keyframes pr-glow { 0%,100% { box-shadow: 0 0 30px rgba(226,182,90,.45) } 50% { box-shadow: 0 0 60px rgba(226,182,90,.8) } }
       `}</style>
       <div className="absolute inset-0 bg-black/35 backdrop-blur-[2px]" />
       {pieces.map((p, i) => (
@@ -58,12 +58,12 @@ export function PRCelebration() {
         />
       ))}
       <div className="absolute inset-x-0 top-[22%] flex justify-center px-6">
-        <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-[28px] bg-[#1c1a12]/95 px-6 py-6 text-center text-white ring-1 ring-[#ffd166]/40" style={{ animation: 'pr-pop .45s cubic-bezier(.2,.9,.3,1.2) both, pr-glow 1.4s ease-in-out .4s infinite' }}>
-          <div className="grid h-16 w-16 place-items-center rounded-full bg-[#ffd166] text-black shadow-[0_0_34px_rgba(255,209,102,.8)]">
+        <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-[28px] bg-[#1b1710]/95 px-6 py-6 text-center text-white ring-1 ring-gold/45" style={{ animation: 'pr-pop .45s cubic-bezier(.2,.9,.3,1.2) both, pr-glow 1.4s ease-in-out .4s infinite' }}>
+          <div className="grid h-16 w-16 place-items-center gold-bg rounded-full text-[#3a2a08] shadow-[0_0_34px_rgba(226,182,90,.75)]">
             <Trophy size={32} strokeWidth={2.4} />
           </div>
           <div className="text-[26px] font-bold leading-tight">{pr.title}</div>
-          <div className="text-[14px] font-semibold text-[#ffd166]">{pr.exercise}</div>
+          <div className="gold-text text-[14px] font-semibold">{pr.exercise}</div>
           <div className="text-[14px] text-white/75">{pr.sub}</div>
         </div>
       </div>

@@ -54,7 +54,7 @@ function WorkoutRow({ s, onOpen }: { s: Session; onOpen: () => void }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <span className="truncate text-[15px] font-semibold">{s.title.split(' (')[0]}</span>
-          {sum.prs > 0 && <Trophy size={14} className="shrink-0 text-rec-yellow" aria-label={`${sum.prs} Rekorde`} />}
+          {sum.prs > 0 && <Trophy size={14} className="shrink-0 text-gold" aria-label={`${sum.prs} Rekorde`} />}
         </div>
         <div className="tnum truncate text-[12px] text-muted">{whenText(s.date, sum.start, sum.end)}</div>
         <div className="tnum mt-0.5 truncate text-[12.5px] text-fg/80">

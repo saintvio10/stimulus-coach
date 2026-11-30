@@ -781,7 +781,7 @@ function ExerciseCard({
                   )}
                   {st.done && (
                     <div className="tnum pl-[2.25rem] text-[11.5px] text-muted">
-                      {prIds.has(st.id) && <span className="mr-1.5 font-semibold text-rec-yellow">🏆 Rekord</span>}
+                      {prIds.has(st.id) && <span className="gold-text mr-1.5 font-semibold">🏆 Rekord</span>}
                       {(st.reps ?? 0) >= se.repMax && <span className="mr-1.5 font-semibold text-rec-green">✓ oberes Ende</span>}
                       {ex.unilateral && st.repsL != null && st.repsR != null && `Links ${st.repsL} · Rechts ${st.repsR} · `}
                       <span className={cn(st.rir != null && st.rir <= se.targetRir + 1 && 'font-semibold text-rec-green')}>RIR {st.rir ?? '–'}</span>

@@ -1479,7 +1479,7 @@ function DoneToday({ session, nextPlanned, onNext }: { session: Session; nextPla
       </div>
       {(st.bestGain || (session.prs?.length ?? 0) > 0) && (
         <div className="flex items-center gap-2 rounded-2xl bg-rec-green/10 px-3 py-2.5 text-[13px] ring-1 ring-rec-green/20">
-          {(session.prs?.length ?? 0) > 0 ? <Trophy size={15} className="shrink-0 text-rec-yellow" /> : <TrendingUp size={15} className="shrink-0 text-rec-green" />}
+          {(session.prs?.length ?? 0) > 0 ? <Trophy size={15} className="shrink-0 text-gold" /> : <TrendingUp size={15} className="shrink-0 text-rec-green" />}
           <span className="min-w-0">
             {(session.prs?.length ?? 0) > 0
               ? `${session.prs!.length} neue${session.prs!.length === 1 ? 'r' : ''} Rekord${session.prs!.length === 1 ? '' : 'e'}`

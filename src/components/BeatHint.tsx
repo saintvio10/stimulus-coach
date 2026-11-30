@@ -33,7 +33,7 @@ export function BeatHint({ info, reps, dark, className }: { info: BeatInfo; reps
       data-beat={beat ? 'yes' : 'no'}
     >
       {beat ? (
-        isPr ? <Trophy size={14} className="mt-px shrink-0 text-rec-yellow" /> : <Check size={14} className="mt-px shrink-0" />
+        isPr ? <Trophy size={14} className="mt-px shrink-0 text-gold" /> : <Check size={14} className="mt-px shrink-0" />
       ) : (
         <Target size={14} className="mt-px shrink-0 text-accent" />
       )}

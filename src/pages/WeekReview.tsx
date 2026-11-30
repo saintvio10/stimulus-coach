@@ -127,13 +127,13 @@ export default function WeekReviewPage() {
             <Card>
               <SectionTitle>
                 <span className="inline-flex items-center gap-1.5">
-                  <Trophy size={15} className="text-rec-yellow" /> Highlights
+                  <Trophy size={15} className="text-gold" /> Highlights
                 </span>
               </SectionTitle>
               <ul className="flex flex-col gap-2 text-[13.5px]">
                 {r.prs.slice(0, 5).map((p) => (
                   <li key={p} className="flex gap-2">
-                    <Trophy size={14} className="mt-0.5 shrink-0 text-rec-yellow" /> {p}
+                    <Trophy size={14} className="mt-0.5 shrink-0 text-gold" /> {p}
                   </li>
                 ))}
                 {r.gains.map((g) => (

@@ -514,7 +514,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
                 key={i}
                 className={cn(
                   'flex animate-fade-up items-start gap-3 rounded-2xl px-3.5 py-3 text-[14px] leading-snug ring-1',
-                  h.tone === 'gold' ? 'bg-rec-yellow/10 text-rec-yellow ring-rec-yellow/25' : h.tone === 'green' ? 'bg-rec-green/10 text-white ring-rec-green/25' : 'bg-white/[0.05] text-white/85 ring-white/[0.06]',
+                  h.tone === 'gold' ? 'bg-gold/10 text-gold ring-gold/30' : h.tone === 'green' ? 'bg-rec-green/10 text-white ring-rec-green/25' : 'bg-white/[0.05] text-white/85 ring-white/[0.06]',
                 )}
                 style={{ animationDelay: `${500 + i * 80}ms` }}
               >

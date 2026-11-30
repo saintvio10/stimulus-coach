@@ -11,6 +11,7 @@ export default {
         fg: 'rgb(var(--fg) / <alpha-value>)',
         muted: 'rgb(var(--muted) / <alpha-value>)',
         accent: 'rgb(var(--accent) / <alpha-value>)',
+        gold: 'rgb(var(--gold) / <alpha-value>)',
         rec: {
           gray: 'rgb(var(--rec-gray) / <alpha-value>)',
           green: 'rgb(var(--rec-green) / <alpha-value>)',

@@ -143,7 +143,7 @@ export default function Dashboard() {
         <Card>
           <SectionTitle>
             <span className="flex items-center gap-2">
-              <Trophy size={16} className="text-rec-yellow" /> Persönliche Rekorde
+              <Trophy size={16} className="text-gold" /> Persönliche Rekorde
             </span>
           </SectionTitle>
           {prs.length ? (

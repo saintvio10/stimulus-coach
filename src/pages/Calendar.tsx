@@ -259,7 +259,7 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
                 </li>
               ))}
             </ul>
-            {x.prs && x.prs.length > 0 && <div className="mt-2 text-[12px] text-rec-yellow">{x.prs.join(' · ')}</div>}
+            {x.prs && x.prs.length > 0 && <div className="mt-2 text-[12px] text-gold">{x.prs.join(' · ')}</div>}
           </div>
         ))}
         {!planned && !sessions.length && <p className="text-[13px] text-muted">Kein Training an diesem Tag.</p>}

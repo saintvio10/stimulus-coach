@@ -80,7 +80,7 @@ export function ScrubChart({
         <span className={cn('min-w-0 truncate', muted)}>
           <span className={cn('font-semibold', dark ? 'text-white' : 'text-fg')}>{cur.label}</span>
           {cur.detail ? ` · ${cur.detail}` : ''}
-          {cur.pr && <span className="ml-1 font-semibold text-rec-yellow">🏆 Rekord</span>}
+          {cur.pr && <span className="gold-text ml-1 font-semibold">🏆 Rekord</span>}
         </span>
         <span className="tnum shrink-0">
           <span className={cn('font-semibold', dark ? 'text-white' : 'text-fg')}>
@@ -121,7 +121,7 @@ export function ScrubChart({
           <polygon points={`${xs[0]},${H} ${xs.map((x, i) => `${x},${ys[i]}`).join(' ')} ${xs[xs.length - 1]},${H}`} fill={`url(#${gid})`} />
           <polyline points={xs.map((x, i) => `${x},${ys[i]}`).join(' ')} fill="none" stroke={col} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {points.map((p, i) =>
-            p.pr ? <circle key={i} cx={xs[i]} cy={ys[i]} r={3.2} fill="rgb(var(--rec-yellow))" /> : <circle key={i} cx={xs[i]} cy={ys[i]} r={1.8} fill={col} opacity={0.6} />,
+            p.pr ? <circle key={i} cx={xs[i]} cy={ys[i]} r={3.2} fill="rgb(var(--gold))" /> : <circle key={i} cx={xs[i]} cy={ys[i]} r={1.8} fill={col} opacity={0.6} />,
           )}
           <line x1={xs[idx]} x2={xs[idx]} y1={2} y2={H} stroke={dark ? 'rgba(255,255,255,0.35)' : 'rgb(var(--line) / 0.3)'} strokeDasharray="3 3" />
           <circle cx={xs[idx]} cy={ys[idx]} r={5.5} fill={col} stroke={dark ? '#111' : 'rgb(var(--bg))'} strokeWidth={2} />

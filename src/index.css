@@ -16,6 +16,8 @@
   --rec-yellow: 245 213 71;
   --rec-orange: 255 159 67;
   --rec-red: 255 92 92;
+  /* Gold für Rekorde & Trophäen (warmes Metallgold statt Signalgelb) */
+  --gold: 226 182 90;
   --hl: 255 112 67;
   color-scheme: dark;
 }
@@ -88,4 +90,11 @@ input[type=number] { -moz-appearance: textfield; }
 .animate-ex-done { animation: ex-done 1.3s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   .animate-set-done, .animate-ex-done { animation: none; }
+}
+
+/* Metallisches Gold: Verlauf für Flächen und Text (Rekorde, Trophäen) */
+.gold-bg { background: linear-gradient(135deg, #fbe7a6 0%, #e6b85a 38%, #c28c2c 68%, #f1cf7a 100%); }
+.gold-text {
+  background: linear-gradient(135deg, #fbe7a6 0%, #e6b85a 40%, #c99532 70%, #f3d27e 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
 }
