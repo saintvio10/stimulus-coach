@@ -63,5 +63,42 @@ if (tiedPairs.length) {
   if (a1 && a2) ok(a1 === 'x' && a2 === 'y', `gleichrangige Übungen folgen ihrer Position beim letzten Mal (${x}/${y}: ${a1}, ${a2})`);
   else console.log('  (Paar in keiner gemeinsamen Einheit – übersprungen)');
 } else console.log('  (kein gleichrangiges Paar in dieser Einheit – Stabilitätsprüfung übersprungen)');
+// Einstellungen gehen vor: „Mehrgelenksübungen zuerst“ – egal, wo sie beim letzten Mal standen
+{
+  const dc = { ...base, settings: { ...base.settings, orderMode: 'compound' as const } };
+  const pc = buildPlan(dc, now).sessions.filter((q) => !q.rest && q.exercises.length >= 3);
+  let bad = 0;
+  for (const q of pc) {
+    const l = q.exercises.map((e) => exById.get(e.exerciseId)!);
+    const firstIso = l.findIndex((e) => !e.compound && !['abs', 'calves'].includes(e.primary));
+    if (firstIso >= 0 && l.slice(firstIso).some((e) => e.compound)) bad++;
+  }
+  ok(bad === 0, `Einstellung „Mehrgelenksübungen zuerst“ wird eingehalten (${pc.length} Einheiten, ${bad} Verstöße)`);
+}
+// Schalter „Reihenfolge stabil halten“ aus → Position vom letzten Mal spielt keine Rolle
+if (tiedPairs.length) {
+  const [x, y] = tiedPairs[0];
+  const flip = (first: string) => {
+    const sessions = base.sessions.map((q) => structuredClone(q));
+    for (const id of [x, y]) {
+      const q = [...sessions].filter((z) => z.status === 'done' && z.exercises.some((e) => e.exerciseId === id && e.sets.some((k) => k.done))).sort((a, b) => b.startedAt - a.startedAt)[0];
+      if (!q) continue;
+      const e = q.exercises.filter((z) => z.exerciseId === id);
+      const r = q.exercises.filter((z) => z.exerciseId !== id);
+      q.exercises = id === first ? [...e, ...r] : [...r, ...e];
+    }
+    return { ...base, sessions, settings: { ...base.settings, stableOrder: false } };
+  };
+  const ord = (d: AppData) => {
+    const q = buildPlan(d, now).sessions.find((z) => z.exercises.some((e) => e.exerciseId === x) && z.exercises.some((e) => e.exerciseId === y));
+    if (!q) return null;
+    const l = q.exercises.map((e) => e.exerciseId);
+    return l.indexOf(x) < l.indexOf(y) ? 'x' : 'y';
+  };
+  const o1 = ord(flip(x)),
+    o2 = ord(flip(y));
+  if (o1 && o2) ok(o1 === o2, `Schalter aus: Reihenfolge unabhängig von der letzten Position (${o1}, ${o2})`);
+}
+
 console.log(fails ? `\n${fails} Fehler` : '\nAlle Reihenfolge-Tests bestanden');
 if (fails) (globalThis as { process?: { exit: (n: number) => void } }).process?.exit(1);

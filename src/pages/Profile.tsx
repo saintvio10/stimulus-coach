@@ -136,6 +136,9 @@ export default function ProfilePage() {
           <Row label="Supersätze bei wenig Zeit (≤ 50 min)" hint="Bizeps/Trizeps und seitliche/hintere Schulter im Wechsel">
             <Switch id="s-ss" checked={st.autoSuperset} onChange={(v) => setS({ autoSuperset: v })} label="Supersätze" />
           </Row>
+          <Row label="Reihenfolge stabil halten" hint="Übungen mit gleichem Rang bleiben an ähnlicher Stelle wie beim letzten Mal – „letztes Mal“-Vergleiche werden fairer. Prioritäten und die gewählte Reihenfolge gehen immer vor.">
+            <Switch id="s-stable" checked={st.stableOrder !== false} onChange={(v) => setS({ stableOrder: v })} label="Reihenfolge stabil halten" />
+          </Row>
           <Row label="Beim Eintragen MV vorauswählen" hint="Sonst ist der Ziel-RIR vorausgewählt. Eine nicht angetippte Vorauswahl gilt nicht als bestätigt (zählt nicht für die Stilerkennung).">
             <Switch id="s-mv" checked={st.defaultMv !== false} onChange={(v) => setS({ defaultMv: v })} label="MV vorauswählen" />
           </Row>

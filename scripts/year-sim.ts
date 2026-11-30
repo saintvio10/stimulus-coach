@@ -9,7 +9,7 @@
 //  • Körpergewicht aus Energiebilanz + Wasser-Rauschen der Waage
 // Die App sieht – wie im echten Leben – nur die protokollierten Sätze, Check-ins und Gewichte.
 import { migrate } from '../src/lib/store';
-import { buildPlan, type PlannedSession } from '../src/engine/planner';
+import { buildPlan, ORDER_TUNING, type PlannedSession } from '../src/engine/planner';
 import { liveAdjust } from '../src/engine/liveAdjust';
 import { restAfterSet } from '../src/engine/rest';
 import { setPR } from '../src/engine/prs';
@@ -18,6 +18,9 @@ import { calorieAdvice } from '../src/engine/stats';
 import { MUSCLES } from '../src/lib/muscles';
 import type { AppData, Exercise, MuscleId, PriorityGroup, Session, SetLog } from '../src/lib/types';
 import { addDays, snapWeight, uid, weekdayOf } from '../src/lib/utils';
+const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+// A/B: Stabilitätszuschlag der Übungsreihenfolge abschalten
+if (env.SIM_NOSTAB === '1') ORDER_TUNING.stability = 0;
 
 type Style = 'honest' | 'failure' | 'prefill' | 'mixed';
 interface Profile {
@@ -193,6 +196,12 @@ function simulate(P: Profile, s0: number): Result {
     d.sessions.push(ses);
     let t = t0;
     const stimBy: Partial<Record<MuscleId, number>> = {};
+    // Vorermüdung innerhalb der Einheit (Reihenfolge-Effekt, Modell): frühere Übungen mit denselben Muskeln senken die
+    // Leistungsfähigkeit (bis −25 %), dazu leichte allgemeine Ermüdung je vorheriger Übung (bis −6 %).
+    // Grundlage: Studien zur Übungsreihenfolge (z. B. Simão et al. 2012) – später ausgeführte Übungen schaffen weniger Wdh.
+    const sessSets: Partial<Record<MuscleId, number>> = {};
+    let exBefore = 0;
+    const orderFat = env.SIM_NOORDERFAT !== '1';
     for (const se of ses.exercises) {
       const ex = exMap.get(se.exerciseId)!;
       const pe = p.exercises.find((x) => x.exerciseId === se.exerciseId)!;
@@ -205,7 +214,10 @@ function simulate(P: Profile, s0: number): Result {
       // Restermüdung des Muskels (Körpermodell)
       const pre = bodyFat(ex.primary, t);
       const chronic = Math.max(0, weekly(ex.primary, t) - P.mrv);
-      const fat = 1 - Math.min(0.15, 0.01 * pre) - Math.min(0.1, 0.01 * chronic);
+      const cs = (Object.entries(ex.muscles) as [MuscleId, number][]).filter(([, c]) => c >= 0.5);
+      const preSame = cs.reduce((a, [m, c]) => a + c * (sessSets[m] ?? 0), 0) / Math.max(1, cs.reduce((a, [, c]) => a + c, 0));
+      const preMult = orderFat ? 1 - Math.min(0.25, 0.025 * preSame) - Math.min(0.06, 0.01 * exBefore) : 1;
+      const fat = (1 - Math.min(0.15, 0.01 * pre) - Math.min(0.1, 0.01 * chronic)) * preMult;
       let carry = 0; // Ermüdung aus vorherigen Sätzen dieser Übung
       const realRirs: number[] = []; // wahre Nähe zum Versagen je Satz (Körpermodell)
       let prevRest = 999;
@@ -269,6 +281,8 @@ function simulate(P: Profile, s0: number): Result {
       }
       t += (ex.compound ? 2 : 1) * 60_000;
       const n = se.sets.filter((x) => x.done).length;
+      for (const [m, c] of Object.entries(ex.muscles) as [MuscleId, number][]) if (c >= 0.5) sessSets[m] = (sessSets[m] ?? 0) + c * n;
+      exBefore++;
       totalSets += n;
       for (const [m, c] of Object.entries(ex.muscles) as [MuscleId, number][]) if (c >= 0.5) load.push({ t, m, sets: c * n });
       // Kraft: wächst mit harten Sätzen, gebremst durch Ermüdung/Überlastung

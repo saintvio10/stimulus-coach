@@ -328,6 +328,8 @@ export interface Settings {
   vibrate: boolean;
   /** Vorauswahl beim Eintragen eines Satzes: MV (Muskelversagen) statt Ziel-RIR – nicht angetippt zählt sie nicht als bestätigt */
   defaultMv?: boolean;
+  /** Reihenfolge stabil halten: gleichrangige Übungen bleiben an ähnlicher Stelle wie beim letzten Mal (Standard an) */
+  stableOrder?: boolean;
   notifications: boolean;
   nutritionEnabled: boolean;
   onboarded: boolean;

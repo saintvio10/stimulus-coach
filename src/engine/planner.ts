@@ -247,6 +247,9 @@ interface BuildOpts {
 
 export type HomeMode = 'bw' | 'weights';
 
+/** Stabilitätszuschlag der Reihenfolge (für Simulationen veränderbar; im Profil abschaltbar) */
+export const ORDER_TUNING = { stability: 0.04 };
+
 export function buildSession(o: BuildOpts): PlannedSession {
   const { data, at, templateId } = o;
   const tpl = TEMPLATES[templateId];
@@ -655,7 +658,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
       if (!lastPos.has(e.exerciseId)) lastPos.set(e.exerciseId, doneEx.length > 1 ? i / (doneEx.length - 1) : 0.5);
     });
   }
-  const STABILITY = 0.04;
+  const STABILITY = data.settings.stableOrder === false ? 0 : ORDER_TUNING.stability;
   const orderKey = (p: PlannedExercise) => {
     const ex = exById.get(p.exerciseId)!;
     const pw = priorityWeight(ex.primary, data.profile);
