@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { BarChart3, Check, Clock, Dumbbell, Flame, Hourglass, Layers, Minus, Repeat2, TrendingDown, TrendingUp, Trophy, X } from 'lucide-react';
 import { useStore } from '../lib/store';
+import { useSwipeDismiss } from '../lib/swipeDismiss';
 import { useRouter } from '../lib/hooks';
 import type { MuscleId, Session } from '../lib/types';
 import { MUSCLE } from '../lib/muscles';
@@ -239,10 +240,12 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
         ),
     });
 
+  // Nach unten wischen schließt die Auswertung (nur wenn ganz nach oben gescrollt)
+  const swipe = useSwipeDismiss(onClose, { selfScroll: true });
   const title = review ? session.title.split(' (')[0] : records.length ? 'Neue Rekorde!' : ratio >= 0.999 ? 'Training geschafft!' : 'Gut gemacht!';
 
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-black text-white" role="dialog" aria-modal="true" aria-label="Trainingsabschluss">
+    <div ref={swipe.ref} style={swipe.style} className="fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-black text-white" role="dialog" aria-modal="true" aria-label="Trainingsabschluss">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(60%_55%_at_50%_20%,rgba(61,220,151,0.28),transparent_70%)]" />
       <div className="relative mx-auto flex min-h-full max-w-md flex-col gap-5 px-5 pb-[calc(env(safe-area-inset-bottom,0px)+24px)] pt-[calc(env(safe-area-inset-top,0px)+16px)]">
         <div className="flex justify-end">

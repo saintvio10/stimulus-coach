@@ -1,5 +1,6 @@
-import { forwardRef, useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useSwipeDismiss } from '../lib/swipeDismiss';
 import { X } from 'lucide-react';
 import { cn } from '../lib/utils';
 import type { RecoveryColor } from '../lib/muscles';
@@ -187,26 +188,33 @@ export function Sheet({
     };
   }, [open, onClose]);
   if (!open) return null;
-  return createPortal(
+  return createPortal(<SheetBody onClose={onClose} title={title} footer={footer} wide={wide}>{children}</SheetBody>, document.body);
+}
+
+/** Inhalt des Sheets – eigene Komponente, damit „nach unten wischen“ erst mit dem geöffneten Fenster startet */
+function SheetBody({ onClose, title, children, footer, wide }: { onClose: () => void; title?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const swipe = useSwipeDismiss(onClose, { scrollRef });
+  return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div
-        className={cn(
-          'relative flex max-h-[92vh] w-full animate-sheet-up flex-col rounded-t-[1.5rem] border border-line/10 bg-surface sm:animate-fade-up sm:rounded-[1.5rem]',
-          wide ? 'sm:max-w-2xl' : 'sm:max-w-lg',
-        )}
-      >
-        <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
-          <div className="min-w-0 text-[17px] font-semibold">{title}</div>
-          <Button size="icon" variant="ghost" onClick={onClose} aria-label="Schließen">
-            <X size={18} />
-          </Button>
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" style={{ opacity: swipe.backdropOpacity, transition: swipe.dragging ? 'none' : 'opacity .24s' }} onClick={onClose} />
+      <div ref={swipe.ref} style={swipe.style} className={cn('relative flex w-full justify-center', wide ? 'sm:max-w-2xl' : 'sm:max-w-lg')}>
+        <div className="relative flex max-h-[92vh] w-full animate-sheet-up flex-col rounded-t-[1.5rem] border border-line/10 bg-surface sm:animate-fade-up sm:rounded-[1.5rem]">
+          {/* Griff: zeigt, dass man das Fenster nach unten wegwischen kann */}
+          <div className="flex justify-center pt-2 sm:hidden" aria-hidden>
+            <div className="h-[5px] w-9 rounded-full bg-line/25" />
+          </div>
+          <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-2 sm:pt-4">
+            <div className="min-w-0 text-[17px] font-semibold">{title}</div>
+            <Button size="icon" variant="ghost" onClick={onClose} aria-label="Schließen">
+              <X size={18} />
+            </Button>
+          </div>
+          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
+          {footer && <div className="safe-b border-t border-line/10 px-5 py-3">{footer}</div>}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
-        {footer && <div className="safe-b border-t border-line/10 px-5 py-3">{footer}</div>}
       </div>
-    </div>,
-    document.body,
+    </div>
   );
 }
 
