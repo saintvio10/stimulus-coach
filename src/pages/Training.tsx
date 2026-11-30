@@ -624,6 +624,12 @@ function ExerciseCard({
               {rec != null && rec > 0 ? `${fmtNum(se.sets.find((x) => !x.done)?.weight ?? rec)} kg${loadHint(ex) ? ` ${loadHint(ex)}` : ''}` : ex.equipment === 'bodyweight' ? 'Körpergewicht' : 'Gewicht wählen'} × {se.sets.find((x) => !x.done)?.reps ?? advice.repTarget}+ Wdh. pro Satz ·
               {` ${se.targetRir} Wdh. Reserve`}
               {ex.unilateral ? ' · je Seite' : ''}
+              {advice.increaseRule && (
+                <div className="mt-1 text-muted">
+                  <span className="font-semibold text-fg">Erhöhen: </span>
+                  {advice.increaseRule}
+                </div>
+              )}
             </div>
           </div>
           {/* Sätze – für iPhone: große Stepper */}
@@ -989,12 +995,6 @@ function ExerciseCard({
               <ChevronDown size={16} className="text-muted transition group-open:rotate-180" />
             </summary>
             <div className="flex flex-col gap-3 px-3 pb-3">
-            {advice.increaseRule && (
-              <div className="rounded-xl bg-raised px-3 py-2 text-[12.5px] text-muted">
-                <span className="font-semibold text-fg">Erhöhen: </span>
-                {advice.increaseRule}
-              </div>
-            )}
           <div className="flex flex-col gap-1 text-[12.5px] text-muted">
             <span>
               Ziel-RIR {se.targetRir}{last ? '' : ' · Erstes Mal – Gewicht frei wählen'}
