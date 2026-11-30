@@ -130,6 +130,8 @@ export const beatsLast = (last: { w: number; reps: number }, w: number, reps: nu
 };
 
 export interface BeatInfo {
+  /** Gewicht, für das das Ziel gilt */
+  w: number;
   last: { w: number; reps: number; date: string; same: boolean };
   /** Wdh. bei diesem Gewicht, um das letzte Mal zu übertreffen */
   need: number | null;
@@ -149,7 +151,7 @@ export function beatInfo(ex: Exercise, k: number, prior: Session[], history: Ses
       pr = r;
       break;
     }
-  return { last, need: need != null && need <= 40 ? need : null, pr };
+  return { w, last, need: need != null && need <= 40 ? need : null, pr };
 }
 
 export interface SetFeedback {
@@ -196,7 +198,7 @@ export function setFeedback(
   // Letztes Mal geschlagen (gleicher Satz) → Belohnung, auch wenn der Satz über dem Zielbereich lag
   const ref = lastSetFor(ex, k, prior);
   const beat = !!ref && ref.reps > 0 && beatsLast(ref, done.w, r);
-  if (beat) (tone = 'great'), (title = r > se.repMax ? 'Letztes Mal geschlagen – Gewicht kann hoch' : 'Letztes Mal geschlagen!');
+  if (beat) (tone = 'great'), (title = r > se.repMax ? 'Stärker als letztes Mal – Gewicht kann hoch' : 'Stärker als letztes Mal!');
   let hint: string | undefined;
   if (done.rir != null && done.rir >= 3 && tone !== 'low') hint = `Noch ${done.rir} Wdh. im Tank – nächster Satz näher ans Versagen`;
   else if (tone === 'low' && k > 0) hint = 'Ermüdung in späteren Sätzen ist normal';

@@ -1,19 +1,28 @@
-import { Target, Trophy } from 'lucide-react';
+import { Check, Target, Trophy } from 'lucide-react';
 import type { BeatInfo } from '../engine/verdict';
 import { cn, fmtNum } from '../lib/utils';
 
 const setTxt = (w: number, r: number) => (w > 0 ? `${fmtNum(w)} kg × ${r}` : `${r} Wdh.`);
 
 /**
- * Ziel vor dem Satz: „11 Wdh. schlagen das letzte Mal“ (+ ab wann es ein Rekord wäre).
- * Erreicht die eingetragene Wdh.-Zahl das Ziel, wird der Hinweis grün – man sieht schon vor dem Abhaken, dass es reicht.
+ * Ziel vor dem Satz: „Schaffst du 10 Wdh., bist du stärker als letztes Mal“ (+ ab wann es ein Rekord wäre).
+ * Reichen die eingetragenen Wdh., wird der Hinweis grün – man sieht schon vor dem Abhaken, dass es reicht.
  */
 export function BeatHint({ info, reps, dark, className }: { info: BeatInfo; reps: number | null; dark?: boolean; className?: string }) {
-  const { last, need, pr } = info;
+  const { w, last, need, pr } = info;
   const beat = need != null && reps != null && reps >= need;
   const isPr = pr != null && reps != null && reps >= pr;
-  const muted = dark ? 'text-white/55' : 'text-muted';
-  const prTxt = pr == null ? null : pr === 1 ? 'Höchstgewicht = Rekord' : need != null && pr <= need ? 'zugleich Rekord' : `${pr} = Rekord`;
+  const strong = dark ? 'text-white' : 'text-fg';
+  const muted = beat ? 'text-rec-green/75' : dark ? 'text-white/55' : 'text-muted';
+  const extra = beat
+    ? null
+    : pr === 1
+      ? `${fmtNum(w)} kg sind dein neues Höchstgewicht 🏆`
+      : pr != null && need != null && pr > need
+        ? `ab ${pr} Wdh. neuer Rekord`
+        : pr != null && need != null && pr <= need
+          ? 'das wäre zugleich ein neuer Rekord'
+          : null;
   return (
     <div
       className={cn(
@@ -23,23 +32,28 @@ export function BeatHint({ info, reps, dark, className }: { info: BeatInfo; reps
       )}
       data-beat={beat ? 'yes' : 'no'}
     >
-      {isPr ? <Trophy size={14} className="mt-px shrink-0 text-rec-yellow" /> : <Target size={14} className={cn('mt-px shrink-0', beat ? 'text-rec-green' : 'text-accent')} />}
-      <span className="tnum min-w-0">
-        {beat ? (
-          <b className="font-semibold">{isPr ? 'Damit schlägst du das letzte Mal – und stellst einen Rekord auf' : 'Damit schlägst du das letzte Mal'}</b>
-        ) : need != null ? (
-          <>
-            <b className={cn('font-semibold', !dark && 'text-fg')}>{need} Wdh.</b> schlagen das letzte Mal
-          </>
-        ) : (
-          <>Leichter als zuletzt – Ziel: sauber im Wdh.-Bereich</>
-        )}
-        <span className={cn(beat ? 'text-rec-green/75' : muted)}>
-          {' '}
-          · zuletzt {setTxt(last.w, last.reps)}
-          {!beat && prTxt ? ` · ${prTxt}` : ''}
-        </span>
-      </span>
+      {beat ? (
+        isPr ? <Trophy size={14} className="mt-px shrink-0 text-rec-yellow" /> : <Check size={14} className="mt-px shrink-0" />
+      ) : (
+        <Target size={14} className="mt-px shrink-0 text-accent" />
+      )}
+      <div className="tnum min-w-0">
+        <div>
+          {beat ? (
+            <b className="font-semibold">{isPr ? 'Stärker als letztes Mal – neuer Rekord!' : 'Stärker als letztes Mal'}</b>
+          ) : need != null ? (
+            <>
+              Schaffst du <b className={cn('font-semibold', strong)}>{need} Wdh.</b>, bist du stärker als letztes Mal
+            </>
+          ) : (
+            <>Leichter als letztes Mal – sauber im Wdh.-Bereich bleiben</>
+          )}
+        </div>
+        <div className={muted}>
+          Letztes Mal: {setTxt(last.w, last.reps)}
+          {extra ? ` · ${extra}` : ''}
+        </div>
+      </div>
     </div>
   );
 }

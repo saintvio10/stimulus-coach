@@ -65,7 +65,7 @@ b = beatInfo(ex, 0, earlier, hist, today, 82.5)!;
 ok(b.pr === 1, 'mehr Gewicht als je zuvor → jeder Satz ist ein Rekord');
 ok(beatInfo(ex, 0, [], hist, today, 80) === null, 'erstes Mal: kein Ziel');
 const fb = setFeedback(ex, today.exercises[0], 0, { w: 80, reps: 11, rir: 2 }, earlier, 10);
-ok(!!fb.beat && fb.title === 'Letztes Mal geschlagen!', `Feedback nach dem Satz: „${fb.title}“`);
+ok(!!fb.beat && fb.title === 'Stärker als letztes Mal!', `Feedback nach dem Satz: „${fb.title}“`);
 const fb2 = setFeedback(ex, today.exercises[0], 0, { w: 80, reps: 10, rir: 2 }, earlier, 10);
 ok(!fb2.beat, `Gleichstand → keine Feier („${fb2.title}“)`);
 const fb3 = setFeedback(ex, today.exercises[0], 0, { w: 80, reps: 14, rir: 2 }, earlier, 10);
