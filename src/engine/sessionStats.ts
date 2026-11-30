@@ -49,7 +49,13 @@ export interface ExerciseCompare {
    * Bewertung: up/down/flat. Mehr Gewicht bei etwas weniger Wdh. ist normale Progression (Epley überschätzt hohe Wdh.) –
    * bis −5 % e1RM gilt das als Fortschritt („+2,5 kg“).
    */
-  trend: 'up' | 'down' | 'flat' | 'new';
+  trend: 'up' | 'down' | 'flat' | 'new' | 'na';
+  /** Vergleichsbasis: bester Satz (ähnliches Gewicht), gleiches Gewicht in beiden Einheiten, oder nicht vergleichbar */
+  basis: 'best' | 'sameWeight' | 'none';
+  /** Vergleich am gleichen Gewicht (wenn die besten Sätze zu verschieden waren) */
+  sameWeight: { weight: number; reps: number; prevReps: number } | null;
+  /** Einschränkungen der Vergleichbarkeit (weniger Sätze, später in der Einheit, anderes Gewicht) – nie als Verschlechterung gewertet */
+  notes: string[];
   /** Gewichtsplus ggü. letztem Mal (kg), wenn der Fortschritt übers Gewicht kam */
   weightUp: number | null;
   /** Verlauf der Kennzahl über die letzten Einheiten (alt → heute) */
@@ -89,9 +95,10 @@ export function exerciseComparison(session: Session, history: Session[], exercis
     const metric = (sets: SetLog[]) => {
       const b = bestSet(sets);
       if (b) return { weighted: true, value: b.e, best: { weight: b.weight, reps: b.reps } };
+      // ohne Zusatzgewicht: bester Satz (Wdh.) – unabhängig davon, wie viele Sätze heute in die Zeit gepasst haben
       const reps = sets.filter((x) => x.done).map(repsMin);
       const top = Math.max(0, ...reps);
-      return top ? { weighted: false, value: reps.reduce((a, r) => a + r, 0), best: { weight: 0, reps: top } } : null;
+      return top ? { weighted: false, value: top, best: { weight: 0, reps: top } } : null;
     };
     const cur = metric(doneSets);
     if (!cur) continue;
@@ -103,10 +110,47 @@ export function exerciseComparison(session: Session, history: Session[], exercis
     const lastSets = last ? last.s.exercises.filter((e) => e.exerciseId === se.exerciseId).flatMap((e) => e.sets.filter((x) => x.done)) : [];
     const simple = (xs: SetLog[]) => xs.map((x) => ({ weight: x.weight ?? 0, reps: repsMin(x) }));
     const vol = (xs: SetLog[]) => xs.reduce((a, x) => a + (x.weight ?? 0) * repsMin(x), 0);
-    const pct = last ? (cur.value / last.m.value - 1) * 100 : null;
+    let pct = last ? (cur.value / last.m.value - 1) * 100 : null;
     const dw = last && cur.weighted ? cur.best.weight - last.m.best.weight : 0;
     const weightUp = dw > 0 && pct != null && pct > -5 ? dw : null;
-    const trend: ExerciseCompare['trend'] = pct == null ? 'new' : weightUp || pct >= 0.5 ? 'up' : pct <= -0.5 ? 'down' : 'flat';
+    // Faire Basis: Kraftschätzungen aus sehr unterschiedlichen Gewichten/Wdh.-Bereichen sind unzuverlässig (besonders bei
+    // kleinen Muskeln). Liegen die besten Sätze > 20 % auseinander und war heute leichter, wird am gleichen Gewicht
+    // verglichen – gibt es keins, gilt die Übung als „nicht direkt vergleichbar“ statt als schwächer.
+    let basis: ExerciseCompare['basis'] = 'best';
+    let sameWeight: ExerciseCompare['sameWeight'] = null;
+    if (last && cur.weighted && dw < 0 && Math.abs(dw) > 0.2 * last.m.best.weight) {
+      const top = (xs: SetLog[]) => {
+        const m = new Map<number, number>();
+        for (const x of xs) if (x.done && x.weight && repsMin(x)) m.set(x.weight, Math.max(m.get(x.weight) ?? 0, repsMin(x)));
+        return m;
+      };
+      const a = top(doneSets);
+      const b = top(lastSets);
+      const common = [...a.keys()].filter((w) => b.has(w)).sort((x, y) => y - x);
+      if (common.length) {
+        const w = common[0];
+        basis = 'sameWeight';
+        sameWeight = { weight: w, reps: a.get(w)!, prevReps: b.get(w)! };
+        pct = (perf(w, a.get(w)!) / perf(w, b.get(w)!) - 1) * 100;
+      } else {
+        basis = 'none';
+        pct = null;
+      }
+    }
+    const notes: string[] = [];
+    if (last) {
+      if (basis === 'none') notes.push(`anderes Gewicht als zuletzt (${fmtNum(cur.best.weight)} statt ${fmtNum(last.m.best.weight)} kg) – nicht direkt vergleichbar`);
+      if (basis === 'sameWeight') notes.push(`verglichen am gleichen Gewicht (${fmtNum(sameWeight!.weight)} kg), weil die schwersten Sätze zu verschieden waren`);
+      const nToday = doneSets.length;
+      const nLast = lastSets.length;
+      if (nToday < nLast) notes.push(`${nToday} statt ${nLast} Sätze – zählt nicht als schwächer (Vergleich über den besten Satz)`);
+      const pos = (s: Session) => s.exercises.filter((e) => e.sets.some((x) => x.done)).findIndex((e) => e.exerciseId === se.exerciseId);
+      const pNow = pos(session);
+      const pLast = pos(last.s);
+      if (pNow >= 0 && pLast >= 0 && pNow - pLast >= 2) notes.push(`heute als ${pNow + 1}. statt ${pLast + 1}. Übung – mehr Vorermüdung`);
+    }
+    const trend: ExerciseCompare['trend'] =
+      !last ? 'new' : basis === 'none' ? 'na' : (basis === 'best' && weightUp) || (pct ?? 0) >= 0.5 ? 'up' : (pct ?? 0) <= -0.5 ? 'down' : 'flat';
     out.push({
       id: se.exerciseId,
       name: exMap.get(se.exerciseId)?.name ?? se.exerciseId,
@@ -117,13 +161,17 @@ export function exerciseComparison(session: Session, history: Session[], exercis
       prevValue: last ? last.m.value : null,
       pct,
       trend,
-      weightUp,
+      weightUp: basis === 'best' ? weightUp : null,
       history: [...past.slice(-7).map((x) => x.m.value), cur.value],
       historyPts: [...past.slice(-7).map((x) => ({ date: x.s.date, value: x.m.value, best: x.m.best })), { date: session.date, value: cur.value, best: cur.best }],
       first: firstP && past.length >= 2 ? { date: firstP.s.date, pct: (cur.value / firstP.m.value - 1) * 100 } : null,
       sets: simple(doneSets),
       prevSets: simple(lastSets),
-      volumePct: last && vol(lastSets) > 0 ? (vol(doneSets) / vol(lastSets) - 1) * 100 : null,
+      // Volumen nur bei gleicher Satzzahl vergleichen (weniger Sätze aus Zeitgründen ≠ schwächer)
+      volumePct: last && vol(lastSets) > 0 && doneSets.length === lastSets.length ? (vol(doneSets) / vol(lastSets) - 1) * 100 : null,
+      basis,
+      sameWeight,
+      notes,
     });
   }
   return out;

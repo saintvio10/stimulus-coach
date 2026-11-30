@@ -32,7 +32,29 @@ ok(curl.pct != null && curl.pct > 0, `25×9 > 22,5×11 im e1RM → Fortschritt (
 ok(curl.history.length === 4 && curl.history[3] === curl.value, 'Verlauf: 3 alte Einheiten + heute');
 ok(curl.first?.date === '2026-11-03' && curl.first.pct > 10, `seit Beginn +${curl.first?.pct.toFixed(0)} %`);
 const pu = c.find((x) => x.id === 'pushup')!;
-ok(!pu.weighted && pu.value === 33 && pu.prevValue === 30, 'Körpergewicht: Vergleich über Wiederholungen gesamt (33 vs 30)');
+ok(!pu.weighted && pu.value === 18 && pu.prevValue === 16, 'Körpergewicht: Vergleich über den besten Satz (18 vs 16) – unabhängig von der Satzzahl');
+// Weniger Sätze (z. B. Gym schließt) ≠ schwächer
+{
+  const t1 = sess('now1', 24, [se('pushup', [[0, 16]]), se('preacher-curl', [[22.5, 9]])], 'active');
+  const c1 = exerciseComparison(t1, [...h, t1], d.exercises);
+  const p1 = c1.find((x) => x.id === 'pushup')!;
+  ok(p1.trend === 'flat' && p1.notes.some((n) => /1 statt 2 Sätze/.test(n)), `1 statt 2 Sätze bei gleichem besten Satz → gleich, mit Hinweis (${p1.trend}; ${p1.notes.join(' | ')})`);
+  const k1 = c1.find((x) => x.id === 'preacher-curl')!;
+  ok(k1.volumePct == null, 'Volumen-% nur bei gleicher Satzzahl');
+}
+// Deutlich leichteres Gewicht ohne gemeinsames Gewicht → nicht vergleichbar statt „schwächer“
+{
+  const t2 = sess('now2', 24, [se('preacher-curl', [[15, 12], [15, 11]])], 'active');
+  const k2 = exerciseComparison(t2, [...h, t2], d.exercises).find((x) => x.id === 'preacher-curl')!;
+  ok(k2.trend === 'na' && k2.pct == null && k2.basis === 'none', `15 kg statt 22,5 kg, kein gleiches Gewicht → „anderes Gewicht“ (${k2.trend})`);
+}
+// Leichter, aber ein gleiches Gewicht in beiden Einheiten → Vergleich am gleichen Gewicht
+{
+  const t3 = sess('now3', 24, [se('preacher-curl', [[15, 14], [22.5, 10]])], 'active');
+  const h3 = [...h.slice(0, 2), sess('b2', 10, [se('preacher-curl', [[30, 6], [22.5, 9]])])];
+  const k3 = exerciseComparison(t3, [...h3, t3], d.exercises).find((x) => x.id === 'preacher-curl')!;
+  ok(k3.basis === 'sameWeight' && k3.sameWeight?.weight === 22.5 && k3.trend === 'up', `bestes Gewicht 30 → 22,5: Vergleich bei 22,5 kg (10 vs 9 Wdh.) → stärker (${k3.trend})`);
+}
 ok(pu.prevBest?.date === '2026-11-10', 'Körpergewicht: letzte Einheit mit der Übung, nicht die letzte Einheit überhaupt');
 const lat = c.find((x) => x.id === 'lat-pulldown')!;
 ok(lat.pct == null && lat.prevBest == null && lat.first == null, 'neue Übung: kein Vergleich, „Startwert“');

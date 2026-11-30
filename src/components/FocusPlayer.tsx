@@ -71,20 +71,31 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
   const [rir, setRirRaw] = useState<number>(1);
   // RIR aktiv gewählt? (sonst gilt der vorausgefüllte Wert als „unbekannt“ – wichtig für die Stilerkennung)
   const [rirTouched, setRirTouched] = useState(false);
+  // Muskelversagen (MV) – Vorauswahl laut Einstellung, solange nicht aktiv gewählt
+  const [fail, setFail] = useState(false);
   const setRir = (r: number) => {
     setRirRaw(r);
+    setFail(false);
     setRirTouched(true);
   };
+  const setMv = () => {
+    setRirRaw(0);
+    setFail(true);
+    setRirTouched(true);
+  };
+  // Werte des aktuellen Satzes übernehmen – beim Satzwechsel UND wenn der Satz woanders geändert wurde (z. B. in der Liste)
   useEffect(() => {
     if (!se) return;
     const lastDone = [...se.sets].reverse().find((x) => x.done);
     setW(cur?.weight ?? lastDone?.weight ?? rec ?? null);
     setReps(cur?.repsL ?? cur?.reps ?? advice?.repTarget ?? se.repMin);
     setRepsR(cur?.repsR ?? cur?.reps ?? advice?.repTarget ?? se.repMin);
-    setRirRaw(cur?.rir ?? se.targetRir);
+    const mvDefault = s.settings.defaultMv !== false && !cur?.rirSet;
+    setFail(!!cur?.failure || mvDefault);
+    setRirRaw(cur?.failure || mvDefault ? 0 : cur?.rir ?? se.targetRir);
     setRirTouched(!!cur?.rirSet);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [se?.uid, setIndex]);
+  }, [se?.uid, setIndex, cur?.id, cur?.weight, cur?.reps, cur?.repsL, cur?.repsR, cur?.rir, cur?.rirSet, cur?.failure]);
 
   // Satz-Stoppuhr (pausierbar)
   const [now, setNow] = useState(Date.now());
@@ -159,17 +170,19 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
     const effReps = uni ? Math.min(reps, repsR) : reps;
     setNoWeight(false);
     unlockAudio();
-    const pr = setPR(s.sessions, session, ex, { id: cur.id, w: w ?? 0, reps: effReps, rir });
+    const doneRir = fail ? 0 : rir;
+    const pr = setPR(s.sessions, session, ex, { id: cur.id, w: w ?? 0, reps: effReps, rir: doneRir });
     if (pr) setTimeout(() => usePRCelebration.getState().show({ title: pr.title, sub: pr.sub, exercise: ex.name }), 150);
     else {
-      const fb = setFeedback(ex, se, setIndex, { w: w ?? 0, reps: effReps, rir }, prior, advice?.repTarget ?? se.repMin);
+      const fb = setFeedback(ex, se, setIndex, { w: w ?? 0, reps: effReps, rir: doneRir }, prior, advice?.repTarget ?? se.repMin);
       useSetPopup.getState().show({ ...fb, exercise: ex.name, set: setIndex + 1 });
     }
     haptic(pr ? [20, 30, 20] : 14);
     s.setWeightFrom(session.id, se.uid, cur.id, w);
-    s.updateSet(session.id, se.uid, cur.id, { done: true, weight: w, reps: effReps, ...(uni ? { repsL: reps, repsR } : {}), rir, rirSet: rirTouched, failure: rir === 0 ? cur.failure : false });
+    s.updateSet(session.id, se.uid, cur.id, { done: true, weight: w, reps: effReps, ...(uni ? { repsL: reps, repsR } : {}), rir: doneRir, rirSet: rirTouched, failure: fail });
     const last = setIndex === se.sets.length - 1;
-    const rest = restAfterSet(se, effReps, rir, rir === 0 && cur.failure, { compound: ex.compound, weight: w });
+    // Pause: nur aktiv gewähltes Versagen verlängert (die Vorauswahl ist keine Angabe)
+    const rest = restAfterSet(se, effReps, rirTouched ? doneRir : se.targetRir, rirTouched && fail, { compound: ex.compound, weight: w });
     if (last) {
       const nextSe = list[idx + 1];
       const nextEx = nextSe ? s.exercises.find((e) => e.id === nextSe.exerciseId) : undefined;
@@ -302,7 +315,19 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
         </div>
 
         {/* Ziel je Satz & Vergleich mit dem letzten Mal */}
-        <FocusProgress part="goal" ex={ex} se={se} sessionId={session.id} sessions={s.sessions} advice={advice} />
+        <FocusProgress
+          part="goal"
+          ex={ex}
+          se={se}
+          sessionId={session.id}
+          sessions={s.sessions}
+          advice={advice}
+          onEditSet={(k) => {
+            // erledigten Satz korrigieren: wieder öffnen – die Werte erscheinen oben zum Ändern
+            const st = se.sets[k];
+            if (st?.done) s.updateSet(session.id, se.uid, st.id, { done: false });
+          }}
+        />
         {advice?.increaseRule && <div className="-mt-2 px-1 text-[12px] text-white/45">Erhöhen: {advice.increaseRule}</div>}
         {(se.adviceType ?? advice?.type) === 'increase' && lastW != null && rec != null && rec > lastW && !se.decision && setIndex === 0 && (
           <div className="flex flex-col gap-2.5 rounded-[20px] border border-rec-green/30 bg-rec-green/10 p-3.5">
@@ -360,12 +385,15 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
             {beat && <BeatHint dark info={beat} reps={ex.unilateral ? Math.min(reps, repsR) : reps} />}
             <div className="flex items-center gap-2">
               <span className="w-10 text-[11px] font-semibold uppercase tracking-wider text-white/45">RIR</span>
-              <div className="grid flex-1 grid-cols-5 gap-1">
+              <div className="grid flex-1 grid-cols-6 gap-1">
                 {[0, 1, 2, 3, 4].map((r) => (
-                  <button key={r} onClick={() => setRir(r)} className={cn('h-9 rounded-xl text-[14px] font-semibold', rir === r ? 'bg-white text-black' : 'bg-white/[0.07] text-white/70')}>
-                    {r === 0 ? 'MV' : r}
+                  <button key={r} onClick={() => setRir(r)} aria-pressed={!fail && rir === r} className={cn('h-9 rounded-xl text-[14px] font-semibold', !fail && rir === r ? 'bg-white text-black' : 'bg-white/[0.07] text-white/70')}>
+                    {r}
                   </button>
                 ))}
+                <button onClick={setMv} aria-pressed={fail} aria-label="Muskelversagen" className={cn('h-9 rounded-xl text-[13px] font-semibold', fail ? 'bg-rec-red/25 text-rec-red ring-1 ring-rec-red/50' : 'bg-white/[0.07] text-white/70')}>
+                  MV
+                </button>
               </div>
             </div>
             <LiveAdjustBanner sessionId={session.id} se={se} ex={ex} dark onApplied={(nw) => setW(nw)} />
@@ -373,7 +401,8 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
             <button onClick={completeSet} className="flex h-14 items-center justify-center gap-2 rounded-full bg-white text-[16px] font-semibold text-black active:scale-[0.98]">
               <Check size={18} /> Satz {setIndex + 1} erledigt
             </button>
-            <div className="flex justify-center gap-5 text-[13px] font-medium text-white/60">
+            <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] font-medium text-white/60">
+              <button onClick={() => s.addSet(session.id, se.uid)}>+ Satz</button>
               {se.sets.length > 1 && (
                 <button
                   onClick={() => {
@@ -401,6 +430,9 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
             <div className="rounded-[24px] bg-rec-green/10 p-4 text-[14px] text-rec-green">
               Übung abgeschlossen.{idx < list.length - 1 ? ' Weiter zur nächsten Übung.' : ' Letzte Übung – beende das Training in der Übersicht.'}
             </div>
+            <button onClick={() => s.addSet(session.id, se.uid)} className="h-12 rounded-full bg-white/[0.08] text-[14px] font-semibold text-white active:scale-[0.99]" data-testid="focus-add-set">
+              + Noch ein Satz – es geht noch
+            </button>
             {(() => {
               const v = exerciseVerdict(ex, se, session, s.sessions, { settings: s.settings, checkIns: s.checkIns });
               return v ? (
@@ -502,7 +534,19 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
                     <div className="mt-3 rounded-2xl bg-white/[0.06] px-3.5 py-3 text-[14px] font-semibold">{v.next}</div>
                   </>
                 )}
-                <button onClick={() => close()} className="mt-4 h-12 w-full rounded-full bg-white text-[15px] font-semibold text-black active:scale-[0.99]">
+                <button
+                  onClick={() => {
+                    // weniger Sätze geplant (z. B. wenig Zeit), aber es geht noch → Satz anhängen und bei der Übung bleiben
+                    s.addSet(session.id, fse.uid);
+                    setFbUid(null);
+                    const pos = list.findIndex((x) => x.uid === fse.uid);
+                    if (pos >= 0) setIdx(pos);
+                  }}
+                  className="mt-4 h-11 w-full rounded-full bg-white/[0.08] text-[14px] font-semibold text-white active:scale-[0.99]"
+                >
+                  + Noch ein Satz – es geht noch
+                </button>
+                <button onClick={() => close()} className="mt-2 h-12 w-full rounded-full bg-white text-[15px] font-semibold text-black active:scale-[0.99]">
                   {list.findIndex((x) => x.uid === fse.uid) < list.length - 1 ? 'Weiter zur nächsten Übung' : 'Fertig'}
                 </button>
                 <div className="mt-3 flex items-center justify-center gap-2 text-[12px] text-white/45">

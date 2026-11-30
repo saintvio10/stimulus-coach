@@ -29,6 +29,8 @@ const defs: Def[] = [
     equipment: 'dumbbell',
     pattern: 'curl',
     compound: false,
+    // pro Hand eintragen (links/rechts standardmäßig verknüpft)
+    unilateral: true,
     repMin: 8,
     repMax: 12,
     restSec: 120,
@@ -94,6 +96,8 @@ const defs: Def[] = [
     equipment: 'cable',
     pattern: 'pushdown',
     compound: false,
+    // pro Hand eintragen (links/rechts standardmäßig verknüpft)
+    unilateral: true,
     repMin: 10,
     repMax: 15,
     restSec: 120,

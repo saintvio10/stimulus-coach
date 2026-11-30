@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image as ImageIcon, PlayCircle } from 'lucide-react';
 import type { Exercise } from '../lib/types';
 import { exerciseImage, IMAGE_BG } from '../data/exerciseImages';
@@ -22,7 +22,7 @@ export function ExerciseVisual({ ex, className, dark }: { ex: Exercise; classNam
       {showImg ? (
         <img src={src} alt={`${ex.name} – Ausführung`} className="h-full w-full object-contain" draggable={false} />
       ) : showVideo ? (
-        <video
+        <AutoVideo
           key={video}
           src={video}
           poster={src}
@@ -31,8 +31,8 @@ export function ExerciseVisual({ ex, className, dark }: { ex: Exercise; classNam
           muted
           playsInline
           preload="auto"
-          aria-label={`${ex.name} – Bewegung`}
-          className="h-full w-full object-contain"
+          label={`${ex.name} – Bewegung`}
+          dark={dark}
         />
       ) : (
         <ExerciseAnimation pattern={ex.pattern} muscles={ex.muscles} className="h-full w-full p-5" />
@@ -55,5 +55,50 @@ export function ExerciseVisual({ ex, className, dark }: { ex: Exercise; classNam
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * Bewegungsvideo, das auch auf dem iPhone sicher startet: React setzt `muted` nicht als HTML-Attribut – ohne das
+ * Attribut blockiert iOS Safari das automatische Abspielen (es bleibt beim Standbild). Deshalb hier gesetzt und
+ * `play()` aktiv aufgerufen. Wird Autoplay trotzdem blockiert (z. B. Stromsparmodus), erscheint ein Abspielknopf.
+ */
+function AutoVideo({ src, poster, label, dark }: { src: string; poster?: string; label: string; dark?: boolean; autoPlay?: boolean; loop?: boolean; muted?: boolean; playsInline?: boolean; preload?: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [blocked, setBlocked] = useState(false);
+  const start = () => {
+    const v = ref.current;
+    if (!v) return;
+    v.muted = true;
+    v.defaultMuted = true;
+    v.setAttribute('muted', '');
+    v.setAttribute('playsinline', '');
+    v.setAttribute('webkit-playsinline', '');
+    const p = v.play();
+    if (p && typeof p.then === 'function') p.then(() => setBlocked(false)).catch(() => setBlocked(true));
+  };
+  useEffect(() => {
+    start();
+    const onVis = () => document.visibilityState === 'visible' && start();
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <video ref={ref} src={src} poster={poster} autoPlay loop muted playsInline preload="auto" aria-label={label} className="h-full w-full object-contain" onPlaying={() => setBlocked(false)} />
+      {blocked && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            start();
+          }}
+          className={cn('absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full backdrop-blur', dark ? 'bg-white/20 text-white' : 'bg-bg/70 text-fg')}
+          aria-label="Bewegung abspielen"
+        >
+          <PlayCircle size={28} />
+        </button>
+      )}
+    </>
   );
 }

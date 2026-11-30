@@ -326,6 +326,8 @@ export interface Settings {
   barbellStep: number;
   sound: boolean;
   vibrate: boolean;
+  /** Vorauswahl beim Eintragen eines Satzes: MV (Muskelversagen) statt Ziel-RIR – nicht angetippt zählt sie nicht als bestätigt */
+  defaultMv?: boolean;
   notifications: boolean;
   nutritionEnabled: boolean;
   onboarded: boolean;

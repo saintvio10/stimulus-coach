@@ -122,6 +122,7 @@ function timeRange(from: number, to?: number): string {
 }
 
 function TrendChip({ c }: { c: ExerciseCompare }) {
+  if (c.trend === 'na') return <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-white/45" title="anderes Gewicht – nicht direkt vergleichbar">anderes Gewicht</span>;
   if (c.pct == null) return <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-white/45">neu</span>;
   const up = c.trend === 'up';
   const down = c.trend === 'down';
@@ -169,6 +170,18 @@ function CompareDetail({ c }: { c: ExerciseCompare }) {
           </div>
         )}
       </div>
+      {c.sameWeight && (
+        <div className="tnum -mt-1 text-[12px] text-white/60">
+          Gleiches Gewicht: {fmtNum(c.sameWeight.weight)} kg × <b className={c.sameWeight.reps >= c.sameWeight.prevReps ? 'text-rec-green' : 'text-white'}>{c.sameWeight.reps}</b> heute vs. × {c.sameWeight.prevReps} zuletzt
+        </div>
+      )}
+      {c.notes.length > 0 && (
+        <ul className="-mt-1 flex flex-col gap-0.5 text-[11.5px] text-white/45" data-testid="compare-notes">
+          {c.notes.map((n) => (
+            <li key={n}>ⓘ {n}</li>
+          ))}
+        </ul>
+      )}
       {c.historyPts.length >= 2 && (
         <ScrubChart
           dark

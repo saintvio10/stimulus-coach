@@ -29,7 +29,8 @@ export interface ExerciseStyle {
 
 /** RIR dieses Satzes vom Nutzer bestätigt? (siehe oben) */
 export function rirConfirmed(x: SetLog, targetRir: number): boolean {
-  if (x.failure) return true;
+  // MV aus der Vorauswahl (nicht angetippt, rirSet === false) ist keine Bestätigung
+  if (x.failure) return x.rirSet !== false;
   if (x.rirSet === true) return true;
   if (x.rirSet === false) return false;
   return x.rir != null && x.rir !== targetRir;

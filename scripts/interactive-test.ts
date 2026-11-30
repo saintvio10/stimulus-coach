@@ -8,6 +8,7 @@ import { painConflict } from '../src/engine/joints';
 import { buildPlan, personalTarget } from '../src/engine/planner';
 import { syncMerge } from '../src/lib/merge';
 import { migrate } from '../src/lib/store';
+import { rirConfirmed } from '../src/engine/style';
 import { dateKey } from '../src/lib/utils';
 import type { AppData, MuscleId, Session } from '../src/lib/types';
 
@@ -79,6 +80,15 @@ ok(!pickForMuscle(data, 'chest', { today: dateKey(), exclude: picks.map((p) => p
 const lf = lastForMuscle(data, 'quads');
 ok(!!lf && lf.reps > 0, `letzte Übung für Quads: ${lf?.name} ${lf?.weight} × ${lf?.reps}`);
 ok(lastForMuscle({ ...data, sessions: [] }, 'quads') === null, 'ohne Training: keine letzte Übung');
+
+// ── MV-Vorauswahl ──
+const setx = (o: object) => ({ id: 'x', weight: 10, reps: 10, rir: 0, failure: false, done: true, note: '', ...o }) as never;
+ok(!rirConfirmed(setx({ failure: true, rirSet: false }), 1), 'MV aus der Vorauswahl (nicht angetippt) zählt nicht als bestätigt');
+ok(rirConfirmed(setx({ failure: true, rirSet: true }), 1), 'aktiv gewähltes MV zählt');
+ok(rirConfirmed(setx({ failure: true }), 1), 'ältere MV-Einträge (ohne Angabe) zählen weiter');
+ok(migrate(JSON.parse(JSON.stringify({ ...data, settings: { ...data.settings, defaultMv: undefined } }))).settings.defaultMv !== false, 'Standard: MV vorausgewählt (auch für bestehende Profile)');
+const ex2 = migrate({ ...data, exercises: data.exercises.map((e) => (e.id === 'pushdown' || e.id === 'hammer-curl' ? { ...e, unilateral: undefined } : e)) }).exercises;
+ok(['pushdown', 'hammer-curl'].every((id) => ex2.find((e) => e.id === id)?.unilateral === true && ex2.find((e) => e.id === id)?.linkSides !== false), 'Trizepsdrücken am Kabel & Hammer Curls: pro Hand, verknüpft');
 
 // ── Leere abgeschlossene Trainings ──
 const emptyS = { ...last, id: 'leer', exercises: [] } as Session;

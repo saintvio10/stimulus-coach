@@ -34,7 +34,24 @@ export function setGoals(se: SessionExercise, advice: ProgressionAdvice | null, 
 const vol = (sets: { w: number; r: number }[]) => sets.reduce((a, x) => a + x.w * x.r, 0);
 
 /** Fokusmodus: Ziel je Satz, Vergleich mit dem letzten Mal und Verlauf (Volumen & Sätze) */
-export function FocusProgress({ ex, se, sessionId, sessions, advice, part }: { ex: Exercise; se: SessionExercise; sessionId: string; sessions: Session[]; advice: ProgressionAdvice | null; part: 'goal' | 'history' }) {
+export function FocusProgress({
+  ex,
+  se,
+  sessionId,
+  sessions,
+  advice,
+  part,
+  onEditSet,
+}: {
+  ex: Exercise;
+  se: SessionExercise;
+  sessionId: string;
+  sessions: Session[];
+  advice: ProgressionAdvice | null;
+  part: 'goal' | 'history';
+  /** erledigten Satz zum Korrigieren wieder öffnen */
+  onEditSet?: (k: number) => void;
+}) {
   const hist = useMemo(
     () =>
       exposures(ex.id, sessions.filter((s) => s.id !== sessionId))
@@ -144,7 +161,14 @@ export function FocusProgress({ ex, se, sessionId, sessions, advice, part }: { e
           const t = g.today;
           const tone = !t ? '' : t.r >= g.goal ? 'text-rec-green' : t.r >= se.repMin ? 'text-rec-yellow' : 'text-rec-red';
           return (
-            <div key={g.k} className={cn('grid grid-cols-[2.4rem_1fr_1fr_1fr] items-center px-3 py-1.5', g.current && 'bg-white/[0.07]')}>
+            <div
+              key={g.k}
+              role={t && onEditSet ? 'button' : undefined}
+              tabIndex={t && onEditSet ? 0 : undefined}
+              aria-label={t && onEditSet ? `Satz ${g.k + 1} korrigieren` : undefined}
+              onClick={t && onEditSet ? () => onEditSet(g.k) : undefined}
+              className={cn('grid grid-cols-[2.4rem_1fr_1fr_1fr] items-center px-3 py-1.5', g.current && 'bg-white/[0.07]', t && onEditSet && 'cursor-pointer active:bg-white/[0.1]')}
+            >
               <span className={cn('font-semibold', g.current ? 'text-white' : 'text-white/50')}>{g.k + 1}</span>
               <span className="text-white/55">{fmtSet(g.last)}</span>
               <span className="text-white/85">{g.w != null && !(bw && !g.w) ? `${fmtNum(g.w)}×${g.goal}` : `${g.goal}`}</span>
@@ -153,6 +177,7 @@ export function FocusProgress({ ex, se, sessionId, sessions, advice, part }: { e
                   <>
                     {fmtSet(t)}
                     {g.last && g.last.w === t.w && t.r !== g.last.r && <span className="ml-1 text-[11px]">{t.r > g.last.r ? `+${t.r - g.last.r}` : t.r - g.last.r}</span>}
+                    {onEditSet && <span className="ml-1 text-[10px] font-normal text-white/35">✎</span>}
                   </>
                 ) : g.current ? (
                   'jetzt'
@@ -164,6 +189,7 @@ export function FocusProgress({ ex, se, sessionId, sessions, advice, part }: { e
           );
         })}
       </div>
+      {onEditSet && doneToday.length > 0 && <div className="-mt-1 text-[11px] text-white/35">Erledigten Satz antippen, um ihn zu korrigieren.</div>}
     </div>
   );
 }

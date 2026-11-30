@@ -376,12 +376,16 @@ function ExerciseCard({
     setMissing(null);
     // Einseitig: für Fortschritt & Progression zählt der schwächere Arm
     const doneReps = uni ? Math.min(repL ?? advice.repTarget, repR ?? advice.repTarget) : st.reps ?? advice.repTarget;
-    const doneRir = st.rir ?? se.targetRir;
-    const rest = restAfterSet(se, doneReps, doneRir, st.failure, { compound: ex.compound, weight });
-    const pr = setPR(s.sessions, session, ex, { id: setId, w: weight ?? 0, reps: doneReps, rir: st.failure ? 0 : doneRir });
+    // Vorauswahl MV (Einstellung), solange RIR nicht aktiv gewählt wurde
+    const mvDefault = s.settings.defaultMv !== false && !st.rirSet;
+    const doneFailure = st.failure || mvDefault;
+    const doneRir = doneFailure ? 0 : st.rir ?? se.targetRir;
+    // Pause: nur aktiv gewähltes Versagen verlängert (die Vorauswahl ist keine Angabe)
+    const rest = restAfterSet(se, doneReps, st.rirSet ? doneRir : se.targetRir, st.rirSet ? doneFailure : false, { compound: ex.compound, weight });
+    const pr = setPR(s.sessions, session, ex, { id: setId, w: weight ?? 0, reps: doneReps, rir: doneRir });
     if (pr) setTimeout(() => usePRCelebration.getState().show({ title: pr.title, sub: pr.sub, exercise: ex.name }), 150);
     else {
-      const fb = setFeedback(ex, se, idx, { w: weight ?? 0, reps: doneReps, rir: st.failure ? 0 : doneRir }, prior, advice.repTarget);
+      const fb = setFeedback(ex, se, idx, { w: weight ?? 0, reps: doneReps, rir: doneRir }, prior, advice.repTarget);
       useSetPopup.getState().show({ ...fb, exercise: ex.name, set: idx + 1 });
     }
     haptic(pr ? [20, 30, 20] : 14);
@@ -396,6 +400,7 @@ function ExerciseCard({
       weight,
       reps: doneReps,
       rir: doneRir,
+      failure: doneFailure,
       rirSet: st.rirSet ?? false,
       ...(uni ? { repsL: repL ?? advice.repTarget, repsR: repR ?? advice.repTarget } : {}),
     });
@@ -748,17 +753,20 @@ function ExerciseCard({
                       {[0, 1, 2, 3, 4].map((r) => (
                         <button
                           key={r}
-                          onClick={() => s.updateSet(session.id, se.uid, st.id, { rir: r, rirSet: true, failure: r === 0 ? st.failure : false })}
-                          className={cn('tnum h-9 min-w-9 flex-1 rounded-lg text-[14px] font-semibold', (st.rir ?? se.targetRir) === r ? 'bg-fg text-bg' : 'bg-bg text-muted')}
+                          onClick={() => s.updateSet(session.id, se.uid, st.id, { rir: r, rirSet: true, failure: false })}
+                          className={cn('tnum h-9 min-w-9 flex-1 rounded-lg text-[14px] font-semibold', !(st.failure || (s.settings.defaultMv !== false && !st.rirSet)) && (st.rir ?? se.targetRir) === r ? 'bg-fg text-bg' : 'bg-bg text-muted')}
                         >
                           {r}
                         </button>
                       ))}
                       <button
                         aria-label="Muskelversagen"
-                        aria-pressed={st.failure}
-                        onClick={() => s.updateSet(session.id, se.uid, st.id, { failure: !st.failure, rir: !st.failure ? 0 : st.rir, rirSet: true })}
-                        className={cn('h-9 rounded-lg px-2.5 text-[12px] font-semibold', st.failure ? 'bg-rec-red/20 text-rec-red' : 'bg-bg text-muted')}
+                        aria-pressed={st.failure || (s.settings.defaultMv !== false && !st.rirSet)}
+                        onClick={() => {
+                          const on = st.failure || (s.settings.defaultMv !== false && !st.rirSet);
+                          s.updateSet(session.id, se.uid, st.id, on ? { failure: false, rir: se.targetRir, rirSet: true } : { failure: true, rir: 0, rirSet: true });
+                        }}
+                        className={cn('h-9 rounded-lg px-2.5 text-[12px] font-semibold', st.failure || (s.settings.defaultMv !== false && !st.rirSet) ? 'bg-rec-red/20 text-rec-red' : 'bg-bg text-muted')}
                       >
                         MV
                       </button>

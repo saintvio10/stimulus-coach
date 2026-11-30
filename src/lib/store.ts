@@ -56,6 +56,7 @@ export function defaultData(): AppData {
       barbellStep: 2.5,
       sound: true,
       vibrate: true,
+      defaultMv: true,
       notifications: false,
       nutritionEnabled: true,
       onboarded: false,
