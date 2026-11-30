@@ -80,7 +80,7 @@ export default function MusclesPage() {
       <MuscleQuick muscle={quick} onClose={() => setQuick(null)} />
       <GrowthCard />
 
-      <Card>
+      <Card id="regeneration" className="scroll-mt-4">
         <SectionTitle>Muskelregeneration</SectionTitle>
         <p className="-mt-1 mb-3 text-[12px] text-muted">Muskeln, die noch Erholung brauchen, stehen oben.</p>
         <RecoveryBars states={states} sortByNeed />

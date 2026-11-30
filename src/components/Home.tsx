@@ -17,7 +17,7 @@ import { readinessLabel, readinessScore } from '../engine/readiness';
 import { addDays, cn, dateKey, fmtNum, relDayLabel, weekdayOf, WEEKDAYS_SHORT, WEEKDAYS_LONG, MONTHS, fmtMin, diffDays } from '../lib/utils';
 import { Badge, Button, Chip, GlowProgress, Ring, Sheet } from './ui';
 import { sessionTiming } from '../engine/timing';
-import { sessionStats, sessionsThisWeek } from '../engine/sessionStats';
+import { exerciseComparison, sessionStats, sessionsThisWeek } from '../engine/sessionStats';
 import { AddMenu } from './Extras';
 import { ExerciseAnimation, ExerciseIcon } from './ExerciseAnimation';
 import { SwipeToStart } from './SwipeToStart';
@@ -813,6 +813,7 @@ function plannedFromSe(se: Session['exercises'][number]): PlannedExercise {
 
 /** Ruhetag-/Pausenkarte füllen: nächstes Training als Vorschau + Muskeln, die sich gerade erholen */
 function RestDayFill({ next, onNext }: { next: PlannedSession | null; onNext: (d: string) => void }) {
+  const go = useRouter((r) => r.go);
   const s = useStore();
   const { states } = useMuscleStates();
   const lead = next ? s.exercises.find((e) => e.id === next.exercises[0]?.exerciseId) : undefined;
@@ -843,8 +844,21 @@ function RestDayFill({ next, onNext }: { next: PlannedSession | null; onNext: (d
           </div>
         </button>
       )}
-      <div className="rounded-[22px] bg-fg/[0.04] p-4">
-        <div className="mb-2.5 text-[12px] font-medium text-muted">{recovering.length ? 'Erholt sich gerade' : 'Erholung'}</div>
+      <button
+        onClick={() => {
+          // zur Muskelanalyse, direkt zum Abschnitt „Muskelregeneration“
+          go('muskeln');
+          setTimeout(() => document.getElementById('regeneration')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+        }}
+        className="rounded-[22px] bg-fg/[0.04] p-4 text-left transition active:scale-[0.99]"
+        data-testid="recovering-box"
+      >
+        <div className="mb-2.5 flex items-center justify-between text-[12px] font-medium text-muted">
+          {recovering.length ? 'Erholt sich gerade' : 'Erholung'}
+          <span className="inline-flex items-center gap-0.5 text-fg/70">
+            Alle Muskeln <ChevronRight size={14} />
+          </span>
+        </div>
         {recovering.length ? (
           <ul className="flex flex-col gap-2">
             {recovering.map(({ m, pct }) => (
@@ -862,7 +876,7 @@ function RestDayFill({ next, onNext }: { next: PlannedSession | null; onNext: (d
         ) : (
           <p className="text-[13px] text-fg/80">Alle Muskeln sind erholt – gute Voraussetzungen fürs nächste Training.</p>
         )}
-      </div>
+      </button>
     </div>
   );
 }
@@ -1438,6 +1452,9 @@ function DoneToday({ session, nextPlanned, onNext }: { session: Session; nextPla
   const s = useStore();
   const openSummary = useCompletion((c) => c.open);
   const st = useMemo(() => sessionStats(session, s.sessions, s.exercises), [session, s.sessions, s.exercises]);
+  // Rekorde antippen → Liste mit Übung, Rekord und Vergleich zum letzten Mal
+  const [prOpen, setPrOpen] = useState(false);
+  const prCmp = useMemo(() => (prOpen ? exerciseComparison(session, s.sessions, s.exercises) : []), [prOpen, session, s.sessions, s.exercises]);
   const planned = st.plannedSets && st.plannedSets > 0 ? st.plannedSets : st.sets;
   const ratio = planned ? Math.min(1, st.sets / planned) : 1;
   const week = sessionsThisWeek(s.sessions, session.date);
@@ -1478,15 +1495,66 @@ function DoneToday({ session, nextPlanned, onNext }: { session: Session; nextPla
         ))}
       </div>
       {(st.bestGain || (session.prs?.length ?? 0) > 0) && (
-        <div className="flex items-center gap-2 rounded-2xl bg-rec-green/10 px-3 py-2.5 text-[13px] ring-1 ring-rec-green/20">
+        <button
+          onClick={() => ((session.prs?.length ?? 0) > 0 ? setPrOpen(true) : openSummary(session.id))}
+          className={cn(
+            'flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-left text-[13px] transition active:scale-[0.99]',
+            (session.prs?.length ?? 0) > 0 ? 'bg-gold/10 ring-1 ring-gold/30' : 'bg-rec-green/10 ring-1 ring-rec-green/20',
+          )}
+          data-testid="done-prs"
+        >
           {(session.prs?.length ?? 0) > 0 ? <Trophy size={15} className="shrink-0 text-gold" /> : <TrendingUp size={15} className="shrink-0 text-rec-green" />}
-          <span className="min-w-0">
+          <span className={cn('min-w-0 flex-1', (session.prs?.length ?? 0) > 0 && 'gold-text font-semibold')}>
             {(session.prs?.length ?? 0) > 0
               ? `${session.prs!.length} neue${session.prs!.length === 1 ? 'r' : ''} Rekord${session.prs!.length === 1 ? '' : 'e'}`
               : `${st.bestGain!.name} +${fmtNum(st.bestGain!.pct, 1)} % stärker`}
           </span>
-        </div>
+          <ChevronRight size={15} className="shrink-0 text-muted" />
+        </button>
       )}
+      <Sheet
+        open={prOpen}
+        onClose={() => setPrOpen(false)}
+        title={`${session.prs?.length ?? 0} neue${(session.prs?.length ?? 0) === 1 ? 'r' : ''} Rekord${(session.prs?.length ?? 0) === 1 ? '' : 'e'}`}
+        footer={
+          <Button
+            variant="secondary"
+            className="w-full"
+            onClick={() => {
+              setPrOpen(false);
+              openSummary(session.id);
+            }}
+          >
+            Ganze Zusammenfassung
+          </Button>
+        }
+      >
+        <ul className="flex flex-col gap-2.5" data-testid="pr-list">
+          {(session.prs ?? []).map((p) => {
+            const i = p.indexOf(': ');
+            const name = i > 0 ? p.slice(0, i) : p;
+            const what = (i > 0 ? p.slice(i + 2) : '').replace('neues e1RM', 'neue geschätzte Maximalkraft');
+            const c = prCmp.find((x) => x.name === name);
+            return (
+              <li key={p} className="flex items-start gap-3 rounded-2xl bg-gold/[0.07] px-3.5 py-3 ring-1 ring-gold/20">
+                <span className="gold-bg grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#3a2a08]">
+                  <Trophy size={17} strokeWidth={2.4} />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[14.5px] font-semibold">{name}</div>
+                  <div className="gold-text text-[13px] font-semibold">{what}</div>
+                  {c && (
+                    <div className="tnum mt-0.5 text-[12px] text-muted">
+                      Heute bester Satz {c.weighted ? `${fmtNum(c.best.weight)} kg × ${c.best.reps}` : `${c.best.reps} Wdh.`}
+                      {c.prevBest && ` · zuletzt ${c.weighted ? `${fmtNum(c.prevBest.weight)} kg × ${c.prevBest.reps}` : `${c.prevBest.reps} Wdh.`}`}
+                    </div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </Sheet>
       <div className="flex flex-wrap gap-1.5">
         {st.muscles.slice(0, 6).map((m) => (
           <span key={m.muscle} className="rounded-full bg-rec-green/12 px-2.5 py-1 text-[11.5px] font-medium text-rec-green">
@@ -1507,13 +1575,20 @@ function DoneToday({ session, nextPlanned, onNext }: { session: Session; nextPla
           ))}
         </div>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="primary" onClick={() => openSummary(session.id)}>
-          Zusammenfassung
+      <div className={cn('grid gap-2', nextPlanned ? 'grid-cols-2' : 'grid-cols-1')}>
+        <Button variant="primary" className="min-w-0 gap-1 px-2 text-[13.5px]" onClick={() => openSummary(session.id)}>
+          <span className="truncate">Zusammenfassung</span>
         </Button>
         {nextPlanned && (
-          <Button variant="secondary" onClick={() => onNext(nextPlanned.date)}>
-            Nächste: {relDayLabel(nextPlanned.date).split(',')[0]} <ChevronRight size={15} />
+          <Button variant="secondary" className="min-w-0 gap-1 px-2 text-[13.5px]" onClick={() => onNext(nextPlanned.date)}>
+            <span className="truncate">
+              Nächste:{' '}
+              {(() => {
+                const l = relDayLabel(nextPlanned.date).split(',')[0];
+                return /^(Heute|Morgen|Übermorgen)$/.test(l) ? l : `${WEEKDAYS_SHORT[weekdayOf(nextPlanned.date)]} ${Number(nextPlanned.date.slice(8))}.${Number(nextPlanned.date.slice(5, 7))}.`;
+              })()}
+            </span>
+            <ChevronRight size={15} className="-mr-1 shrink-0" />
           </Button>
         )}
       </div>
