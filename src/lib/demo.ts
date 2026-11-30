@@ -44,7 +44,7 @@ export function generateDemo(data: AppData, weeks = 6): AppData {
   const d: AppData = structuredClone(data);
   d.sessions = d.sessions.filter((s) => !s.demo);
   d.body = d.body.filter((b) => !b.demo);
-  const today = dateKey();
+  const today = dateKey(Date.now());
   const start = addDays(today, -weeks * 7);
   const exMap = new Map(d.exercises.map((e) => [e.id, e]));
   let weight = 73.1;

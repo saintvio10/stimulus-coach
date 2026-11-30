@@ -343,7 +343,20 @@ export const useStore = create<Store>()(
               })),
           };
           mutate((d) => {
-            for (const x of d.sessions) if (x.status === 'active') tombstone(d, x.id);
+            // Ein noch offenes Training geht nie verloren: mit erledigten Sätzen wird es als abgeschlossen gespeichert
+            // (nur erledigte Sätze, Ende = letzter abgehakter Satz); nur ein leeres offenes Training wird verworfen.
+            for (const x of d.sessions) {
+              if (x.status !== 'active') continue;
+              const doneAt = x.exercises.flatMap((e) => e.sets.filter((y) => y.done).map((y) => y.doneAt ?? x.startedAt));
+              if (!doneAt.length) {
+                tombstone(d, x.id);
+                continue;
+              }
+              x.status = 'done';
+              x.endedAt = Math.max(...doneAt, x.startedAt);
+              x.exercises.forEach((e) => (e.sets = e.sets.filter((y) => y.done)));
+              x.exercises = x.exercises.filter((e) => e.sets.length || e.skipped);
+            }
             d.sessions = d.sessions.filter((s) => s.status !== 'active');
             d.sessions.push(session);
           });
