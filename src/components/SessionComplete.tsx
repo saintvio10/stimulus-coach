@@ -157,7 +157,7 @@ function CompareTable({ c, sets, bodyweight }: { c: ExerciseCompare; sets: SetLo
               <td className="py-1.5 pr-2 text-white/55">{x ? (x.failure ? 'MV' : x.rir ?? '–') : ''}</td>
               <td className="py-1.5 text-white/55">{l ? fmtSet(l.weight, l.reps) : '–'}</td>
               <td className={cn('whitespace-nowrap py-1.5 pr-1 text-right text-[12px] font-semibold', better ? 'text-rec-green' : worse ? 'text-rec-red/90' : 'text-white/40')}>
-                {!x || !d ? '' : d.verdict === 'na' ? <span className="font-normal">anderes Gew.</span> : d.verdict === 'new' ? <span className="font-normal">neu</span> : d.repDiff != null ? (d.repDiff === 0 ? '=' : `${d.repDiff > 0 ? '+' : '−'}${Math.abs(d.repDiff)} Wdh.`) : `${(d.pct ?? 0) >= 0 ? '+' : '−'}${fmtNum(Math.abs(d.pct ?? 0), 1)} %`}
+                {!x || !d ? '' : d.verdict === 'na' && d.last ? <span className="font-normal" title="Gewicht zu verschieden für einen Kraftvergleich">{`${x.weight! > d.last.weight ? '+' : '−'}${fmtNum(Math.abs((x.weight ?? 0) - d.last.weight), 2)} kg`}</span> : d.verdict === 'new' ? <span className="font-normal">neu</span> : d.repDiff != null ? (d.repDiff === 0 ? '=' : `${d.repDiff > 0 ? '+' : '−'}${Math.abs(d.repDiff)} Wdh.`) : `${(d.pct ?? 0) >= 0 ? '+' : '−'}${fmtNum(Math.abs(d.pct ?? 0), 1)} %`}
               </td>
             </tr>
           );
@@ -188,7 +188,12 @@ function timeRange(from: number, to?: number): string {
 }
 
 function TrendChip({ c }: { c: ExerciseCompare }) {
-  if (c.trend === 'na' && !c.improved) return <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-white/45" title="anderes Gewicht – nicht direkt vergleichbar">anderes Gewicht</span>;
+  if (c.trend === 'na' && !c.improved)
+    return (
+      <span className="tnum shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-white/55" title="anderes Gewicht – nicht direkt vergleichbar">
+        {fmtNum(c.best.weight, 2)} kg <span className="text-white/35">· zuletzt {fmtNum(c.prevBest?.weight ?? 0, 2)}</span>
+      </span>
+    );
   if (c.pct == null) return <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-white/45">neu</span>;
   const up = c.trend === 'up';
   const better = c.setDiffs.filter((d) => d.verdict === 'better').length;
