@@ -611,6 +611,21 @@ function ExerciseCard({
             </div>
           )}
 
+          {/* Vorgabe & Ziel – immer direkt über den Sätzen */}
+          <div className="flex flex-col gap-2" data-testid="ex-targets">
+            <div className="grid grid-cols-4 gap-2">
+            <Big compact label="Sätze" value={String(se.sets.length)} />
+            <Big compact label="Wdh." value={`${se.repMin}–${se.repMax}`} />
+            <Big compact label={ex.homeLoad === 'oneDumbbell' ? 'Hantel' : ex.homeLoad === 'bottles' ? 'Flasche' : 'Gewicht'} value={ex.equipment === 'bodyweight' && !rec ? 'Körper' : rec != null ? fmtNum(rec) : 'frei'} unit={rec != null && !(ex.equipment === 'bodyweight' && !rec) ? (ex.equipment === 'dumbbell' && ex.homeLoad !== 'oneDumbbell' ? 'kg/Hand' : 'kg') : undefined} accent />
+            <Big compact label="Pause" value={fmtClock(se.restSec)} />
+          </div>
+            <div className="tnum rounded-xl bg-raised px-3 py-2 text-[12.5px] leading-snug">
+              <span className="font-semibold">Ziel heute: </span>
+              {rec != null && rec > 0 ? `${fmtNum(se.sets.find((x) => !x.done)?.weight ?? rec)} kg${loadHint(ex) ? ` ${loadHint(ex)}` : ''}` : ex.equipment === 'bodyweight' ? 'Körpergewicht' : 'Gewicht wählen'} × {se.sets.find((x) => !x.done)?.reps ?? advice.repTarget}+ Wdh. pro Satz ·
+              {` ${se.targetRir} Wdh. Reserve`}
+              {ex.unilateral ? ' · je Seite' : ''}
+            </div>
+          </div>
           {/* Sätze – für iPhone: große Stepper */}
           <div className="flex flex-col gap-2">
             <div className="grid grid-cols-[1.75rem_1fr_1fr_3.25rem] gap-2 px-1 text-[10.5px] font-semibold uppercase tracking-wider text-muted">
@@ -974,22 +989,6 @@ function ExerciseCard({
               <ChevronDown size={16} className="text-muted transition group-open:rotate-180" />
             </summary>
             <div className="flex flex-col gap-3 px-3 pb-3">
-          {/* Vorgabe */}
-          <div className="grid grid-cols-4 gap-2">
-            <Big label="Sätze" value={String(se.sets.length)} />
-            <Big label="Wdh." value={`${se.repMin}–${se.repMax}`} />
-            <Big label={ex.homeLoad === 'oneDumbbell' ? 'Hantel' : ex.homeLoad === 'bottles' ? 'Flasche' : 'Gewicht'} value={ex.equipment === 'bodyweight' && !rec ? 'Körper' : rec != null ? fmtNum(rec) : 'frei'} unit={rec != null && !(ex.equipment === 'bodyweight' && !rec) ? (ex.equipment === 'dumbbell' && ex.homeLoad !== 'oneDumbbell' ? 'kg/Hand' : 'kg') : undefined} accent />
-            <Big label="Pause" value={fmtClock(se.restSec)} />
-          </div>
-          {/* Ziel heute & wann erhöhen – aus derselben Regel wie Karte und Erklärung */}
-          <div className="flex flex-col gap-1.5 rounded-2xl bg-raised px-3.5 py-2.5 text-[13px]">
-            <div>
-              <span className="font-semibold">Ziel heute: </span>
-              {rec != null && rec > 0 ? `${fmtNum(se.sets.find((x) => !x.done)?.weight ?? rec)} kg${loadHint(ex) ? ` ${loadHint(ex)}` : ''}` : ex.equipment === 'bodyweight' ? 'Körpergewicht' : 'Gewicht wählen'} × {se.sets.find((x) => !x.done)?.reps ?? advice.repTarget}+ Wdh. pro Satz ·
-              {` ${se.targetRir} Wdh. Reserve`}
-              {ex.unilateral ? ' · je Seite' : ''}
-            </div>
-          </div>
             {advice.increaseRule && (
               <div className="rounded-xl bg-raised px-3 py-2 text-[12.5px] text-muted">
                 <span className="font-semibold text-fg">Erhöhen: </span>
@@ -1137,11 +1136,11 @@ function WorkoutProgress({ session, now, onJump }: { session: Session; now: numb
   );
 }
 
-function Big({ label, value, unit, accent }: { label: string; value: string; unit?: string; accent?: boolean }) {
+function Big({ label, value, unit, accent, compact }: { label: string; value: string; unit?: string; accent?: boolean; compact?: boolean }) {
   return (
-    <div className="min-w-0 rounded-2xl bg-raised px-2 py-2.5 text-center">
-      <div className="text-[10.5px] font-medium uppercase tracking-wider text-muted">{label}</div>
-      <div className={cn('tnum mt-0.5 truncate text-[19px] font-semibold leading-tight', accent && 'text-accent')}>
+    <div className={cn('min-w-0 rounded-2xl bg-raised px-2 text-center', compact ? 'py-1.5' : 'py-2.5')}>
+      <div className="text-[10px] font-medium uppercase tracking-wider text-muted">{label}</div>
+      <div className={cn('tnum truncate font-semibold leading-tight', compact ? 'text-[16px]' : 'mt-0.5 text-[19px]', accent && 'text-accent')}>
         {value}
         {unit && <span className="ml-0.5 text-[12px] font-medium text-muted">{unit}</span>}
       </div>
