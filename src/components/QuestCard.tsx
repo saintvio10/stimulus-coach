@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Dumbbell, Target, TrendingUp, Trophy } from 'lucide-react';
+import { Check, ChevronDown, Dumbbell, Target, TrendingUp, Trophy } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { usePlan } from '../lib/hooks';
 import { personalTarget } from '../engine/planner';
@@ -38,6 +38,22 @@ export function QuestCard() {
     [s.sessions, s.exercises, s.settings, s.profile, s.volumeAdjust, plan.spw, today], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const [fresh, setFresh] = useState<string[]>([]);
+  // standardmäßig eingeklappt (nur eine Zeile); aufgeklappt bleibt gemerkt
+  const [open, setOpenRaw] = useState(() => {
+    try {
+      return localStorage.getItem('stimulus-quests-open') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const setOpen = (v: boolean) => {
+    setOpenRaw(v);
+    try {
+      localStorage.setItem('stimulus-quests-open', v ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  };
   useEffect(() => {
     const seen = readSeen(week);
     const now = quests.filter((q) => q.done && !seen.includes(q.id)).map((q) => q.id);
@@ -53,19 +69,34 @@ export function QuestCard() {
   const all = done === quests.length;
   const daysLeft = Math.max(0, Math.round((Date.parse(addDays(week, 6)) - Date.parse(today)) / 864e5)) + 1;
   return (
-    <section className={cn('card flex flex-col gap-3 p-4', all && 'ring-1 ring-rec-green/40 shadow-[0_0_24px_rgb(var(--rec-green)/0.25)]')} data-testid="quests">
-      <div className="flex items-baseline justify-between">
-        <div>
-          <div className="label">Wochen-Aufgaben</div>
-          <div className="text-[17px] font-semibold">{all ? 'Woche gemeistert 🎉' : `${done} von ${quests.length} erledigt`}</div>
-        </div>
-        <span className="text-[12px] text-muted">{daysLeft === 1 ? 'letzter Tag' : `noch ${daysLeft} Tage`}</span>
-      </div>
-      <ul className="flex flex-col gap-2">
-        {quests.map((q) => (
-          <QuestRow key={q.id} q={q} fresh={fresh.includes(q.id)} />
-        ))}
-      </ul>
+    <section
+      className={cn('card flex flex-col p-0', all && 'ring-1 ring-rec-green/40 shadow-[0_0_24px_rgb(var(--rec-green)/0.25)]', fresh.length > 0 && !open && 'beat-celebrate')}
+      data-testid="quests"
+    >
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+        <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-full', all ? 'bg-rec-green text-black' : 'bg-fg/[0.06] text-muted')}>
+          {all ? <Check size={16} strokeWidth={3} /> : <Target size={15} />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-medium">Wochen-Aufgaben</span>
+          <span className={cn('block text-[12px]', fresh.length ? 'text-rec-green' : 'text-muted')}>
+            {fresh.length ? `Neu geschafft: ${quests.filter((q) => fresh.includes(q.id)).map((q) => q.title).join(', ')}` : all ? 'Woche gemeistert 🎉' : `${done} von ${quests.length} erledigt · ${daysLeft === 1 ? 'letzter Tag' : `noch ${daysLeft} Tage`}`}
+          </span>
+        </span>
+        <span className="flex shrink-0 gap-1" aria-hidden>
+          {quests.map((q) => (
+            <span key={q.id} className={cn('h-2 w-2 rounded-full', q.done ? 'bg-rec-green shadow-[0_0_6px_rgb(var(--rec-green)/0.7)]' : 'bg-fg/15')} />
+          ))}
+        </span>
+        <ChevronDown size={16} className={cn('shrink-0 text-muted transition', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <ul className="flex flex-col gap-2 px-4 pb-4">
+          {quests.map((q) => (
+            <QuestRow key={q.id} q={q} fresh={fresh.includes(q.id)} />
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
