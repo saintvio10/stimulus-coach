@@ -75,7 +75,7 @@ function Spark({ values, tone }: { values: number[]; tone: 'up' | 'down' | 'flat
 }
 
 /** Übungen der Einheit, antippen öffnet das Satzprotokoll (Satz, Gewicht, Wdh., RIR – gespeicherte Werte) */
-function SetLogList({ session, delay }: { session: Session; delay: number }) {
+function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: number; /** Vergleich zum letzten Mal – stärker gewordene Übungen werden grün belohnt */ cmp?: ExerciseCompare[] }) {
   const exercises = useStore((x) => x.exercises);
   const [open, setOpen] = useState<string | null>(null);
   const rows = session.exercises.filter((e) => e.sets.some((x) => x.done));
@@ -89,11 +89,21 @@ function SetLogList({ session, delay }: { session: Session; delay: number }) {
           const sets = se.sets.filter((x) => x.done);
           const isOpen = open === se.uid;
           const unit = ex?.equipment === 'bodyweight' && !sets.some((x) => x.weight) ? null : 'kg';
+          const c = cmp.find((x) => x.id === se.exerciseId);
+          const up = c?.trend === 'up';
+          // bester Satz der Übung (für die Hervorhebung im Satzprotokoll)
+          const bestId = up ? sets.find((x) => (x.weight ?? 0) === c!.best.weight && (x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps) === c!.best.reps)?.id : undefined;
           return (
             <li key={se.uid}>
               <button onClick={() => setOpen(isOpen ? null : se.uid)} className="flex w-full items-center gap-3 py-2.5 text-left" aria-expanded={isOpen}>
-                <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-white">{ex?.name ?? se.exerciseId}</span>
-                <span className="tnum shrink-0 text-[12px] text-white/55">{sets.length} {sets.length === 1 ? 'Satz' : 'Sätze'}</span>
+                <span className={cn('min-w-0 flex-1 truncate text-[14px] font-medium', up ? 'text-rec-green' : 'text-white')}>{ex?.name ?? se.exerciseId}</span>
+                {up && (
+                  <span className="tnum flex shrink-0 items-center gap-0.5 rounded-full bg-rec-green/15 px-2 py-0.5 text-[11.5px] font-semibold text-rec-green">
+                    <TrendingUp size={12} />
+                    {c!.weightUp ? `+${fmtNum(c!.weightUp, 2)} kg` : c!.pct != null ? `+${fmtNum(c!.pct, Math.abs(c!.pct) < 10 ? 1 : 0)} %` : 'stärker'}
+                  </span>
+                )}
+                <span className={cn('tnum shrink-0 text-[12px]', up ? 'text-rec-green/80' : 'text-white/55')}>{sets.length} {sets.length === 1 ? 'Satz' : 'Sätze'}</span>
                 <span className={cn('shrink-0 text-white/50 transition', isOpen && 'rotate-180')}>▾</span>
               </button>
               {isOpen && (
@@ -108,7 +118,7 @@ function SetLogList({ session, delay }: { session: Session; delay: number }) {
                   </thead>
                   <tbody>
                     {sets.map((x, i) => (
-                      <tr key={x.id} className="border-t border-white/[0.05]">
+                      <tr key={x.id} className={cn('border-t border-white/[0.05]', x.id === bestId && 'font-semibold text-rec-green [&_td]:text-rec-green')}>
                         <td className="py-1.5 text-white/60">{i + 1}</td>
                         <td className="py-1.5 text-white">{x.weight != null && (x.weight > 0 || unit) ? `${fmtNum(x.weight, 2)} kg` : 'Körpergewicht'}</td>
                         <td className="py-1.5 text-white">{x.repsL != null && x.repsR != null && x.repsL !== x.repsR ? `L ${x.repsL} · R ${x.repsR}` : x.reps ?? '–'}</td>
@@ -369,7 +379,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
         )}
 
         {/* Satzprotokoll: alle Übungen dieser Einheit mit den damals gespeicherten Sätzen */}
-        <SetLogList session={session} delay={560} />
+        <SetLogList session={session} delay={560} cmp={cmp} />
 
         {/* Vergleich je Übung */}
         {cmp.length > 0 && (
