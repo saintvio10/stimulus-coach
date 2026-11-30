@@ -10,11 +10,12 @@ import { planTemplate, planToday, PLAN_DAYS, personalTarget, TEMPLATE_SHORT, TEM
 import { MUSCLES } from '../lib/muscles';
 import { FigureFrame, MuscleFigure } from './MuscleFigure';
 import { MuscleQuick } from './MuscleQuick';
+import { ScrubChart } from './ScrubChart';
 import type { MuscleId } from '../lib/types';
 import { useMuscleStates } from '../lib/hooks';
 import { MUSCLE } from '../lib/muscles';
 import { readinessLabel, readinessScore } from '../engine/readiness';
-import { addDays, cn, dateKey, fmtNum, relDayLabel, weekdayOf, WEEKDAYS_SHORT, WEEKDAYS_LONG, MONTHS, fmtMin, diffDays, scrollToTopOf } from '../lib/utils';
+import { addDays, cn, dateKey, fmtNum, relDayLabel, weekdayOf, WEEKDAYS_SHORT, WEEKDAYS_LONG, MONTHS, fmtMin, diffDays, scrollToTopOf, fmtShortDay } from '../lib/utils';
 import { Badge, Button, Chip, GlowProgress, Ring, Sheet } from './ui';
 import { sessionTiming } from '../engine/timing';
 import { exerciseComparison, sessionStats, sessionsThisWeek } from '../engine/sessionStats';
@@ -1543,11 +1544,11 @@ function DoneToday({ session, nextPlanned, onNext }: { session: Session; nextPla
             const what = (i > 0 ? p.slice(i + 2) : '').replace('neues e1RM', 'neue geschätzte Maximalkraft');
             const c = prCmp.find((x) => x.name === name);
             return (
-              <li key={p} className="flex items-start gap-3 rounded-2xl bg-gold/[0.07] px-3.5 py-3 ring-1 ring-gold/20">
+              <li key={p} className="flex flex-wrap items-start gap-3 rounded-2xl bg-gold/[0.07] px-3.5 py-3 ring-1 ring-gold/20">
                 <span className="gold-bg grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#3a2a08]">
                   <Trophy size={17} strokeWidth={2.4} />
                 </span>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="text-[14.5px] font-semibold">{name}</div>
                   <div className="gold-text text-[13px] font-semibold">{what}</div>
                   {c && (
@@ -1557,6 +1558,23 @@ function DoneToday({ session, nextPlanned, onNext }: { session: Session; nextPla
                     </div>
                   )}
                 </div>
+                {/* Verlauf der Übung – Finger über die Kurve zeigt jede Einheit */}
+                {c && c.historyPts.length >= 2 && (
+                  <ScrubChart
+                    className="mt-1 w-full basis-full"
+                    height={70}
+                    tone="green"
+                    unit={c.weighted ? ' kg' : ''}
+                    digits={c.weighted ? 1 : 0}
+                    valueLabel={c.weighted ? 'Kraft' : 'Wdh.'}
+                    points={c.historyPts.map((pt, k, a) => ({
+                      label: k === a.length - 1 ? 'Heute' : fmtShortDay(pt.date),
+                      value: pt.value,
+                      detail: c.weighted ? `${fmtNum(pt.best.weight)} kg × ${pt.best.reps}` : `${pt.best.reps} Wdh.`,
+                      pr: k > 0 && pt.value > Math.max(...a.slice(0, k).map((x) => x.value)) * 1.001,
+                    }))}
+                  />
+                )}
               </li>
             );
           })}

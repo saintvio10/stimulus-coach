@@ -1,7 +1,7 @@
 import { recoveryInfo } from '../engine/fatigue';
 import { useEffect, useMemo, useState } from 'react';
 import { Area, AreaChart, ResponsiveContainer, YAxis } from 'recharts';
-import { ArrowRight, BarChart3, Flame, Play, Trophy, TrendingUp, AlertTriangle } from 'lucide-react';
+import { ArrowRight, BarChart3, ChevronDown, Flame, Play, Trophy, TrendingUp, AlertTriangle } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useMuscleStates, useNow, usePlan, useRouter } from '../lib/hooks';
 import { Badge, Bar, Card, Ring, SectionTitle, Stat } from '../components/ui';
@@ -9,7 +9,7 @@ import { DayHero, DayPicker, HomeHeader, QuickStart, SwipeDays, WeeklyNeed } fro
 import { MUSCLE, MUSCLES, RECOVERY_COLORS, minDose14, weeklyTarget } from '../lib/muscles';
 import { readinessLabel, readinessScore } from '../engine/readiness';
 import { avgDurationMin, doneSessions, personalRecords, weekStreak } from '../engine/stats';
-import { cn, dateKey, scrollToTopOf, fmtDuration, fmtNum, parseKey, relDayLabel, WEEKDAYS_LONG, MONTHS, DAY, fmtMin } from '../lib/utils';
+import { cn, dateKey, e1rm, scrollToTopOf, fmtDuration, fmtNum, parseKey, relDayLabel, WEEKDAYS_LONG, MONTHS, DAY, fmtMin } from '../lib/utils';
 import type { AppData } from '../lib/types';
 import { planToday, personalTarget } from '../engine/planner';
 import { WeightCard } from '../components/Extras';
@@ -19,6 +19,7 @@ import { RecoveryBars } from '../components/RecoveryBars';
 import { GrowthSummary } from '../components/GrowthCard';
 import { WeekReviewCard } from './WeekReview';
 import { StreakCard } from '../components/StreakCard';
+import { ScrubChart } from '../components/ScrubChart';
 import { QuestCard } from '../components/QuestCard';
 
 export default function Dashboard() {
@@ -155,12 +156,7 @@ export default function Dashboard() {
           {prs.length ? (
             <ul className="flex flex-col divide-y divide-line/[0.06]">
               {prs.map((p) => (
-                <li key={p.exerciseId} className="flex items-center justify-between gap-3 py-2 text-[13px]">
-                  <span className="min-w-0 truncate">{s.exercises.find((e) => e.id === p.exerciseId)?.name}</span>
-                  <span className="tnum shrink-0 text-muted">
-                    {fmtNum(p.weight)} kg × {p.reps} · e1RM {fmtNum(p.value, 0)}
-                  </span>
-                </li>
+                <PrRow key={p.exerciseId} exerciseId={p.exerciseId} name={s.exercises.find((e) => e.id === p.exerciseId)?.name ?? p.exerciseId} weight={p.weight} reps={p.reps} value={p.value} />
               ))}
             </ul>
           ) : (
@@ -170,6 +166,51 @@ export default function Dashboard() {
       </div>
 
     </div>
+  );
+}
+
+/** Rekord-Zeile: antippen klappt den Verlauf der Übung auf (bester Satz je Einheit, Finger über die Kurve) */
+function PrRow({ exerciseId, name, weight, reps, value }: { exerciseId: string; name: string; weight: number; reps: number; value: number }) {
+  const sessions = useStore((x) => x.sessions);
+  const [open, setOpen] = useState(false);
+  const points = useMemo(() => {
+    if (!open) return [];
+    const pts: { label: string; value: number; detail: string; pr?: boolean }[] = [];
+    for (const ses of [...sessions].filter((x) => x.status === 'done').sort((a, b) => a.startedAt - b.startedAt)) {
+      let best: { w: number; r: number; e: number } | null = null;
+      for (const se of ses.exercises)
+        if (se.exerciseId === exerciseId)
+          for (const x of se.sets) {
+            const r = x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0;
+            if (!x.done || !x.weight || !r) continue;
+            const e = e1rm(x.weight, r);
+            if (!best || e > best.e) best = { w: x.weight, r, e };
+          }
+      if (best) pts.push({ label: relDayLabel(ses.date).split(',')[0] === 'Heute' ? 'Heute' : `${Number(ses.date.slice(8))}.${Number(ses.date.slice(5, 7))}.`, value: +best.e.toFixed(1), detail: `${fmtNum(best.w)} kg × ${best.r}` });
+    }
+    let max = 0;
+    for (const pt of pts) {
+      pt.pr = max > 0 && pt.value > max * 1.005;
+      max = Math.max(max, pt.value);
+    }
+    return pts.slice(-12);
+  }, [open, sessions, exerciseId]);
+  return (
+    <li className="py-1" data-testid="pr-row">
+      <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-3 py-1 text-left text-[13px]" aria-expanded={open}>
+        <span className="min-w-0 truncate">{name}</span>
+        <span className="tnum flex shrink-0 items-center gap-1.5 text-muted">
+          <span className="gold-text font-semibold">{fmtNum(weight)} kg × {reps}</span> · {fmtNum(value, 0)} kg Kraft
+          <ChevronDown size={14} className={cn('transition', open && 'rotate-180')} />
+        </span>
+      </button>
+      {open &&
+        (points.length >= 2 ? (
+          <ScrubChart className="mb-2 mt-1" height={80} tone="green" unit=" kg" valueLabel="Kraft" points={points} />
+        ) : (
+          <p className="mb-2 text-[12px] text-muted">Noch zu wenig Einheiten für einen Verlauf.</p>
+        ))}
+    </li>
   );
 }
 
