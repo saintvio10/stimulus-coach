@@ -7,7 +7,7 @@ import { Badge, Button, Chip, Sheet } from './ui';
 import type { Plan, PlannedExercise, PlannedSession } from '../engine/planner';
 import { MUSCLE, MUSCLE_IDS } from '../lib/muscles';
 import type { CheckIn, Joint, MuscleId } from '../lib/types';
-import { JOINT_LABEL } from '../engine/joints';
+import { JOINT_GROUPS, JOINT_LABEL } from '../engine/joints';
 import { readinessScore } from '../engine/readiness';
 import { ExerciseIcon } from './ExerciseAnimation';
 import { ExerciseInfoSheet } from './ExerciseInfo';
@@ -384,18 +384,40 @@ export function CheckInSheet({ open, onClose }: { open: boolean; onClose: () => 
         </div>
         <div>
           <div className="mb-1 text-[13px] font-medium">Beschwerden (optional)</div>
-          <p className="mb-2 text-[12px] text-muted">Zwickt etwas? Übungen, die diesen Bereich stark belasten, werden heute durch schonendere Alternativen ersetzt oder ausgelassen.</p>
-          <div className="flex flex-wrap gap-1.5">
-            {(Object.keys(JOINT_LABEL) as Joint[]).map((j) => {
-              const on = (c.pain ?? []).includes(j);
+          <p className="mb-2 text-[12px] text-muted">
+            Zwickt etwas? Übungen, die diesen Bereich stark belasten, werden heute durch schonendere Alternativen ersetzt oder ausgelassen. Tipp auf „Beine“ o. Ä. wählt die ganze Gruppe.
+          </p>
+          <div className="flex flex-col gap-2.5">
+            {JOINT_GROUPS.map((g) => {
+              const pain = c.pain ?? [];
+              const all = g.items.every((j) => pain.includes(j));
+              const some = g.items.some((j) => pain.includes(j));
               return (
-                <button
-                  key={j}
-                  onClick={() => setC({ ...c, pain: on ? (c.pain ?? []).filter((x) => x !== j) : [...(c.pain ?? []), j] })}
-                  className={cn('h-9 rounded-full px-3.5 text-[13px] font-medium transition', on ? 'bg-rec-red/20 text-rec-red ring-1 ring-rec-red/40' : 'bg-raised text-muted')}
-                >
-                  {JOINT_LABEL[j]}
-                </button>
+                <div key={g.label}>
+                  <button
+                    onClick={() => setC({ ...c, pain: all ? pain.filter((x) => !g.items.includes(x)) : [...new Set([...pain, ...g.items])] })}
+                    aria-pressed={all}
+                    className={cn('mb-1.5 flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-wider', some ? 'text-rec-red' : 'text-muted')}
+                  >
+                    {g.label}
+                    <span className="font-medium normal-case tracking-normal opacity-70">· {all ? 'alle abwählen' : 'alle'}</span>
+                  </button>
+                  <div className="flex flex-wrap gap-1.5">
+                    {g.items.map((j) => {
+                      const on = pain.includes(j);
+                      return (
+                        <button
+                          key={j}
+                          aria-pressed={on}
+                          onClick={() => setC({ ...c, pain: on ? pain.filter((x) => x !== j) : [...pain, j] })}
+                          className={cn('h-9 rounded-full px-3.5 text-[13px] font-medium transition', on ? 'bg-rec-red/20 text-rec-red ring-1 ring-rec-red/40' : 'bg-raised text-muted')}
+                        >
+                          {JOINT_LABEL[j]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               );
             })}
           </div>

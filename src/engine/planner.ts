@@ -693,7 +693,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
   for (const u of upgraded)
     if (planned.some((x) => x.exerciseId === u.to.id))
       reasonsPre.push(`${u.from.name} ist ausgereizt (alle Sätze am oberen Ende mit dem schwersten möglichen Gewicht) → jetzt „${u.to.name}“ mit eigenem Verlauf.`);
-  if (painSkipped.length) reasonsPre.push(`Beschwerden (${(pain ?? []).map((j) => JOINT_LABEL[j]).join(', ')}): heute nicht eingeplant – ${[...new Set(painSkipped)].slice(0, 6).join(', ')}. Stattdessen gelenkschonendere Alternativen.`);
+  if (painSkipped.length) reasonsPre.push(`Beschwerden (${(pain ?? []).map((j) => JOINT_LABEL[j]).join(', ')}): heute nicht eingeplant – ${[...new Set(painSkipped)].slice(0, 6).join(', ')}. Stattdessen schonendere Alternativen, wo es welche gibt.`);
   // Satzsummen je Muskel aus den endgültigen Übungen (Begründung = tatsächliche Planung)
   for (const m of MUSCLE_IDS) sSets[m] = 0;
   for (const p of planned) {

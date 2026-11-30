@@ -226,7 +226,24 @@ export interface CheckIn {
   pain?: Joint[];
 }
 
-export type Joint = 'shoulder' | 'elbow' | 'wrist' | 'knee' | 'lowerBack';
+/** Beschwerde-Bereich: Gelenk oder Körperregion */
+export type Joint =
+  | 'neck'
+  | 'shoulder'
+  | 'chest'
+  | 'upperBack'
+  | 'lowerBack'
+  | 'abs'
+  | 'upperArm'
+  | 'elbow'
+  | 'forearm'
+  | 'wrist'
+  | 'hip'
+  | 'glutes'
+  | 'thigh'
+  | 'knee'
+  | 'calf'
+  | 'ankle';
 
 export interface BodyEntry {
   id: string;
