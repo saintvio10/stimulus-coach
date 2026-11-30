@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { useStore } from '../lib/store';
 import type { AppData, MuscleId } from '../lib/types';
 import { MUSCLE } from '../lib/muscles';
-import { cn, fmtDate, fmtNum } from '../lib/utils';
+import { cn, fmtDate, fmtNum, scrollToTopOf } from '../lib/utils';
 import { GROWTH_COLOR, GROWTH_LABEL, LEVEL_LABEL, muscleGrowth, type GrowthStatus, type MuscleGrowth } from '../engine/growth';
 import { Card, SectionTitle } from './ui';
 import { FigureFrame, MuscleFigure } from './MuscleFigure';
@@ -46,6 +46,11 @@ export function GrowthCard() {
   const s = useStore();
   const g = useMemo(() => muscleGrowth(s as unknown as AppData), [s.sessions, s.body, s.exercises, s.profile, s.settings, s.volumeAdjust]); // eslint-disable-line react-hooks/exhaustive-deps
   const [open, setOpen] = useState<MuscleId | null>(null);
+  // aufgeklappten Muskel nach oben holen, damit die Info ohne Scrollen lesbar ist
+  const toggle = (m: MuscleId | null) => {
+    setOpen(m);
+    if (m) scrollToTopOf(`growth-${m}`);
+  };
   const fills = Object.fromEntries(g.muscles.filter((x) => x.status !== 'none').map((x) => [x.muscle, GROWTH_COLOR[x.status]])) as Partial<Record<MuscleId, string>>;
   const by = (st: GrowthStatus[]) => g.muscles.filter((x) => st.includes(x.status)).map((x) => MUSCLE[x.muscle].short);
   const building = by(['build', 'likely']);
@@ -83,7 +88,7 @@ export function GrowthCard() {
       </div>
       <LeanTempo lean={g.lean} />
       <FigureFrame>
-        <MuscleFigure fills={fills} selected={open ?? undefined} onSelect={(m) => setOpen(open === m ? null : m)} onEmpty={() => setOpen(null)} className="w-full" />
+        <MuscleFigure fills={fills} selected={open ?? undefined} onSelect={(m) => toggle(open === m ? null : m)} onEmpty={() => setOpen(null)} className="w-full" />
       </FigureFrame>
       <div className="flex flex-wrap justify-center gap-x-3 gap-y-1.5 text-[11px] text-muted">
         {(['build', 'likely', 'maintain', 'stall', 'decline', 'low'] as GrowthStatus[]).map((st) => (
@@ -97,8 +102,8 @@ export function GrowthCard() {
         {list.map((x) => {
           const isOpen = open === x.muscle;
           return (
-            <li key={x.muscle}>
-              <button onClick={() => setOpen(isOpen ? null : x.muscle)} className="flex w-full items-center gap-2.5 py-2.5 text-left" aria-expanded={isOpen}>
+            <li key={x.muscle} id={`growth-${x.muscle}`}>
+              <button onClick={() => toggle(isOpen ? null : x.muscle)} className="flex w-full items-center gap-2.5 py-2.5 text-left" aria-expanded={isOpen}>
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: GROWTH_COLOR[x.status] }} />
                 <span className="min-w-0 flex-1 truncate text-[14px]">{MUSCLE[x.muscle].label}</span>
                 <span className="flex shrink-0 flex-col items-end">

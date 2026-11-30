@@ -14,7 +14,7 @@ import type { MuscleId } from '../lib/types';
 import { useMuscleStates } from '../lib/hooks';
 import { MUSCLE } from '../lib/muscles';
 import { readinessLabel, readinessScore } from '../engine/readiness';
-import { addDays, cn, dateKey, fmtNum, relDayLabel, weekdayOf, WEEKDAYS_SHORT, WEEKDAYS_LONG, MONTHS, fmtMin, diffDays } from '../lib/utils';
+import { addDays, cn, dateKey, fmtNum, relDayLabel, weekdayOf, WEEKDAYS_SHORT, WEEKDAYS_LONG, MONTHS, fmtMin, diffDays, scrollToTopOf } from '../lib/utils';
 import { Badge, Button, Chip, GlowProgress, Ring, Sheet } from './ui';
 import { sessionTiming } from '../engine/timing';
 import { exerciseComparison, sessionStats, sessionsThisWeek } from '../engine/sessionStats';
@@ -1233,8 +1233,15 @@ export function WeeklyNeed({ plan }: { plan: Plan }) {
           const pct = (x: number) => `${(Math.min(x, max) / max) * 100}%`;
           const isOpen = open === r.m.id;
           return (
-            <div key={r.m.id}>
-              <button onClick={() => setOpen(isOpen ? null : r.m.id)} className="flex w-full flex-col gap-1.5 rounded-xl px-2.5 py-2 text-left transition hover:bg-raised" aria-expanded={isOpen}>
+            <div key={r.m.id} id={`need-${r.m.id}`}>
+              <button
+                onClick={() => {
+                  setOpen(isOpen ? null : r.m.id);
+                  if (!isOpen) scrollToTopOf(`need-${r.m.id}`);
+                }}
+                className="flex w-full flex-col gap-1.5 rounded-xl px-2.5 py-2 text-left transition hover:bg-raised"
+                aria-expanded={isOpen}
+              >
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-[13.5px] font-medium">{r.m.label}</span>
                   <span className="tnum shrink-0 text-[13px]">

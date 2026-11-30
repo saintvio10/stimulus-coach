@@ -219,3 +219,18 @@ export function fmtMin(min: number | null | undefined): string {
   const r = m % 60;
   return r ? `${h} h ${r} min` : `${h} h`;
 }
+
+/**
+ * Element (z. B. aufgeklappte Muskel-Info) nach dem Rendern ganz nach oben scrollen, damit man nicht nachscrollen muss.
+ * Ein kleiner Abstand oben bleibt frei (Statusleiste / Sicherheitsbereich).
+ */
+export function scrollToTopOf(id: string, offset = 12) {
+  const run = () => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const top = el.getBoundingClientRect().top + window.scrollY - offset;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  };
+  // nach dem Aufklappen (Layout steht erst im nächsten Frame)
+  requestAnimationFrame(() => requestAnimationFrame(run));
+}

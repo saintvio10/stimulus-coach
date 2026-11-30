@@ -13,7 +13,7 @@ import { MUSCLE, MUSCLES, RECOVERY_COLORS, RECOVERY_LABEL, minDose14, prioText, 
 import type { AppData, MuscleId } from '../lib/types';
 import { personalTarget } from '../engine/planner';
 import { weeklySeries } from '../engine/fatigue';
-import { HOUR, cn, dateKey, fmtNum, relDayLabel } from '../lib/utils';
+import { HOUR, cn, dateKey, fmtNum, relDayLabel, scrollToTopOf } from '../lib/utils';
 import { ChartTooltip, axisProps } from './Progress';
 
 export default function MusclesPage() {
@@ -22,7 +22,11 @@ export default function MusclesPage() {
   const plan = usePlan();
   // null = Gesamtansicht (kein Muskel ausgewählt); zweiter Tipp bzw. Tipp auf freie Fläche hebt die Auswahl auf
   const [sel, setSel] = useState<MuscleId | null>(null);
-  const pick = (m: MuscleId | null) => setSel(m && m !== sel ? m : null);
+  const pick = (m: MuscleId | null) => {
+    const next = m && m !== sel ? m : null;
+    setSel(next);
+    if (next) scrollToTopOf('muscle-details');
+  };
   const [side, setSide] = useState<'both' | 'front' | 'back'>('both');
   const [quick, setQuick] = useState<MuscleId | null>(null);
   const colors = Object.fromEntries(MUSCLES.map((m) => [m.id, states[m.id].color])) as Record<MuscleId, RecoveryColor>;
@@ -63,7 +67,7 @@ export default function MusclesPage() {
         </Card>
 
         {sel ? (
-          <div className="flex flex-col gap-2">
+          <div id="muscle-details" className="flex flex-col gap-2">
             <MuscleDetails sel={sel} states={states} events={events} plan={plan} />
             <Button variant="primary" onClick={() => setQuick(sel)}>
               <Play size={15} fill="currentColor" /> {MUSCLE[sel].short} jetzt trainieren
@@ -95,8 +99,11 @@ export default function MusclesPage() {
               <button
                 key={m.id}
                 onClick={() => {
-                  pick(m.id);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  // auswählen → Details springen nach oben (beim Abwählen zurück zur Figur)
+                  if (sel === m.id) {
+                    pick(m.id);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  } else pick(m.id);
                 }}
                 className={cn('flex items-center gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-raised', sel === m.id && 'bg-raised')}
               >
