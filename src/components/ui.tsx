@@ -218,6 +218,7 @@ export function Sheet({
   children,
   footer,
   wide,
+  top,
 }: {
   open: boolean;
   onClose: () => void;
@@ -225,6 +226,8 @@ export function Sheet({
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** über Vollbild-Ansichten (z. B. Trainingsauswertung) anzeigen */
+  top?: boolean;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -238,15 +241,15 @@ export function Sheet({
     };
   }, [open, onClose]);
   if (!open) return null;
-  return createPortal(<SheetBody onClose={onClose} title={title} footer={footer} wide={wide}>{children}</SheetBody>, document.body);
+  return createPortal(<SheetBody onClose={onClose} title={title} footer={footer} wide={wide} top={top}>{children}</SheetBody>, document.body);
 }
 
 /** Inhalt des Sheets – eigene Komponente, damit „nach unten wischen“ erst mit dem geöffneten Fenster startet */
-function SheetBody({ onClose, title, children, footer, wide }: { onClose: () => void; title?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+function SheetBody({ onClose, title, children, footer, wide, top }: { onClose: () => void; title?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean; top?: boolean }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const swipe = useSwipeDismiss(onClose, { scrollRef });
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
+    <div className={cn('fixed inset-0 flex items-end justify-center sm:items-center', top ? 'z-[75]' : 'z-50')} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" style={{ opacity: swipe.backdropOpacity, transition: swipe.dragging ? 'none' : 'opacity .24s' }} onClick={onClose} />
       <div ref={swipe.ref} style={swipe.style} className={cn('relative flex w-full justify-center', wide ? 'sm:max-w-2xl' : 'sm:max-w-lg')}>
         <div className="relative flex max-h-[92vh] w-full animate-sheet-up flex-col rounded-t-[1.5rem] border border-line/10 bg-surface sm:animate-fade-up sm:rounded-[1.5rem]">
@@ -357,6 +360,7 @@ export function Confirm({
   text,
   confirmLabel = 'Bestätigen',
   danger,
+  top,
 }: {
   open: boolean;
   onClose: () => void;
@@ -365,11 +369,13 @@ export function Confirm({
   text?: string;
   confirmLabel?: string;
   danger?: boolean;
+  top?: boolean;
 }) {
   return (
     <Sheet
       open={open}
       onClose={onClose}
+      top={top}
       title={title}
       footer={
         <div className="flex justify-end gap-2">

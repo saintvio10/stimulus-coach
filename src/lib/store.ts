@@ -198,6 +198,14 @@ export function migrate(raw: Partial<AppData>): AppData {
     if (!ex) d.exercises.push({ ...e });
     else if (e.benefit && ex.benefit !== e.benefit && !ex.custom) d.exercises = d.exercises.map((x) => (x.id === e.id ? { ...x, benefit: e.benefit } : x));
   }
+  // Leere abgeschlossene Trainings (beendet ohne einen einzigen Satz und ohne übersprungene Übung) tragen keine Daten,
+  // erscheinen nirgends und blockieren nur „heute trainiert“ → entfernen (mit Löschmarkierung für den Sync)
+  const empty = d.sessions.filter((x) => x.status === 'done' && !x.exercises.some((e) => e.skipped || e.sets.some((y) => y.done)));
+  if (empty.length) {
+    d.deleted = { ...(d.deleted ?? {}) };
+    for (const x of empty) d.deleted[x.id] = Date.now();
+    d.sessions = d.sessions.filter((x) => !empty.includes(x));
+  }
   // Seitheben: Arme einzeln erfassen (einmalig, eigene Einstellung bleibt danach erhalten)
   d.exercises = d.exercises.map((x) => {
     const def = DEFAULT_EXERCISES.find((e) => e.id === x.id);
@@ -540,6 +548,13 @@ export const useStore = create<Store>()(
             s.exercises.forEach((e) => (e.sets = e.sets.filter((x) => x.done)));
             s.exercises = s.exercises.filter((e) => e.sets.length || e.skipped);
           });
+          // ohne einen einzigen erledigten Satz gibt es nichts zu speichern → verwerfen statt leerer Einheit
+          const after = get().sessions.find((x) => x.id === sid);
+          if (after && !after.exercises.length)
+            mutate((d) => {
+              tombstone(d, sid);
+              d.sessions = d.sessions.filter((x) => x.id !== sid);
+            });
           get().runAdaptation();
         },
         runAdaptation: () => {

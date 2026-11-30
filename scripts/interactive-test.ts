@@ -7,6 +7,7 @@ import { lastForMuscle, pickForMuscle } from '../src/engine/muscleQuick';
 import { painConflict } from '../src/engine/joints';
 import { buildPlan, personalTarget } from '../src/engine/planner';
 import { syncMerge } from '../src/lib/merge';
+import { migrate } from '../src/lib/store';
 import { dateKey } from '../src/lib/utils';
 import type { AppData, MuscleId, Session } from '../src/lib/types';
 
@@ -78,6 +79,14 @@ ok(!pickForMuscle(data, 'chest', { today: dateKey(), exclude: picks.map((p) => p
 const lf = lastForMuscle(data, 'quads');
 ok(!!lf && lf.reps > 0, `letzte Übung für Quads: ${lf?.name} ${lf?.weight} × ${lf?.reps}`);
 ok(lastForMuscle({ ...data, sessions: [] }, 'quads') === null, 'ohne Training: keine letzte Übung');
+
+// ── Leere abgeschlossene Trainings ──
+const emptyS = { ...last, id: 'leer', exercises: [] } as Session;
+const skippedS = { ...last, id: 'skip', startedAt: last.startedAt + 7e6, exercises: [{ ...last.exercises[0], uid: 'u1', skipped: true, sets: [] }] } as Session;
+const m = migrate({ ...data, sessions: [...data.sessions, emptyS, skippedS] });
+ok(!m.sessions.some((x) => x.id === 'leer') && !!m.deleted?.leer, 'leere Einheit wird beim Laden entfernt (mit Löschmarkierung)');
+ok(m.sessions.some((x) => x.id === 'skip'), 'Einheit mit übersprungener Übung bleibt (Nachholen)');
+ok(m.sessions.filter((x) => x.status === 'done').length === data.sessions.filter((x) => x.status === 'done').length + 1, 'alle echten Trainings bleiben erhalten');
 
 console.log(fails ? `\n${fails} Fehler` : '\nAlle Interaktions-Tests bestanden');
 if (fails) (globalThis as { process?: { exit: (n: number) => void } }).process?.exit(1);

@@ -136,7 +136,9 @@ function Workout({ session }: { session: Session }) {
     const prs = detectPRs(session, s.sessions, s.exercises);
     s.finishSession(session.id, prs);
     s.stopTimer();
-    useCompletion.getState().open(session.id, prs);
+    // ohne erledigten Satz wird nichts gespeichert (siehe finishSession)
+    if (useStore.getState().sessions.some((x) => x.id === session.id)) useCompletion.getState().open(session.id, prs);
+    else toast('Training ohne erledigte Sätze – nicht gespeichert');
     go('uebersicht');
   };
 
@@ -182,7 +184,7 @@ function Workout({ session }: { session: Session }) {
         </Card>
       )}
 
-      {session.exercises.length > 0 && <p className="-mb-1 px-1 text-[11.5px] text-muted">Tipp: Übung nach links wischen, um sie zu entfernen, wenn du sie nicht schaffst.</p>}
+      {session.exercises.length > 0 && !session.exercises.some((e) => e.sets.some((x) => x.done)) && <p className="-mb-1 px-1 text-[11.5px] text-muted">Tipp: Übung nach links wischen, um sie zu entfernen, wenn du sie nicht schaffst.</p>}
       {session.exercises.map((se, i) => {
         const ex = exMap.get(se.exerciseId);
         if (!ex) return null;
@@ -479,7 +481,7 @@ function ExerciseCard({
       {open && (
         <div className="flex flex-col gap-4 px-3 pb-4 sm:px-4">
           {/* Große Übungskarte */}
-          <div className="relative h-[36vh] max-h-[340px] min-h-[220px] overflow-hidden rounded-[24px] bg-[radial-gradient(90%_70%_at_50%_40%,rgb(var(--raised)),rgb(var(--bg)))]">
+          <div className="relative h-[19vh] max-h-[170px] min-h-[130px] overflow-hidden rounded-[24px] bg-[radial-gradient(90%_70%_at_50%_40%,rgb(var(--raised)),rgb(var(--bg)))]">
             <ExerciseVisual ex={ex} />
             <button
               onClick={onFocus}
@@ -489,8 +491,8 @@ function ExerciseCard({
               <Maximize2 size={13} /> Fokus
             </button>
             <div className="absolute right-3 top-3 flex gap-1 rounded-2xl bg-bg/50 p-1.5 backdrop-blur">
-              <BodyMap side="front" colors={{}} fills={targetFills(ex.muscles)} className="h-20 w-9" />
-              <BodyMap side="back" colors={{}} fills={targetFills(ex.muscles)} className="h-20 w-9" />
+              <BodyMap side="front" colors={{}} fills={targetFills(ex.muscles)} className="h-14 w-7" />
+              <BodyMap side="back" colors={{}} fills={targetFills(ex.muscles)} className="h-14 w-7" />
             </div>
             <div className="absolute bottom-3 left-3 right-28 flex flex-wrap gap-1">
               {muscles.map(([m, c]) => (
@@ -508,86 +510,15 @@ function ExerciseCard({
             </div>
           </div>
 
-          {/* Vorgabe */}
-          <div className="grid grid-cols-4 gap-2">
-            <Big label="Sätze" value={String(se.sets.length)} />
-            <Big label="Wdh." value={`${se.repMin}–${se.repMax}`} />
-            <Big label={ex.homeLoad === 'oneDumbbell' ? 'Hantel' : ex.homeLoad === 'bottles' ? 'Flasche' : 'Gewicht'} value={ex.equipment === 'bodyweight' && !rec ? 'Körper' : rec != null ? fmtNum(rec) : 'frei'} unit={rec != null && !(ex.equipment === 'bodyweight' && !rec) ? (ex.equipment === 'dumbbell' && ex.homeLoad !== 'oneDumbbell' ? 'kg/Hand' : 'kg') : undefined} accent />
-            <Big label="Pause" value={fmtClock(se.restSec)} />
-          </div>
-          {/* Ziel heute & wann erhöhen – aus derselben Regel wie Karte und Erklärung */}
-          <div className="flex flex-col gap-1.5 rounded-2xl bg-raised px-3.5 py-3 text-[13px]">
-            <div>
-              <span className="font-semibold">Ziel heute: </span>
-              {rec != null && rec > 0 ? `${fmtNum(se.sets.find((x) => !x.done)?.weight ?? rec)} kg${loadHint(ex) ? ` ${loadHint(ex)}` : ''}` : ex.equipment === 'bodyweight' ? 'Körpergewicht' : 'Gewicht wählen'} × {se.sets.find((x) => !x.done)?.reps ?? advice.repTarget}+ Wdh. pro Satz ·
-              {` ${se.targetRir} Wdh. Reserve`}
-              {ex.unilateral ? ' · je Seite' : ''}
-            </div>
-            {advice.increaseRule && (
-              <div className="text-muted">
-                <span className="font-semibold text-fg">Erhöhen: </span>
-                {advice.increaseRule}
-              </div>
-            )}
-          </div>
-          <div className="flex flex-col gap-1 text-[12.5px] text-muted">
-            <span>
-              Ziel-RIR {se.targetRir}{last ? '' : ' · Erstes Mal – Gewicht frei wählen'}
-            </span>
-            {se.why && (
-              <span className="rounded-xl bg-raised px-3 py-2 text-[12.5px] leading-relaxed text-fg/85">
-                <span className="font-semibold">Warum diese Übung? </span>
-                {se.why}
-              </span>
-            )}
-            {se.setsReason && <span>{se.setsReason}</span>}
-          </div>
-
-          {!(((incAdvice && lastW != null && rec != null && rec > lastW) || (decAdvice && lastW != null && rec != null && rec < lastW)) && !se.decision && doneN === 0) && (
-          <div className={cn('rounded-xl px-3 py-2.5 text-[13px]', advice.type === 'increase' ? 'bg-rec-green/10 text-rec-green' : advice.type === 'deload' || advice.type === 'decrease' ? 'bg-rec-orange/10 text-rec-orange' : 'bg-raised text-fg/85')}>
-            <span className="flex gap-2">
-              <Zap size={14} className="mt-0.5 shrink-0" />
-              <span>
-                {se.adviceText ?? advice.text}
-                {advice.rangeNote && !(se.adviceText ?? advice.text).includes('Zielbereich') && <span className="mt-1 block text-[12px] opacity-80">{advice.rangeNote}</span>}
-              </span>
-            </span>
-          </div>
-          )}
-
-          <ExerciseHistory ex={ex} sessions={s.sessions} excludeSessionId={session.id} />
-          {/* Letztes Mal & Steigerungsvorschlag */}
-          {last && (
-            <div className="flex items-center gap-3 rounded-2xl bg-raised px-3.5 py-3">
-              <History size={17} className="shrink-0 text-muted" />
-              <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Letztes Mal · {fmtShortDay(last.date)}</div>
-                <div className="tnum mt-0.5 text-[15px] font-semibold">
-                  {new Set(last.sets.map((x) => x.weight)).size > 1 ? (
-                    <span className="text-[14px]">{last.sets.map((x) => `${fmtNum(x.weight)} × ${x.reps}`).join(' · ')}</span>
-                  ) : (
-                    <>
-                      {fmtNum(last.sets[0].weight)} kg <span className="font-normal text-muted">× {last.sets.map((x) => x.reps).join(' / ')} Wdh.</span>
-                    </>
-                  )}
-                </div>
-              </div>
-              {last.feedback && (
-                <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', last.feedback === 'hard' ? 'bg-rec-orange/15 text-rec-orange' : last.feedback === 'easy' ? 'bg-accent/15 text-accent' : 'bg-rec-green/15 text-rec-green')}>
-                  {last.feedback === 'hard' ? 'war zu schwer' : last.feedback === 'easy' ? 'war zu leicht' : 'war passend'}
-                </span>
-              )}
-            </div>
-          )}
           {((incAdvice && lastW != null && rec != null && rec > lastW) || (decAdvice && lastW != null && rec != null && rec < lastW)) && !se.decision && doneN === 0 && (
-            <div className={cn('flex flex-col gap-3 rounded-2xl border p-3.5', rec! > lastW! ? 'border-rec-green/30 bg-rec-green/[0.08]' : 'border-rec-orange/30 bg-rec-orange/[0.08]')}>
+            <div className={cn('flex flex-col gap-2.5 rounded-2xl border p-3', rec! > lastW! ? 'border-rec-green/30 bg-rec-green/[0.08]' : 'border-rec-orange/30 bg-rec-orange/[0.08]')}>
               <div className="flex items-start gap-2.5">
                 <TrendingUp size={18} className={cn('mt-0.5 shrink-0', rec! > lastW! ? 'text-rec-green' : 'rotate-180 text-rec-orange')} />
                 <div>
                   <div className="tnum text-[15px] font-semibold">
                     {rec! > lastW! ? 'Zeit für mehr Gewicht' : 'Vorschlag: etwas leichter'}: {fmtNum(lastW)} → {fmtNum(rec)} kg
                   </div>
-                  <div className="mt-0.5 text-[12.5px] text-muted">{se.adviceText ?? advice.text}</div>
+                  <div className="mt-0.5 line-clamp-2 text-[12px] text-muted">{se.adviceText ?? advice.text}</div>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -677,50 +608,6 @@ function ExerciseCard({
                   Heute auslassen
                 </Button>
               </div>
-            </div>
-          )}
-
-          {/* Aufwärmen: deutlich schwächer/stärker als erwartet? */}
-          {isCurrent && doneN === 0 && !se.skipped && rec != null && rec > 0 && (
-            <div className="rounded-2xl bg-raised px-3.5 py-3 text-[13px]">
-              <div className="mb-2 text-muted">Wie fühlte sich das Aufwärmen an? (optional)</div>
-              <div className="flex flex-wrap gap-1.5">
-                {(
-                  [
-                    ['hard', 'schwerer als erwartet'],
-                    ['ok', 'wie erwartet'],
-                    ['easy', 'leichter als erwartet'],
-                  ] as const
-                ).map(([k, l]) => (
-                  <Chip key={k} active={se.warmup === k} className="h-8" onClick={() => s.patchExercise(session.id, se.uid, { warmup: k })}>
-                    {l}
-                  </Chip>
-                ))}
-              </div>
-              {se.warmup && se.warmup !== 'ok' && (() => {
-                const first = se.sets.find((x) => !x.done);
-                const cur = first?.weight ?? rec;
-                const to = se.warmup === 'hard' ? prevWeight(cur, ex, s.settings) : nextWeight(cur, ex, s.settings);
-                if (!first || to === cur) return null;
-                return (
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className="text-[12.5px]">
-                      {se.warmup === 'hard' ? 'Vorschlag: Arbeitssätze eine Stufe leichter' : 'Vorschlag: eine Stufe schwerer'} – {fmtNum(to)} kg statt {fmtNum(cur)} kg.
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      onClick={() => {
-                        s.setWeightFrom(session.id, se.uid, first.id, to);
-                        s.patchExercise(session.id, se.uid, { warmup: 'ok' });
-                        toast(`Arbeitssätze: ${fmtNum(to)} kg`);
-                      }}
-                    >
-                      Übernehmen
-                    </Button>
-                  </div>
-                );
-              })()}
             </div>
           )}
 
@@ -922,11 +809,54 @@ function ExerciseCard({
               );
             })}
             <LiveAdjustBanner sessionId={session.id} se={se} ex={ex} />
-            <p className="px-1 text-[11px] text-muted">Vorausgefüllt mit der Empfehlung. Ein geändertes Gewicht wird automatisch in die folgenden Sätze übernommen – meist musst du nur die Wiederholungen anpassen.</p>
             <p className="px-1 text-[11px] text-muted">
-              <b className="text-fg/80">Gesten:</b> Satz nach rechts wischen = erledigt · Zahl gedrückt halten und hoch/runter ziehen = ändern · Satz gedrückt halten oder Satznummer antippen = Notiz, Muskelversagen, Löschen.
+              Satz → wischen = erledigt · Zahl halten &amp; ziehen = ändern · Satz halten = Optionen
             </p>
           </div>
+
+          {/* Aufwärmen: deutlich schwächer/stärker als erwartet? */}
+          {isCurrent && doneN === 0 && !se.skipped && rec != null && rec > 0 && (
+            <div className="rounded-2xl bg-raised px-3.5 py-3 text-[13px]">
+              <div className="mb-2 text-muted">Wie fühlte sich das Aufwärmen an? (optional)</div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ['hard', 'schwerer als erwartet'],
+                    ['ok', 'wie erwartet'],
+                    ['easy', 'leichter als erwartet'],
+                  ] as const
+                ).map(([k, l]) => (
+                  <Chip key={k} active={se.warmup === k} className="h-8" onClick={() => s.patchExercise(session.id, se.uid, { warmup: k })}>
+                    {l}
+                  </Chip>
+                ))}
+              </div>
+              {se.warmup && se.warmup !== 'ok' && (() => {
+                const first = se.sets.find((x) => !x.done);
+                const cur = first?.weight ?? rec;
+                const to = se.warmup === 'hard' ? prevWeight(cur, ex, s.settings) : nextWeight(cur, ex, s.settings);
+                if (!first || to === cur) return null;
+                return (
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <span className="text-[12.5px]">
+                      {se.warmup === 'hard' ? 'Vorschlag: Arbeitssätze eine Stufe leichter' : 'Vorschlag: eine Stufe schwerer'} – {fmtNum(to)} kg statt {fmtNum(cur)} kg.
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => {
+                        s.setWeightFrom(session.id, se.uid, first.id, to);
+                        s.patchExercise(session.id, se.uid, { warmup: 'ok' });
+                        toast(`Arbeitssätze: ${fmtNum(to)} kg`);
+                      }}
+                    >
+                      Übernehmen
+                    </Button>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
 
           {complete && (
             <div className="flex items-center gap-2 rounded-xl bg-rec-green/10 px-3 py-2.5 text-[13px] text-rec-green">
@@ -1037,6 +967,87 @@ function ExerciseCard({
               </a>
             </div>
           )}
+          {/* Details & Begründung – eingeklappt, damit man sofort eintragen kann */}
+          <details className="group rounded-2xl bg-raised/60" data-testid="ex-details">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-3 text-[13px] font-medium [&::-webkit-details-marker]:hidden">
+              Details, Verlauf &amp; Begründung
+              <ChevronDown size={16} className="text-muted transition group-open:rotate-180" />
+            </summary>
+            <div className="flex flex-col gap-3 px-3 pb-3">
+          {/* Vorgabe */}
+          <div className="grid grid-cols-4 gap-2">
+            <Big label="Sätze" value={String(se.sets.length)} />
+            <Big label="Wdh." value={`${se.repMin}–${se.repMax}`} />
+            <Big label={ex.homeLoad === 'oneDumbbell' ? 'Hantel' : ex.homeLoad === 'bottles' ? 'Flasche' : 'Gewicht'} value={ex.equipment === 'bodyweight' && !rec ? 'Körper' : rec != null ? fmtNum(rec) : 'frei'} unit={rec != null && !(ex.equipment === 'bodyweight' && !rec) ? (ex.equipment === 'dumbbell' && ex.homeLoad !== 'oneDumbbell' ? 'kg/Hand' : 'kg') : undefined} accent />
+            <Big label="Pause" value={fmtClock(se.restSec)} />
+          </div>
+          {/* Ziel heute & wann erhöhen – aus derselben Regel wie Karte und Erklärung */}
+          <div className="flex flex-col gap-1.5 rounded-2xl bg-raised px-3.5 py-2.5 text-[13px]">
+            <div>
+              <span className="font-semibold">Ziel heute: </span>
+              {rec != null && rec > 0 ? `${fmtNum(se.sets.find((x) => !x.done)?.weight ?? rec)} kg${loadHint(ex) ? ` ${loadHint(ex)}` : ''}` : ex.equipment === 'bodyweight' ? 'Körpergewicht' : 'Gewicht wählen'} × {se.sets.find((x) => !x.done)?.reps ?? advice.repTarget}+ Wdh. pro Satz ·
+              {` ${se.targetRir} Wdh. Reserve`}
+              {ex.unilateral ? ' · je Seite' : ''}
+            </div>
+          </div>
+            {advice.increaseRule && (
+              <div className="rounded-xl bg-raised px-3 py-2 text-[12.5px] text-muted">
+                <span className="font-semibold text-fg">Erhöhen: </span>
+                {advice.increaseRule}
+              </div>
+            )}
+          <div className="flex flex-col gap-1 text-[12.5px] text-muted">
+            <span>
+              Ziel-RIR {se.targetRir}{last ? '' : ' · Erstes Mal – Gewicht frei wählen'}
+            </span>
+            {se.why && (
+              <span className="rounded-xl bg-raised px-3 py-2 text-[12.5px] leading-relaxed text-fg/85">
+                <span className="font-semibold">Warum diese Übung? </span>
+                {se.why}
+              </span>
+            )}
+            {se.setsReason && <span>{se.setsReason}</span>}
+          </div>
+
+          {!(((incAdvice && lastW != null && rec != null && rec > lastW) || (decAdvice && lastW != null && rec != null && rec < lastW)) && !se.decision && doneN === 0) && (
+          <div className={cn('rounded-xl px-3 py-2.5 text-[13px]', advice.type === 'increase' ? 'bg-rec-green/10 text-rec-green' : advice.type === 'deload' || advice.type === 'decrease' ? 'bg-rec-orange/10 text-rec-orange' : 'bg-raised text-fg/85')}>
+            <span className="flex gap-2">
+              <Zap size={14} className="mt-0.5 shrink-0" />
+              <span>
+                {se.adviceText ?? advice.text}
+                {advice.rangeNote && !(se.adviceText ?? advice.text).includes('Zielbereich') && <span className="mt-1 block text-[12px] opacity-80">{advice.rangeNote}</span>}
+              </span>
+            </span>
+          </div>
+          )}
+
+          {/* Letztes Mal & Steigerungsvorschlag */}
+          {last && (
+            <div className="flex items-center gap-3 rounded-2xl bg-raised px-3.5 py-3">
+              <History size={17} className="shrink-0 text-muted" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Letztes Mal · {fmtShortDay(last.date)}</div>
+                <div className="tnum mt-0.5 text-[15px] font-semibold">
+                  {new Set(last.sets.map((x) => x.weight)).size > 1 ? (
+                    <span className="text-[14px]">{last.sets.map((x) => `${fmtNum(x.weight)} × ${x.reps}`).join(' · ')}</span>
+                  ) : (
+                    <>
+                      {fmtNum(last.sets[0].weight)} kg <span className="font-normal text-muted">× {last.sets.map((x) => x.reps).join(' / ')} Wdh.</span>
+                    </>
+                  )}
+                </div>
+              </div>
+              {last.feedback && (
+                <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', last.feedback === 'hard' ? 'bg-rec-orange/15 text-rec-orange' : last.feedback === 'easy' ? 'bg-accent/15 text-accent' : 'bg-rec-green/15 text-rec-green')}>
+                  {last.feedback === 'hard' ? 'war zu schwer' : last.feedback === 'easy' ? 'war zu leicht' : 'war passend'}
+                </span>
+              )}
+            </div>
+          )}
+          <ExerciseHistory ex={ex} sessions={s.sessions} excludeSessionId={session.id} />
+              <p className="px-1 text-[11px] text-muted">Vorausgefüllt mit der Empfehlung. Ein geändertes Gewicht wird automatisch in die folgenden Sätze übernommen – meist musst du nur die Wiederholungen anpassen.</p>
+            </div>
+          </details>
           <Input
             id={`note-${se.uid}`}
             placeholder="Notiz zur Übung"

@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BarChart3, Check, Clock, Dumbbell, Flame, Hourglass, Layers, Minus, Repeat2, TrendingDown, TrendingUp, Trophy, X } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useSwipeDismiss } from '../lib/swipeDismiss';
-import { usePlan, useRouter } from '../lib/hooks';
+import { usePlan, useRouter, useToast } from '../lib/hooks';
 import type { AppData, MuscleId, Session } from '../lib/types';
 import { personalTarget } from '../engine/planner';
 import { MUSCLE } from '../lib/muscles';
 import { ScrubChart } from './ScrubChart';
+import { Confirm } from './ui';
 import { cn, fmtDate, fmtMin, fmtNum, fmtShortDay, relDayLabel } from '../lib/utils';
 import { bodyWeightAt, estimateKcal, exerciseComparison, sessionStats, sessionsThisWeek, fmtMinSec, KCAL_MET, type ExerciseCompare } from '../engine/sessionStats';
 import { streakInfo } from '../engine/stats';
@@ -266,6 +267,8 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
   const streak = streakInfo(s.sessions, s.settings.sessionsPerWeek, session.date);
   // Wochen-Aufgaben, die genau diese Einheit erledigt hat (Ziele wie auf der Übersicht)
   const spw = usePlan().spw;
+  const [delOpen, setDelOpen] = useState(false);
+  const toast = useToast((t) => t.show);
   const questsDone = useMemo(() => {
     const data = s as unknown as AppData;
     const tgt = (m: MuscleId) => personalTarget(data, m, spw);
@@ -529,8 +532,26 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
           >
             Alle Statistiken ansehen
           </button>
+          <button onClick={() => setDelOpen(true)} className="h-11 rounded-full text-[13.5px] font-medium text-rec-red/80" data-testid="delete-session">
+            Training löschen
+          </button>
         </div>
       </div>
+      <Confirm
+        open={delOpen}
+        onClose={() => setDelOpen(false)}
+        onConfirm={() => {
+          onClose();
+          s.deleteSession(session.id);
+          if (s.timer) s.stopTimer();
+          toast('Training gelöscht');
+        }}
+        title="Training löschen?"
+        text="Die Einheit wird endgültig entfernt (auch auf deinen anderen Geräten). Regeneration, Volumen und Empfehlungen werden neu berechnet."
+        confirmLabel="Löschen"
+        danger
+        top
+      />
     </div>
   );
 }
