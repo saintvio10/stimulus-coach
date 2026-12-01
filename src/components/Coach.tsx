@@ -494,7 +494,8 @@ export function DayDuration({ date, plan, dark }: { date: string; plan?: Planned
   const cur = minutesFor(s, date);
   const training = !!plan && !plan.rest;
   // kompakte Variante nur berechnen, wenn die Auswahl offen ist (mehrere Planläufe)
-  const rec = useRecommendedMinutes(date, open && training);
+  // Empfehlung berechnen, wenn sie gebraucht wird: Auswahl offen oder eine andere Zeit gewählt (dann steht sie im Knopf)
+  const rec = useRecommendedMinutes(date, training && (open || !isRec));
   const opts = [45, 60, 75, 90, 105, 120, 150];
   const pick = (m: number | null, why: string) => {
     quick.dayMinutes(date, m);
@@ -517,18 +518,22 @@ export function DayDuration({ date, plan, dark }: { date: string; plan?: Planned
         aria-expanded={open}
         data-testid="day-duration"
       >
-        <Clock size={14} /> {est != null ? `~${fmtMin(est)}` : fmtMin(cur)}
-        <span className={isRec ? 'inline-flex items-center gap-1 text-accent' : 'text-muted'}>
-          {isRec ? (
-            <>
-              · <Sparkles size={12} /> empfohlen
-            </>
-          ) : chosen != null ? (
-            `· ${fmtMin(chosen)} gewählt`
-          ) : (
-            `· Standard ${fmtMin(def)}`
-          )}
-        </span>
+        {isRec && training ? (
+          <>
+            <Sparkles size={14} className="text-accent" />
+            <span className="font-semibold text-accent">Empfohlen</span>
+            <span>· ~{fmtMin(est ?? cur)}</span>
+          </>
+        ) : (
+          <>
+            <Clock size={14} /> {chosen != null ? `${fmtMin(chosen)} gewählt` : `Standard ${fmtMin(def)}`}
+            {training && (
+              <span className="inline-flex items-center gap-1 text-muted">
+                · <Sparkles size={12} className="text-accent" /> Empfohlen {rec ? fmtMin(rec.full) : '…'}
+              </span>
+            )}
+          </>
+        )}
         <ChevronDown size={13} className={cn('text-muted transition', open && 'rotate-180')} />
       </button>
       {open && (
