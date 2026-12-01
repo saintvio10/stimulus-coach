@@ -512,7 +512,8 @@ export function DayDuration({ date, plan, dark }: { date: string; plan?: Planned
       <button
         onClick={() => setOpen(!open)}
         className={cn(
-          'tnum inline-flex h-8 w-fit items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium backdrop-blur transition active:scale-95',
+          'tnum inline-flex w-fit items-center gap-1.5 px-3 text-left text-[12.5px] font-medium backdrop-blur transition active:scale-95',
+          isRec || !training ? 'h-8 rounded-full' : 'min-h-8 rounded-2xl py-1.5',
           isRec ? (dark ? 'bg-white/10 text-white/90' : 'bg-fg/[0.07] text-fg/90') : 'bg-accent/20 text-fg ring-1 ring-accent/40',
         )}
         aria-expanded={open}
@@ -524,17 +525,26 @@ export function DayDuration({ date, plan, dark }: { date: string; plan?: Planned
             <span className="font-semibold text-accent">Empfohlen</span>
             <span>· ~{fmtMin(est ?? cur)}</span>
           </>
+        ) : training && est != null ? (
+          // gewählte Zeit: oben die tatsächliche Trainingsdauer, darunter gewählt vs. empfohlen
+          <span className="flex flex-col items-start leading-tight">
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <Clock size={14} /> ~{fmtMin(est)} Training
+            </span>
+            <span className="mt-0.5 text-[11.5px] font-normal text-muted">
+              {chosen != null ? `${fmtMin(chosen)} gewählt` : `Standard ${fmtMin(def)}`}
+              {chosen != null && chosen - est >= 15 ? ' – mehr braucht der Plan nicht' : chosen != null && rec && chosen < rec.full ? ' – gekürzt' : ''}
+            </span>
+            <span className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-normal text-muted">
+              <Sparkles size={11} className="text-accent" /> Empfohlen {rec ? fmtMin(rec.full) : '…'}
+            </span>
+          </span>
         ) : (
           <>
             <Clock size={14} /> {chosen != null ? `${fmtMin(chosen)} gewählt` : `Standard ${fmtMin(def)}`}
-            {training && (
-              <span className="inline-flex items-center gap-1 text-muted">
-                · <Sparkles size={12} className="text-accent" /> Empfohlen {rec ? fmtMin(rec.full) : '…'}
-              </span>
-            )}
           </>
         )}
-        <ChevronDown size={13} className={cn('text-muted transition', open && 'rotate-180')} />
+        <ChevronDown size={13} className={cn('shrink-0 text-muted transition', open && 'rotate-180')} />
       </button>
       {open && (
         <div className="flex animate-fade-up flex-col gap-2.5 rounded-2xl bg-fg/[0.05] p-3" data-testid="duration-panel">
