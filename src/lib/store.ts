@@ -42,6 +42,7 @@ export function defaultData(): AppData {
       maxSessionsPerWeek: 4,
       maxConsecutive: 3,
       defaultMinutes: 60,
+      autoMinutes: true,
       orderMode: 'priority',
       autoSuperset: true,
       homeDumbbell: 10,
@@ -174,6 +175,8 @@ export function migrate(raw: Partial<AppData>): AppData {
     if ((raw.settings?.homeDumbbell ?? 10) === 10) d.settings.homeDumbbell = 7.5;
     d.settings.homeDumbbellSet = true;
   }
+  // Dauer standardmäßig „Empfohlen“ (einmalig; danach gilt die eigene Einstellung)
+  if (raw.settings && raw.settings.autoMinutes === undefined) d.settings.autoMinutes = true;
   // Bestehende Nutzer nicht erneut durch das Onboarding schicken
   if (raw.settings && raw.settings.onboarded === undefined && (raw.sessions?.length ?? 0) > 0) d.settings.onboarded = true;
   // Latzug: Gerät statt Griff im Namen (dein Studio: Selection 900 mit breitem Griff); eigene Umbenennungen bleiben
@@ -719,7 +722,7 @@ export const quick = {
   dayMinutes: (date: string, m: number | null) =>
     useStore.getState().mutate((d) => {
       const dm = { ...(d.planOptions.dayMinutes ?? {}) };
-      if (m == null || m === d.settings.defaultMinutes) delete dm[date];
+      if (m == null || (d.settings.autoMinutes !== true && m === d.settings.defaultMinutes)) delete dm[date];
       else dm[date] = m;
       // alte Einträge aufräumen
       const today = dateKey();

@@ -45,7 +45,9 @@ export function StartScreen({ onClose }: { onClose: () => void }) {
   const [draft, setDraft] = useState<Record<string, Availability>>(() => Object.fromEntries(days.map((d) => [d, s.availability[d] === 'yes' ? 'yes' : s.availability[d] === 'no' ? 'no' : 'maybe'])));
   // „maybe“ ohne explizite Auswahl = offen; explizit gewählt = „Vielleicht“
   const [explicit, setExplicit] = useState<Record<string, boolean>>(() => Object.fromEntries(days.map((d) => [d, s.availability[d] === 'maybe'])));
-  const initialMin = s.planOptions.todayMinutes?.date === today ? s.planOptions.todayMinutes.minutes : s.settings.defaultMinutes;
+  // 0 = „Empfohlen“ (automatische Dauer)
+  const auto = s.settings.autoMinutes === true;
+  const initialMin = s.planOptions.todayMinutes?.date === today ? s.planOptions.todayMinutes.minutes : auto ? 0 : s.settings.defaultMinutes;
   const [minutes, setMinutes] = useState(initialMin);
   const [uncertain, setUncertain] = useState(s.planOptions.uncertain);
   const [onlyOnce, setOnlyOnce] = useState(!!s.planOptions.weekCap);
@@ -63,7 +65,7 @@ export function StartScreen({ onClose }: { onClose: () => void }) {
       planOptions: {
         uncertain,
         weekCap: onlyOnce ? { count: 1, until: endOfWeek(today) } : null,
-        todayMinutes: { date: today, minutes },
+        todayMinutes: minutes ? { date: today, minutes } : null,
         dayMinutes: s.planOptions.dayMinutes,
       },
     });
@@ -77,10 +79,11 @@ export function StartScreen({ onClose }: { onClose: () => void }) {
       });
       d.planOptions.uncertain = uncertain;
       d.planOptions.weekCap = onlyOnce ? { count: 1, until: endOfWeek(today) } : null;
-      d.planOptions.todayMinutes = minutes !== d.settings.defaultMinutes ? { date: today, minutes } : null;
+      const isDefault = minutes === 0 || (!auto && minutes === d.settings.defaultMinutes);
+      d.planOptions.todayMinutes = isDefault ? null : { date: today, minutes };
       if (d.planOptions.dayMinutes) {
         d.planOptions.dayMinutes = { ...d.planOptions.dayMinutes };
-        if (minutes === d.settings.defaultMinutes) delete d.planOptions.dayMinutes[today];
+        if (isDefault) delete d.planOptions.dayMinutes[today];
         else d.planOptions.dayMinutes[today] = minutes;
       }
       d.planOptions.askedOn = today;
@@ -234,6 +237,11 @@ export function StartScreen({ onClose }: { onClose: () => void }) {
           <div>
             <div className="mb-2 text-[13px] font-medium">Zeit heute</div>
             <div className="scroll-x flex gap-1.5">
+              {auto && (
+                <Chip active={minutes === 0} onClick={() => setMinutes(0)} className="h-9">
+                  Empfohlen
+                </Chip>
+              )}
               {[30, 45, 60, 75, 90, 120].map((m) => (
                 <Chip key={m} active={minutes === m} onClick={() => setMinutes(m)} className="h-9">
                   {fmtMin(m)}

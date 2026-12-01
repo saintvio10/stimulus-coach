@@ -204,10 +204,18 @@ export function downloadFile(name: string, content: string, type = 'application/
 }
 
 /** Geplante Trainingsdauer eines Tages: eigene Einstellung für den Tag, sonst Standarddauer */
-export function minutesFor(data: { planOptions: { todayMinutes: { date: string; minutes: number } | null; dayMinutes?: Record<string, number> }; settings: { defaultMinutes: number } }, date: string): number {
+/** Zeitbudget im Modus „Empfohlen“: großzügig – der Plan endet von selbst, wenn alles Sinnvolle drin ist */
+export const AUTO_MINUTES = 180;
+
+/** Für diesen Tag fest gewählte Dauer (null = keine Vorgabe → Empfehlung bzw. Standarddauer) */
+export function chosenMinutes(data: { planOptions: { todayMinutes: { date: string; minutes: number } | null; dayMinutes?: Record<string, number> } }, date: string): number | null {
   const po = data.planOptions;
   if (po.todayMinutes && po.todayMinutes.date === date) return po.todayMinutes.minutes;
-  return po.dayMinutes?.[date] ?? data.settings.defaultMinutes;
+  return po.dayMinutes?.[date] ?? null;
+}
+
+export function minutesFor(data: { planOptions: { todayMinutes: { date: string; minutes: number } | null; dayMinutes?: Record<string, number> }; settings: { defaultMinutes: number; autoMinutes?: boolean } }, date: string): number {
+  return chosenMinutes(data, date) ?? (data.settings.autoMinutes === true ? AUTO_MINUTES : data.settings.defaultMinutes);
 }
 
 /** Dauer lesbar: 45 min · 1 h · 1 h 26 min */

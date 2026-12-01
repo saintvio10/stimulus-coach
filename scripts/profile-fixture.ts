@@ -11,7 +11,7 @@ export function defaultData(): AppData {
   d.profile.priorities = ['biceps', 'triceps', 'sideDelts', 'chest', 'back', 'rearDelts', 'legs', 'absCalves'];
   d.profile.priorityTies = [];
   d.profile.experience = 'advanced';
-  Object.assign(d.settings, { preferredDays: [3, 4, 5, 6, 0], sessionsPerWeek: 2, defaultMinutes: 90, homeDumbbell: 7.5 });
+  Object.assign(d.settings, { preferredDays: [3, 4, 5, 6, 0], sessionsPerWeek: 2, defaultMinutes: 90, autoMinutes: false, homeDumbbell: 7.5 });
   d.settings.targets = { ...d.settings.targets, kcalMin: 2800, kcalMax: 3000, protein: 150 };
   d.exercises = d.exercises.map((e) =>
     ['leg-extension', 'seated-leg-curl', 'leg-press'].includes(e.id) ? { ...e, increment: 2.5 } : e.id === 'reverse-butterfly' ? { ...e, locked: true } : e,

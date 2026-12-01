@@ -330,6 +330,8 @@ export interface Settings {
   defaultMv?: boolean;
   /** Reihenfolge stabil halten: gleichrangige Übungen bleiben an ähnlicher Stelle wie beim letzten Mal (Standard an) */
   stableOrder?: boolean;
+  /** Dauer automatisch: jede Einheit bekommt die empfohlene Zeit (alles Sinnvolle), außer ein Tag ist fest eingestellt */
+  autoMinutes?: boolean;
   notifications: boolean;
   nutritionEnabled: boolean;
   onboarded: boolean;

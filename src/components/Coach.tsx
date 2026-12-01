@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CalendarCheck2, CalendarPlus, Clock, HelpCircle, Repeat2, Sun, Sunrise, Info, ChevronDown, Sparkles } from 'lucide-react';
 import { quick, useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
-import { addDays, cn, dateKey, endOfWeek, fmtNum, relDayLabel, weekdayOf, WEEKDAYS_SHORT, fmtMin, minutesFor } from '../lib/utils';
+import { addDays, cn, dateKey, endOfWeek, fmtNum, relDayLabel, weekdayOf, WEEKDAYS_SHORT, fmtMin, minutesFor, chosenMinutes } from '../lib/utils';
 import { Badge, Button, Chip, Sheet } from './ui';
 import { recommendMinutes, type Plan, type PlannedExercise, type PlannedSession } from '../engine/planner';
 import { MUSCLE, MUSCLE_IDS } from '../lib/muscles';
@@ -76,6 +76,18 @@ export function QuickAvailability({ compact }: { compact?: boolean }) {
         <Clock size={15} className="shrink-0 text-muted" />
         <span className="shrink-0 text-[13px] text-muted">Zeit heute</span>
         <div className="scroll-x flex gap-1.5">
+          {useStore.getState().settings.autoMinutes === true && (
+            <Chip
+              className="h-8 px-3"
+              active={tMin == null}
+              onClick={() => {
+                quick.minutesToday(null);
+                toast('Heute: empfohlene Dauer – Plan wird angepasst');
+              }}
+            >
+              <Sparkles size={13} /> Empfohlen
+            </Chip>
+          )}
           {[30, 45, 60, 75, 90, 120].map((m) => (
             <Chip
               key={m}
@@ -474,100 +486,82 @@ export function DayDuration({ date, plan, dark }: { date: string; plan?: Planned
   const s = useStore();
   const toast = useToast((t) => t.show);
   const [open, setOpen] = useState(false);
-  const cur = minutesFor(s, date);
+  const chosen = chosenMinutes(s, date);
+  const auto = s.settings.autoMinutes === true;
+  // „Empfohlen“ = keine feste Vorgabe für diesen Tag und automatische Dauer aktiv
+  const isRec = auto && chosen == null;
   const def = s.settings.defaultMinutes;
-  const custom = cur !== def;
-  const opts = [45, 60, 75, 90, 105, 120, 150, 180];
-  const unused = plan && !plan.rest ? cur - plan.estMinutes : 0;
-  const rec = useRecommendedMinutes(date, !!plan && !plan.rest);
-  const pick = (m: number, why: string) => {
+  const cur = minutesFor(s, date);
+  const training = !!plan && !plan.rest;
+  // kompakte Variante nur berechnen, wenn die Auswahl offen ist (mehrere Planläufe)
+  const rec = useRecommendedMinutes(date, open && training);
+  const opts = [45, 60, 75, 90, 105, 120, 150];
+  const pick = (m: number | null, why: string) => {
     quick.dayMinutes(date, m);
-    toast(`${relDayLabel(date).split(',')[0]}: ${fmtMin(m)} – ${why}`);
+    toast(`${relDayLabel(date).split(',')[0]}: ${why} – Plan neu berechnet`);
+    setOpen(false);
   };
+  const pickRecommended = () => {
+    if (auto) pick(null, 'empfohlene Dauer');
+    else if (rec) pick(rec.full, `empfohlene Dauer ${fmtMin(rec.full)}`);
+  };
+  const est = training ? plan!.estMinutes : null;
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-1.5">
       <button
         onClick={() => setOpen(!open)}
         className={cn(
-          'tnum inline-flex h-8 w-fit items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium backdrop-blur',
-          custom ? 'bg-accent/20 text-fg ring-1 ring-accent/40' : dark ? 'bg-white/10 text-white/85' : 'bg-fg/[0.07] text-fg/85',
+          'tnum inline-flex h-8 w-fit items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium backdrop-blur transition active:scale-95',
+          isRec ? (dark ? 'bg-white/10 text-white/90' : 'bg-fg/[0.07] text-fg/90') : 'bg-accent/20 text-fg ring-1 ring-accent/40',
         )}
         aria-expanded={open}
+        data-testid="day-duration"
       >
-        <Clock size={14} /> {plan && !plan.rest ? `~${fmtMin(plan.estMinutes)}` : fmtMin(cur)}
-        <span className="text-muted">· Zeit {fmtMin(cur)} ändern</span>
-      </button>
-      {plan && !plan.rest && (
-        <button
-          onClick={() => rec && cur !== rec.full && pick(rec.full, `empfohlene Dauer, alle ${rec.fullSets} Sätze`)}
-          disabled={!rec}
-          className={cn(
-            'tnum inline-flex h-8 w-fit items-center gap-1 rounded-full px-3 text-[12.5px] font-medium transition',
-            rec && cur === rec.full ? 'bg-rec-green/15 text-rec-green ring-1 ring-rec-green/35' : 'bg-accent/15 text-accent ring-1 ring-accent/35 active:scale-95',
-            !rec && 'opacity-60',
+        <Clock size={14} /> {est != null ? `~${fmtMin(est)}` : fmtMin(cur)}
+        <span className={isRec ? 'inline-flex items-center gap-1 text-accent' : 'text-muted'}>
+          {isRec ? (
+            <>
+              · <Sparkles size={12} /> empfohlen
+            </>
+          ) : chosen != null ? (
+            `· ${fmtMin(chosen)} gewählt`
+          ) : (
+            `· Standard ${fmtMin(def)}`
           )}
-          data-testid="rec-minutes"
-          title="Empfohlene Dauer für diesen Tag: genug Zeit für alles, was der Plan für diese Einheit sinnvoll findet"
-        >
-          <Sparkles size={13} />
-          {!rec ? 'Empfehlung …' : cur === rec.full ? `Empfohlen ✓ ${fmtMin(rec.full)}` : `Empfohlen: ${fmtMin(rec.full)}`}
-        </button>
-      )}
-      </div>
+        </span>
+        <ChevronDown size={13} className={cn('text-muted transition', open && 'rotate-180')} />
+      </button>
       {open && (
-        <div className="flex flex-col gap-2 rounded-2xl bg-fg/[0.05] p-3">
-          {rec && (
-            <div className="flex flex-col gap-1.5 rounded-xl bg-accent/[0.08] px-3 py-2.5 text-[12.5px]" data-testid="rec-detail">
-              <div>
-                <b className="text-fg">Empfohlen für diesen Tag: {fmtMin(rec.full)}</b>
-                <span className="text-muted"> – Platz für alle {rec.fullSets} geplanten Sätze; mehr Zeit bringt laut Plan keine zusätzlichen sinnvollen Sätze.</span>
-              </div>
-              {rec.core < rec.full && (
-                <div className="text-muted">
-                  Kürzer geht auch: <b className="text-fg">{fmtMin(rec.core)}</b> mit {rec.coreSets} Sätzen – das Wichtigste bleibt drin, der Rest wird in den nächsten Tagen nachgeholt.
-                </div>
-              )}
-              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                <Chip active={cur === rec.full} onClick={() => pick(rec.full, 'empfohlene Dauer')} className="h-8">
-                  <Sparkles size={13} /> {fmtMin(rec.full)} empfohlen
+        <div className="flex animate-fade-up flex-col gap-2.5 rounded-2xl bg-fg/[0.05] p-3" data-testid="duration-panel">
+          <button onClick={() => setOpen(false)} className="flex items-center justify-between text-left text-[12.5px] text-muted">
+            Wie viel Zeit hast du an diesem Tag?
+            <ChevronDown size={14} className="rotate-180" />
+          </button>
+          {training && (
+            <div className="flex flex-wrap gap-1.5">
+              <Chip active={isRec || (!auto && rec != null && cur === rec.full)} onClick={pickRecommended} className="h-8">
+                <Sparkles size={13} /> Empfohlen{isRec && est != null ? ` · ~${fmtMin(est)}` : rec ? ` · ${fmtMin(rec.full)}` : ''}
+              </Chip>
+              {rec && rec.core < rec.full && (
+                <Chip active={chosen === rec.core} onClick={() => pick(rec.core, `kompakt ${fmtMin(rec.core)}`)} className="h-8">
+                  Kompakt · {fmtMin(rec.core)}
                 </Chip>
-                {rec.core < rec.full && (
-                  <Chip active={cur === rec.core} onClick={() => pick(rec.core, 'kompakt, das Wichtigste')} className="h-8">
-                    {fmtMin(rec.core)} kompakt
-                  </Chip>
-                )}
-              </div>
+              )}
             </div>
           )}
-          <div className="text-[12px] text-muted">Wie viel Zeit hast du an diesem Tag?</div>
           <div className="flex flex-wrap gap-1.5">
             {opts.map((m) => (
-              <Chip
-                key={m}
-                active={cur === m}
-                onClick={() => {
-                  quick.dayMinutes(date, m);
-                  toast(`${relDayLabel(date).split(',')[0]}: ${fmtMin(m)} – Plan neu berechnet`);
-                }}
-                className="h-8"
-              >
+              <Chip key={m} active={chosen === m} onClick={() => pick(m, fmtMin(m))} className="h-8">
                 {fmtMin(m)}
               </Chip>
             ))}
-            {custom && (
-              <Chip active={false} onClick={() => quick.dayMinutes(date, null)} className="h-8">
-                Standard ({fmtMin(def)})
-              </Chip>
-            )}
           </div>
-          <p className="text-[11.5px] text-muted">
-            {cur < def
-              ? 'Kürzer: heute weniger Sätze, priorisiert nach dem, was am meisten bringt. Fehlendes Wochenvolumen holen die nächsten Einheiten automatisch nach.'
-              : cur > def
-                ? 'Länger: mehr Übungen und Sätze, solange das Modell noch Nutzen sieht (Obergrenze pro Muskel und Einheit ist eine Modellregel). Pausen werden nur verlängert, wenn deine Wdh. zuletzt deutlich abfielen – nicht allein wegen der Zeit. Die Folgetage werden entsprechend entlastet.'
-                : 'Standarddauer aus deinem Profil.'}
-            {unused >= 15 && ` Der Plan ist nach ~${fmtMin(plan!.estMinutes)} fertig: Die passenden Muskeln haben ihr geplantes Pensum für heute, andere sind laut Schätzung noch in Erholung.`}
+          <p className="text-[11.5px] leading-relaxed text-muted" data-testid="duration-hint">
+            {isRec
+              ? `Empfohlen = so lange, bis alles Sinnvolle für diesen Tag drin ist${rec ? ` (${rec.fullSets} Sätze)` : ''}; mehr Zeit brächte keine zusätzlichen sinnvollen Sätze.${rec && rec.core < rec.full ? ` Weniger Zeit? Kompakt ${fmtMin(rec.core)} behält ${rec.coreSets} Sätze – das Wichtigste, der Rest wird nachgeholt.` : ''}`
+              : chosen != null && est != null && chosen - est >= 15
+                ? `Der Plan ist nach ~${fmtMin(est)} fertig: Die passenden Muskeln haben ihr Pensum für diesen Tag, andere sind laut Schätzung noch in Erholung.`
+                : 'Kürzer: weniger Sätze, priorisiert nach dem, was am meisten bringt. Fehlendes Wochenvolumen holen die nächsten Einheiten automatisch nach.'}
           </p>
         </div>
       )}

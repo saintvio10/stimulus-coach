@@ -152,7 +152,7 @@ function simulate(P: Profile, s0: number): Result {
   // Diagnose: strenge Standard-Reihenfolge der alten Version (Bizeps, Trizeps, … zuerst)
   if (STRICT) prof.priorityTies = [];
   if (P.priorities && 'priorityTies' in d.profile) prof.priorityTies = [];
-  Object.assign(d.settings, { sessionsPerWeek: P.sessionsPerWeek, maxSessionsPerWeek: P.maxPerWeek, maxConsecutive: P.maxCons, defaultMinutes: P.minutes, preferredDays: P.days, onboarded: true });
+  Object.assign(d.settings, { sessionsPerWeek: P.sessionsPerWeek, maxSessionsPerWeek: P.maxPerWeek, maxConsecutive: P.maxCons, defaultMinutes: P.minutes, autoMinutes: false, preferredDays: P.days, onboarded: true });
   d.settings.targets = { ...d.settings.targets, kcalMin: P.kcalStart - 100, kcalMax: P.kcalStart + 100 };
   d.planOptions.uncertain = !!P.uncertain;
   d.exercises = d.exercises.map((e) => (e.id === 'reverse-butterfly' ? { ...e, locked: false } : e));

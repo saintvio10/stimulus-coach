@@ -103,6 +103,21 @@ ok(['pushdown', 'hammer-curl'].every((id) => ex2.find((e) => e.id === id)?.unila
   }
 }
 
+// ── Dauer „Empfohlen“ als Standard ──
+{
+  const t0 = Date.now();
+  const da = { ...data, settings: { ...data.settings, autoMinutes: true } };
+  const pa = buildPlan(da, t0).sessions.find((q) => !q.rest);
+  if (pa) {
+    const r = recommendMinutes(da, pa.date, t0)!;
+    ok(pa.exercises.reduce((a, e) => a + e.sets, 0) === r.fullSets, `automatisch: geplante Einheit enthält alles Empfohlene (${r.fullSets} Sätze, ~${pa.estMinutes} min)`);
+    const fixed = { ...da, planOptions: { ...da.planOptions, dayMinutes: { ...(da.planOptions.dayMinutes ?? {}), [pa.date]: 45 } } };
+    const pf = buildPlan(fixed, t0).sessions.find((q) => q.date === pa.date && !q.rest)!;
+    ok(pf.estMinutes <= 50 && pf.exercises.reduce((a, e) => a + e.sets, 0) < r.fullSets, `fest gewählte 45 min gehen vor (~${pf.estMinutes} min)`);
+  }
+  ok(migrate(JSON.parse(JSON.stringify({ ...data, settings: { ...data.settings, autoMinutes: undefined } }))).settings.autoMinutes === true, 'bestehende Profile: Dauer standardmäßig „Empfohlen“');
+}
+
 // ── Leere abgeschlossene Trainings ──
 const emptyS = { ...last, id: 'leer', exercises: [] } as Session;
 const skippedS = { ...last, id: 'skip', startedAt: last.startedAt + 7e6, exercises: [{ ...last.exercises[0], uid: 'u1', skipped: true, sets: [] }] } as Session;

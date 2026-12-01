@@ -25,6 +25,7 @@ const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const lbl = (d: string) => `${WD[weekdayOf(d)]} ${Number(d.slice(8))}.${Number(d.slice(5, 7))}.`;
 
 const d: AppData = migrate(parseExport(readFileSync('fixtures/export.json', 'utf8')));
+d.settings.autoMinutes = false; // feste Dauern wie im Export
 const exMap = new Map(d.exercises.map((e) => [e.id, e]));
 
 // ───── Körper-Modell ─────

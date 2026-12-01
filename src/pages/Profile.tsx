@@ -79,7 +79,12 @@ export default function ProfilePage() {
               <Segmented value={String(st.sessionsPerWeek)} onChange={(v) => setS({ sessionsPerWeek: +v })} options={['1', '2', '3'].map((v) => ({ value: v, label: `${v}×` }))} />
             </Field>
             <Field label="Standarddauer">
-              <Select id="s-min" value={st.defaultMinutes} onChange={(e) => setS({ defaultMinutes: +e.target.value })}>
+              <Select
+                id="s-min"
+                value={st.autoMinutes === true ? 'auto' : String(st.defaultMinutes)}
+                onChange={(e) => (e.target.value === 'auto' ? setS({ autoMinutes: true }) : setS({ autoMinutes: false, defaultMinutes: +e.target.value }))}
+              >
+                <option value="auto">Empfohlen (automatisch)</option>
                 {[45, 60, 75, 90, 105, 120].map((m) => (
                   <option key={m} value={m}>
                     {fmtMin(m)}
