@@ -1469,3 +1469,40 @@ export function personalTarget(data: AppData, m: MuscleId, sessionsPerWeek: numb
   const f = data.volumeAdjust?.[m]?.factor ?? 1;
   return Math.round(weeklyTarget(m, data.profile, sessionsPerWeek, data.settings) * f * 2) / 2;
 }
+
+/**
+ * Empfohlene Dauer für eine geplante Einheit: Der Plan wird mit sehr viel Zeit berechnet – er endet von selbst, sobald
+ * die passenden Muskeln ihr sinnvolles Pensum für diesen Tag haben (Obergrenzen pro Muskel und Einheit).
+ * „full“ = alles Geplante (auf 15 min aufgerundet), „core“ = kürzeste Dauer mit ≥ 85 % der Sätze (das Wichtigste).
+ */
+export function recommendMinutes(data: AppData, date: string, now = Date.now()): { full: number; core: number; fullSets: number; coreSets: number } | null {
+  const today = dateKey(now);
+  const at = (m: number) => {
+    const po = data.planOptions;
+    const d: AppData = {
+      ...data,
+      planOptions: {
+        ...po,
+        todayMinutes: date === today ? { date, minutes: m } : po.todayMinutes?.date === date ? null : po.todayMinutes,
+        dayMinutes: { ...(po.dayMinutes ?? {}), [date]: m },
+      },
+    };
+    const p = buildPlan(d, now).sessions.find((x) => x.date === date && !x.rest);
+    return p ? { est: p.estMinutes, sets: p.exercises.reduce((a, e) => a + e.sets, 0) } : null;
+  };
+  const max = at(240);
+  if (!max || !max.sets) return null;
+  const full = Math.max(30, Math.ceil(max.est / 15) * 15);
+  let core = full;
+  let coreSets = max.sets;
+  for (const m of [45, 60, 75, 90, 105, 120, 135, 150]) {
+    if (m >= full) break;
+    const r = at(m);
+    if (r && r.sets >= 0.85 * max.sets) {
+      core = m;
+      coreSets = r.sets;
+      break;
+    }
+  }
+  return { full, core, fullSets: max.sets, coreSets };
+}

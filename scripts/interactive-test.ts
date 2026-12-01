@@ -5,7 +5,7 @@ import { RPE_SCALE, recentHard, rpeLabel, sessionLoad } from '../src/engine/srpe
 import { weeklyQuests } from '../src/engine/quests';
 import { lastForMuscle, pickForMuscle } from '../src/engine/muscleQuick';
 import { painConflict } from '../src/engine/joints';
-import { buildPlan, personalTarget } from '../src/engine/planner';
+import { buildPlan, personalTarget, recommendMinutes } from '../src/engine/planner';
 import { syncMerge } from '../src/lib/merge';
 import { migrate } from '../src/lib/store';
 import { rirConfirmed } from '../src/engine/style';
@@ -89,6 +89,19 @@ ok(rirConfirmed(setx({ failure: true }), 1), 'ältere MV-Einträge (ohne Angabe)
 ok(migrate(JSON.parse(JSON.stringify({ ...data, settings: { ...data.settings, defaultMv: undefined } }))).settings.defaultMv !== false, 'Standard: MV vorausgewählt (auch für bestehende Profile)');
 const ex2 = migrate({ ...data, exercises: data.exercises.map((e) => (e.id === 'pushdown' || e.id === 'hammer-curl' ? { ...e, unilateral: undefined } : e)) }).exercises;
 ok(['pushdown', 'hammer-curl'].every((id) => ex2.find((e) => e.id === id)?.unilateral === true && ex2.find((e) => e.id === id)?.linkSides !== false), 'Trizepsdrücken am Kabel & Hammer Curls: pro Hand, verknüpft');
+
+// ── Empfohlene Dauer ──
+{
+  const t0 = Date.now();
+  const nextP = buildPlan(data, t0).sessions.find((q) => !q.rest);
+  if (nextP) {
+    const r = recommendMinutes(data, nextP.date, t0)!;
+    ok(!!r && r.full % 15 === 0 && r.core <= r.full && r.coreSets >= 0.85 * r.fullSets, `Empfehlung ${nextP.date}: ${r?.full} min (${r?.fullSets} Sätze), kompakt ${r?.core} min (${r?.coreSets})`);
+    const po = { ...data.planOptions, dayMinutes: { ...(data.planOptions.dayMinutes ?? {}), [nextP.date]: r.full } };
+    const atRec = buildPlan({ ...data, planOptions: po }, t0).sessions.find((q) => q.date === nextP.date && !q.rest)!;
+    ok(atRec.exercises.reduce((a, e) => a + e.sets, 0) === r.fullSets && atRec.estMinutes <= r.full, `mit der Empfehlung passt alles hinein (${atRec.estMinutes} ≤ ${r.full} min)`);
+  }
+}
 
 // ── Leere abgeschlossene Trainings ──
 const emptyS = { ...last, id: 'leer', exercises: [] } as Session;

@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import { CalendarCheck2, CalendarPlus, Clock, HelpCircle, Repeat2, Sun, Sunrise, Info, ChevronDown } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CalendarCheck2, CalendarPlus, Clock, HelpCircle, Repeat2, Sun, Sunrise, Info, ChevronDown, Sparkles } from 'lucide-react';
 import { quick, useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
 import { addDays, cn, dateKey, endOfWeek, fmtNum, relDayLabel, weekdayOf, WEEKDAYS_SHORT, fmtMin, minutesFor } from '../lib/utils';
 import { Badge, Button, Chip, Sheet } from './ui';
-import type { Plan, PlannedExercise, PlannedSession } from '../engine/planner';
+import { recommendMinutes, type Plan, type PlannedExercise, type PlannedSession } from '../engine/planner';
 import { MUSCLE, MUSCLE_IDS } from '../lib/muscles';
-import type { CheckIn, Joint, MuscleId } from '../lib/types';
+import type { AppData, CheckIn, Joint, MuscleId } from '../lib/types';
 import { JOINT_GROUPS, JOINT_LABEL } from '../engine/joints';
 import { readinessScore } from '../engine/readiness';
 import { ExerciseIcon } from './ExerciseAnimation';
@@ -435,6 +435,40 @@ export function CheckInSheet({ open, onClose }: { open: boolean; onClose: () => 
 export const ALL_MUSCLES = MUSCLE_IDS;
 export { relDayLabel };
 
+/**
+ * Empfohlene Dauer für einen Tag – im Hintergrund berechnet (mehrere Planläufe) und gemerkt, damit die Oberfläche
+ * nicht hängt. Neu berechnet, wenn sich Trainings, Einstellungen, Profil oder andere Tagesplanungen ändern.
+ */
+const recCache = new Map<string, ReturnType<typeof recommendMinutes>>();
+function useRecommendedMinutes(date: string, enabled: boolean) {
+  const s = useStore();
+  const po = s.planOptions;
+  const key = [
+    date,
+    dateKey(),
+    s.sessions.length,
+    s.sessions.reduce((a, x) => Math.max(a, x.endedAt ?? x.startedAt), 0),
+    JSON.stringify(s.settings),
+    JSON.stringify(s.profile),
+    JSON.stringify(s.availability),
+    JSON.stringify({ ...po, dayMinutes: Object.fromEntries(Object.entries(po.dayMinutes ?? {}).filter(([d]) => d !== date)), todayMinutes: po.todayMinutes?.date === date ? null : po.todayMinutes }),
+    JSON.stringify(s.checkIns[dateKey()] ?? null),
+  ].join('|');
+  const [rec, setRec] = useState(() => recCache.get(key) ?? null);
+  useEffect(() => {
+    if (!enabled) return;
+    if (recCache.has(key)) return setRec(recCache.get(key) ?? null);
+    setRec(null);
+    const t = setTimeout(() => {
+      const r = recommendMinutes(useStore.getState() as unknown as AppData, date);
+      recCache.set(key, r);
+      setRec(r);
+    }, 120);
+    return () => clearTimeout(t);
+  }, [key, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  return rec;
+}
+
 /** Trainingsdauer für einen bestimmten Tag einstellen – der Plan rechnet sofort neu (auch die Folgetage) */
 export function DayDuration({ date, plan, dark }: { date: string; plan?: PlannedSession | null; dark?: boolean }) {
   const s = useStore();
@@ -445,8 +479,14 @@ export function DayDuration({ date, plan, dark }: { date: string; plan?: Planned
   const custom = cur !== def;
   const opts = [45, 60, 75, 90, 105, 120, 150, 180];
   const unused = plan && !plan.rest ? cur - plan.estMinutes : 0;
+  const rec = useRecommendedMinutes(date, !!plan && !plan.rest);
+  const pick = (m: number, why: string) => {
+    quick.dayMinutes(date, m);
+    toast(`${relDayLabel(date).split(',')[0]}: ${fmtMin(m)} – ${why}`);
+  };
   return (
     <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
       <button
         onClick={() => setOpen(!open)}
         className={cn(
@@ -458,8 +498,48 @@ export function DayDuration({ date, plan, dark }: { date: string; plan?: Planned
         <Clock size={14} /> {plan && !plan.rest ? `~${fmtMin(plan.estMinutes)}` : fmtMin(cur)}
         <span className="text-muted">· Zeit {fmtMin(cur)} ändern</span>
       </button>
+      {plan && !plan.rest && (
+        <button
+          onClick={() => rec && cur !== rec.full && pick(rec.full, `empfohlene Dauer, alle ${rec.fullSets} Sätze`)}
+          disabled={!rec}
+          className={cn(
+            'tnum inline-flex h-8 w-fit items-center gap-1 rounded-full px-3 text-[12.5px] font-medium transition',
+            rec && cur === rec.full ? 'bg-rec-green/15 text-rec-green ring-1 ring-rec-green/35' : 'bg-accent/15 text-accent ring-1 ring-accent/35 active:scale-95',
+            !rec && 'opacity-60',
+          )}
+          data-testid="rec-minutes"
+          title="Empfohlene Dauer für diesen Tag: genug Zeit für alles, was der Plan für diese Einheit sinnvoll findet"
+        >
+          <Sparkles size={13} />
+          {!rec ? 'Empfehlung …' : cur === rec.full ? `Empfohlen ✓ ${fmtMin(rec.full)}` : `Empfohlen: ${fmtMin(rec.full)}`}
+        </button>
+      )}
+      </div>
       {open && (
         <div className="flex flex-col gap-2 rounded-2xl bg-fg/[0.05] p-3">
+          {rec && (
+            <div className="flex flex-col gap-1.5 rounded-xl bg-accent/[0.08] px-3 py-2.5 text-[12.5px]" data-testid="rec-detail">
+              <div>
+                <b className="text-fg">Empfohlen für diesen Tag: {fmtMin(rec.full)}</b>
+                <span className="text-muted"> – Platz für alle {rec.fullSets} geplanten Sätze; mehr Zeit bringt laut Plan keine zusätzlichen sinnvollen Sätze.</span>
+              </div>
+              {rec.core < rec.full && (
+                <div className="text-muted">
+                  Kürzer geht auch: <b className="text-fg">{fmtMin(rec.core)}</b> mit {rec.coreSets} Sätzen – das Wichtigste bleibt drin, der Rest wird in den nächsten Tagen nachgeholt.
+                </div>
+              )}
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                <Chip active={cur === rec.full} onClick={() => pick(rec.full, 'empfohlene Dauer')} className="h-8">
+                  <Sparkles size={13} /> {fmtMin(rec.full)} empfohlen
+                </Chip>
+                {rec.core < rec.full && (
+                  <Chip active={cur === rec.core} onClick={() => pick(rec.core, 'kompakt, das Wichtigste')} className="h-8">
+                    {fmtMin(rec.core)} kompakt
+                  </Chip>
+                )}
+              </div>
+            </div>
+          )}
           <div className="text-[12px] text-muted">Wie viel Zeit hast du an diesem Tag?</div>
           <div className="flex flex-wrap gap-1.5">
             {opts.map((m) => (
