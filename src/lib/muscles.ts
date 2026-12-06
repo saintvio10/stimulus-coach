@@ -186,6 +186,12 @@ export interface FreqFactors {
   freqFactor2?: number;
 }
 /** Modellannahme (keine Studienwerte): Standard 0,55 bei 1×, 0,8 bei 2× – im Profil einstellbar */
+/** Obergrenze pro Muskel und Einheit (Modellregel; Faktor für Simulationen veränderbar) */
+export const CAP_TUNING = { mult: 1 };
+export function sessionCapOf(m: MuscleId): number {
+  return MUSCLE[m].sessionCap * CAP_TUNING.mult;
+}
+
 export function frequencyFactor(sessionsPerWeek: number, f: FreqFactors = {}): number {
   const f1 = f.freqFactor1 ?? 0.55;
   const f2 = f.freqFactor2 ?? 0.8;

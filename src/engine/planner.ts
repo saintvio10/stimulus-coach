@@ -1,6 +1,6 @@
 import { JOINT_LABEL, painConflict } from './joints';
 import { REGION_LABEL } from '../data/exercises';
-import { MUSCLE, MUSCLE_IDS, priorityWeight, weeklyTarget, GROUP_LABEL, frequencyFactor, isTopPriority, prioText, allEqualPriority, topGroupsLabel } from '../lib/muscles';
+import { MUSCLE, MUSCLE_IDS, priorityWeight, weeklyTarget, GROUP_LABEL, frequencyFactor, isTopPriority, prioText, allEqualPriority, topGroupsLabel, sessionCapOf } from '../lib/muscles';
 import type { AppData, Exercise, HomeFocusValue, MuscleId, ProgressionAdvice, Session } from '../lib/types';
 import { focusLabel, focusMuscles } from './homeFocus';
 import { DAY, HOUR, addDays, clamp, dateKey, diffDays, endOfWeek, fmtDate, fmtNum, parseKey, relDayLabel, startOfWeek, weekdayOf, minutesFor, fmtMin, homeFeasible } from '../lib/utils';
@@ -320,13 +320,13 @@ export function buildSession(o: BuildOpts): PlannedSession {
 
   /** Satz-Obergrenze pro Muskel und Einheit als harte Grenze für direkte Sätze (Zielmuskel und andere direkt belastete Muskeln) */
   const capRoom = (ex: Exercise) =>
-    Math.min(...(Object.entries(ex.muscles) as [MuscleId, number][]).filter(([m, c]) => c >= 0.75 && !MUSCLE[m].indirectOnly).map(([m]) => MUSCLE[m].sessionCap - sDirect[m]), 99);
+    Math.min(...(Object.entries(ex.muscles) as [MuscleId, number][]).filter(([m, c]) => c >= 0.75 && !MUSCLE[m].indirectOnly).map(([m]) => sessionCapOf(m) - sDirect[m]), 99);
   const isFull = templateId === 'full';
   // Ganzkörper: Breite vor Tiefe – max. 3 Sätze je Übung, damit Brust, Rücken, Arme und Beine in eine Einheit passen (Modellregel)
   const maxSets = isFull ? 3 : MAX_SETS_PER_EXERCISE;
   const muscleValue = (m: MuscleId, s: number, sd: number) => {
     const sc = scores[m];
-    if (s >= MUSCLE[m].sessionCap) return 0;
+    if (s >= sessionCapOf(m)) return 0;
     // Ausdrücklich gewählter Schwerpunkt (ohne Gym): kein Auffüllen über das Wochenziel hinaus – die Zeit wird
     // nicht mit einem schon ausreichend trainierten Muskel gefüllt, nur weil er gewählt ist
     if (o.focusMuscles && Math.max(carry[m] ?? 0, states[m].vol7) + s >= sc.target) return 0;
@@ -588,7 +588,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
     const setDelta = volCut && advice.setDelta < 0 ? 0 : advice.setDelta;
     const sets = Math.max(2, it.sets + setDelta);
     const pm = it.ex.primary;
-    const capTxt = MUSCLE[pm].sessionCap;
+    const capTxt = sessionCapOf(pm);
     const setsReason = MUSCLE[pm].indirectOnly
       ? `${sets} Arbeitssätze: Mehrgelenksübung, deckt ${Object.keys(it.ex.muscles).length} Muskeln ab.`
       : `${sets} Arbeitssätze geplant. Begründung: ${MUSCLE[pm].label} steht bei ${fmtNum(st.vol7)}/${fmtNum(tgt)} Sätzen in 7 Tagen, heute plant die App ${fmtNum(sDirect[pm])} direkte Sätze dafür${sSets[pm] - sDirect[pm] >= 0.5 ? ` (+~${fmtNum(sSets[pm] - sDirect[pm])} indirekt aus anderen Übungen)` : ''}. Pro Einheit höchstens ~${capTxt} direkte Sätze für diesen Muskel – Modellregel, weil der Zusatznutzen pro Satz abnimmt (Pelland 2026); die genaue Grenze ist individuell.${sets >= 4 && it.why4 ? ` ${it.why4}` : sets <= 3 && it.sets <= 3 ? ' Standard 3 Sätze: ein 4. Satz nur bei Top-Priorität oder wenn dem Muskel sonst Wochensätze fehlen (Modellregel).' : ''}${setDelta < 0 ? ' −1 Satz wegen Stagnation/Ermüdung (Modellregel).' : volCut && advice.setDelta < 0 ? ' Kein zusätzlicher Satz weniger: das Wochenvolumen wurde kürzlich schon gesenkt.' : ''}`;
@@ -1451,16 +1451,16 @@ export function optimalSetsFor(data: AppData, ex: Exercise, sessionId?: string):
     today += c * se.sets.length;
   }
   const need = target - st.vol7 - planned;
-  const room = MUSCLE[ex.primary].sessionCap - today;
+  const room = sessionCapOf(ex.primary) - today;
   // Wochenziel schon erreicht oder Tagesgrenze voll → 1 Satz (du wolltest die Übung; mehr bringt kaum Zusatznutzen)
   const done = need <= 0.5 || room <= 0.5;
   const sets = done ? 1 : clamp(Math.round(Math.min(need, room)), 2, 4);
   const reason =
     done
-      ? `1 Satz: ${MUSCLE[ex.primary].label} hat ${room <= 0.5 ? `heute schon ~${fmtNum(today)} Sätze (Grenze pro Einheit ~${MUSCLE[ex.primary].sessionCap})` : `das Wochenziel (${fmtNum(target)}) bereits erreicht`} – weitere Sätze bringen kaum Zusatznutzen. Mehr Sätze kannst du jederzeit hinzufügen.`
+      ? `1 Satz: ${MUSCLE[ex.primary].label} hat ${room <= 0.5 ? `heute schon ~${fmtNum(today)} Sätze (Grenze pro Einheit ~${sessionCapOf(ex.primary)})` : `das Wochenziel (${fmtNum(target)}) bereits erreicht`} – weitere Sätze bringen kaum Zusatznutzen. Mehr Sätze kannst du jederzeit hinzufügen.`
       : need <= 1
       ? `${sets} Sätze: ${MUSCLE[ex.primary].label} hat das Wochenziel (${fmtNum(target)}) fast erreicht – Minimum zum Erhalten des Reizes.`
-      : `${sets} Sätze optimal: ${MUSCLE[ex.primary].label} braucht diese Woche noch ~${fmtNum(Math.max(0, need))} Sätze, heute sind bereits ${fmtNum(today)} eingeplant (Obergrenze ~${MUSCLE[ex.primary].sessionCap}).`;
+      : `${sets} Sätze optimal: ${MUSCLE[ex.primary].label} braucht diese Woche noch ~${fmtNum(Math.max(0, need))} Sätze, heute sind bereits ${fmtNum(today)} eingeplant (Obergrenze ~${sessionCapOf(ex.primary)}).`;
   return { sets, reason };
 }
 

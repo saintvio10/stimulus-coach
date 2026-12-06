@@ -15,12 +15,17 @@ import { restAfterSet } from '../src/engine/rest';
 import { setPR } from '../src/engine/prs';
 import { calibrateTime, computeVolumeAdjust } from '../src/engine/adapt';
 import { calorieAdvice } from '../src/engine/stats';
-import { MUSCLES } from '../src/lib/muscles';
+import { CAP_TUNING, MUSCLES } from '../src/lib/muscles';
 import type { AppData, Exercise, MuscleId, PriorityGroup, Session, SetLog } from '../src/lib/types';
 import { addDays, snapWeight, uid, weekdayOf } from '../src/lib/utils';
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
 // A/B: Stabilitätszuschlag der Übungsreihenfolge abschalten
 if (env.SIM_NOSTAB === '1') ORDER_TUNING.stability = 0;
+// A/B: Obergrenze pro Muskel und Einheit lockern (z. B. 1.5)
+if (env.SIM_CAPMULT) CAP_TUNING.mult = Number(env.SIM_CAPMULT);
+// Körpermodell: 'session' (Standard: Zuwachs pro Einheit sättigt ab ~6 Sätzen) oder 'weekly' (nur Wochenvolumen zählt,
+// mit abnehmendem Nutzen; Verteilung auf Einheiten egal – wie Boutagy & McKean 2026 nahelegen)
+const BODY = env.SIM_BODY === 'weekly' ? 'weekly' : 'session';
 
 type Style = 'honest' | 'failure' | 'prefill' | 'mixed';
 interface Profile {
@@ -153,6 +158,8 @@ function simulate(P: Profile, s0: number): Result {
   if (STRICT) prof.priorityTies = [];
   if (P.priorities && 'priorityTies' in d.profile) prof.priorityTies = [];
   Object.assign(d.settings, { sessionsPerWeek: P.sessionsPerWeek, maxSessionsPerWeek: P.maxPerWeek, maxConsecutive: P.maxCons, defaultMinutes: P.minutes, autoMinutes: false, preferredDays: P.days, onboarded: true });
+  // A/B: keine Kürzung des Wochenziels bei 1–2 Einheiten pro Woche
+  if (env.SIM_FF === '1') Object.assign(d.settings, { freqFactor1: 1, freqFactor2: 1 });
   d.settings.targets = { ...d.settings.targets, kcalMin: P.kcalStart - 100, kcalMax: P.kcalStart + 100 };
   d.planOptions.uncertain = !!P.uncertain;
   d.exercises = d.exercises.map((e) => (e.id === 'reverse-butterfly' ? { ...e, locked: false } : e));
@@ -167,6 +174,7 @@ function simulate(P: Profile, s0: number): Result {
   const size: Partial<Record<MuscleId, number>> = {};
   for (const m of MUSCLES) size[m.id] = 100;
   const load: { t: number; m: MuscleId; sets: number }[] = [];
+  const stimHist: { t: number; m: MuscleId; f: number }[] = [];
   const bodyFat = (m: MuscleId, t: number) => load.filter((x) => x.m === m && x.t < t && t - x.t < 7 * 86400_000).reduce((a, x) => a + x.sets * Math.exp(-(t - x.t) / (40 * 3600_000)), 0);
   const weekly = (m: MuscleId, t: number) => load.filter((x) => x.m === m && x.t < t && t - x.t < 7 * 86400_000).reduce((a, x) => a + x.sets, 0);
 
@@ -300,7 +308,15 @@ function simulate(P: Profile, s0: number): Result {
       if (MUSCLES.find((x) => x.id === m)?.indirectOnly) continue;
       const fatigueMult = 1 - Math.min(0.3, 0.03 * bodyFat(m, t0)) - Math.min(0.4, 0.04 * Math.max(0, weekly(m, t0) - P.mrv));
       const ceiling = 1 / (1 + (size[m]! - 100) / 15);
-      size[m] = size[m]! * (1 + (EXP_RATE[P.exp] / 100) * perSession(f) * Math.max(0.3, fatigueMult) * ceiling);
+      let dose: number;
+      if (BODY === 'weekly') {
+        // Beitrag dieser Einheit = Fläche unter einer abnehmenden Grenznutzen-Kurve des 7-Tage-Volumens
+        const K = 12;
+        const w0 = stimHist.filter((x) => x.m === m && x.t < t0 && t0 - x.t < 7 * 86400_000).reduce((a, x) => a + x.f, 0);
+        dose = K * Math.log((1 + (w0 + f) / K) / (1 + w0 / K));
+        stimHist.push({ t: t0, m, f });
+      } else dose = perSession(f);
+      size[m] = size[m]! * (1 + (EXP_RATE[P.exp] / 100) * dose * Math.max(0.3, fatigueMult) * ceiling);
     }
     ses.status = 'done';
     ses.endedAt = t;
