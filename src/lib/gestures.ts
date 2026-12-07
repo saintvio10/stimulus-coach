@@ -274,3 +274,101 @@ export function useSwipeAdjust<T extends HTMLElement>(onAdjust: (delta: number) 
   }, [step, px, disabled]);
   return { ref, sum, dragX };
 }
+
+/**
+ * Vollbild-Ansicht nach unten wischen = schließen (wie ein iOS-Sheet). Greift nur, wenn ganz oben gescrollt ist und
+ * senkrecht nach unten gezogen wird; Zahlen-Wischer (`data-scrub`), Eingabefelder und `data-no-pull` bleiben unberührt.
+ * Das Element folgt dem Finger; über die Schwelle (oder schnell gewischt) gleitet es raus und `onClose` wird aufgerufen.
+ */
+export function usePullToClose<T extends HTMLElement>(onClose: () => void, opts: { disabled?: boolean; threshold?: number } = {}) {
+  const { disabled = false, threshold = 120 } = opts;
+  const ref = useRef<T>(null);
+  const cb = useRef(onClose);
+  cb.current = onClose;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || disabled) return;
+    let sx = 0,
+      sy = 0,
+      t0 = 0,
+      dy = 0,
+      armed = false,
+      decided = false,
+      active = false,
+      past = false;
+    const reset = (anim: boolean) => {
+      el.style.transition = anim ? 'transform 240ms cubic-bezier(.2,.8,.2,1), border-radius 240ms' : '';
+      el.style.transform = '';
+      el.style.borderRadius = '';
+    };
+    const start = (e: TouchEvent) => {
+      armed = false;
+      if (e.touches.length !== 1 || el.scrollTop > 0) return;
+      const tg = e.target as HTMLElement | null;
+      if (tg?.closest('[data-scrub],input,textarea,select,[data-no-pull]')) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      t0 = Date.now();
+      dy = 0;
+      armed = true;
+      decided = false;
+      active = false;
+      past = false;
+    };
+    const move = (e: TouchEvent) => {
+      if (!armed) return;
+      if (gestureLock.scrub) {
+        armed = false;
+        if (active) reset(true);
+        return;
+      }
+      const dx = e.touches[0].clientX - sx;
+      dy = e.touches[0].clientY - sy;
+      if (!decided) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        decided = true;
+        if (dy > 0 && dy > Math.abs(dx) * 1.3 && el.scrollTop <= 0) active = true;
+        else {
+          armed = false;
+          return;
+        }
+      }
+      if (!active) return;
+      e.preventDefault();
+      const d = Math.max(0, dy);
+      el.style.transition = 'none';
+      el.style.transform = `translateY(${d}px)`;
+      el.style.borderRadius = `${Math.min(28, d / 4)}px ${Math.min(28, d / 4)}px 0 0`;
+      const nowPast = d > threshold;
+      if (nowPast !== past) {
+        past = nowPast;
+        if (nowPast) haptic(10);
+      }
+    };
+    const end = () => {
+      if (!armed || !active) {
+        armed = false;
+        return;
+      }
+      armed = active = false;
+      const v = dy / Math.max(1, Date.now() - t0);
+      if (dy > threshold || (v > 0.65 && dy > 50)) {
+        el.style.transition = 'transform 220ms cubic-bezier(.4,0,1,1)';
+        el.style.transform = 'translateY(100%)';
+        setTimeout(() => cb.current(), 200);
+      } else reset(true);
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    return () => {
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end);
+      el.removeEventListener('touchcancel', end);
+      reset(false);
+    };
+  }, [disabled, threshold]);
+  return ref;
+}

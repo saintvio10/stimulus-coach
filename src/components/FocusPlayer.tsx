@@ -16,7 +16,7 @@ import { restAfterSet, transitionRest } from '../engine/rest';
 import { LiveAdjustBanner } from './LiveAdjustBanner';
 import { setPR } from '../engine/prs';
 import { BeatHint } from './BeatHint';
-import { haptic, useScrub, useSwipeAdjust } from '../lib/gestures';
+import { haptic, usePullToClose, useScrub, useSwipeAdjust } from '../lib/gestures';
 import { RestRing } from './RestRing';
 import { useFocusNav, usePRCelebration, useSetPopup } from '../lib/hooks';
 import { GlowProgress } from './ui';
@@ -70,6 +70,8 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
   }, []);
   const [fbUid, setFbUid] = useState<string | null>(null);
   const [hideStart, setHideStart] = useState(false);
+  // nach unten wischen schließt den Fokusmodus (nicht während Feedback/„Gerät besetzt“ offen sind)
+  const pullRef = usePullToClose<HTMLDivElement>(() => closeRef.current(), { disabled: !!fbUid || busy });
   // Eingabe für den aktuellen Satz
   const [w, setW] = useState<number | null>(null);
   const [noWeight, setNoWeight] = useState(false);
@@ -219,7 +221,8 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-black text-white"
+      ref={pullRef}
+      className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black text-white"
       role="dialog"
       aria-modal="true"
       aria-label="Fokusmodus"
@@ -229,7 +232,11 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
         if (atBottom !== useFocusNav.getState().show) useFocusNav.getState().set(atBottom);
       }}
     >
-      <div className="mx-auto flex min-h-full max-w-lg flex-col gap-4 px-5 pb-[calc(env(safe-area-inset-bottom,0px)+96px)] pt-[calc(env(safe-area-inset-top,0px)+12px)]">
+      <div className="mx-auto flex min-h-full max-w-lg flex-col gap-4 px-5 pb-[calc(env(safe-area-inset-bottom,0px)+96px)] pt-[calc(env(safe-area-inset-top,0px)+6px)]">
+        {/* Griff: nach unten wischen zum Schließen */}
+        <div className="-mb-2 flex justify-center" aria-hidden>
+          <span className="h-1 w-10 rounded-full bg-white/25" />
+        </div>
         <div className="flex items-center justify-between">
           <button onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full bg-white/10" aria-label="Fokusmodus schließen">
             <X size={18} />
