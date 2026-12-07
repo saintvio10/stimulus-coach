@@ -253,6 +253,10 @@ interface Store extends AppData {
   /** „Gerät besetzt – später“: Übung ans Ende der Einheit verschieben */
   deferExercise: (sessionId: string, exUid: string) => void;
   moveExercise: (sessionId: string, exUid: string, dir: -1 | 1) => void;
+  /** Übung vor eine andere ziehen (z. B. „Gerät besetzt → erst diese Übung“) */
+  moveExerciseBefore: (sessionId: string, exUid: string, beforeUid: string) => void;
+  /** Übung als „gerade dran“ merken (Pausen-Timer, Fokus) */
+  pickExercise: (sessionId: string, exUid: string) => void;
   finishSession: (sessionId: string, prs: string[]) => void;
   runAdaptation: () => void;
   discardSession: (sessionId: string) => void;
@@ -525,6 +529,21 @@ export const useStore = create<Store>()(
             if (i < 0) return;
             const [se] = s.exercises.splice(i, 1);
             s.exercises.push(se);
+            if (s.pickUid === xu) s.pickUid = undefined;
+          }),
+        moveExerciseBefore: (sid, xu, before) =>
+          mutSession(sid, (s) => {
+            const i = s.exercises.findIndex((e) => e.uid === xu);
+            if (i < 0 || xu === before) return;
+            const [se] = s.exercises.splice(i, 1);
+            const j = s.exercises.findIndex((e) => e.uid === before);
+            s.exercises.splice(j < 0 ? s.exercises.length : j, 0, se);
+          }),
+        pickExercise: (sid, xu) =>
+          mutSession(sid, (s) => {
+            if (s.pickUid === xu && s.pickAt && Date.now() - s.pickAt < 1000) return;
+            s.pickUid = xu;
+            s.pickAt = Date.now();
           }),
         moveExercise: (sid, xu, dir) =>
           mutSession(sid, (s) => {

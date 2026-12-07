@@ -197,6 +197,9 @@ export interface Session {
   plannedSets?: number;
   /** Training ohne Gym (unterwegs/zu Hause) */
   location?: 'home';
+  /** zuletzt bewusst gewählte Übung (uid) und wann – „was mache ich gerade?“, unabhängig von der Reihenfolge */
+  pickUid?: string;
+  pickAt?: number;
 }
 
 export type Availability = 'yes' | 'no' | 'maybe';

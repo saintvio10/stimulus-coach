@@ -44,6 +44,7 @@ import { LiveAdjustBanner } from '../components/LiveAdjustBanner';
 import { timeEstimator } from '../engine/timing';
 import { beatInfo, exerciseVerdict, setFeedback } from '../engine/verdict';
 import { BusySheet } from '../components/BusySheet';
+import { currentExercise, isOpenEx, nextExerciseAfter } from '../engine/current';
 import { DoneSheet } from '../components/DoneSheet';
 import { WeightStepsSheet } from '../components/WeightSteps';
 import { prSetIds, setPR } from '../engine/prs';
@@ -100,14 +101,15 @@ function Workout({ session }: { session: Session }) {
   const [finishOpen, setFinishOpen] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [focusUid, setFocusUid] = useState<string | null>(null);
+  const hasTimer = useStore((x) => !!x.timer);
   // Tippen auf den Pausen-Timer → Fokus-Modus der aktuellen Übung
   const focusPending = useFocusRequest((f) => f.pending);
   useEffect(() => {
     if (!focusPending) return;
     useFocusRequest.getState().consume();
-    const cur = session.exercises.find((e) => !e.skipped && e.sets.some((x) => !x.done)) ?? session.exercises.find((e) => !e.skipped);
+    const cur = currentExercise(session) ?? session.exercises.find((e) => !e.skipped);
     if (cur) setFocusUid(cur.uid);
-  }, [focusPending, session.exercises]);
+  }, [focusPending, session]);
 
   useEffect(() => {
     if (!openUid) return;
@@ -157,7 +159,7 @@ function Workout({ session }: { session: Session }) {
               onClick={() => {
                 // aufgeklappte Übung nur, wenn dort noch Sätze offen sind – sonst die aktuelle (nächste offene) Übung
                 const openSe = session.exercises.find((e) => e.uid === openUid);
-                const cur = session.exercises.find((e) => !e.skipped && e.sets.some((x) => !x.done));
+                const cur = currentExercise(session);
                 setFocusUid((openSe && !openSe.skipped && openSe.sets.some((x) => !x.done) ? openSe.uid : cur?.uid) ?? session.exercises[0]?.uid ?? null);
               }}
               disabled={!session.exercises.length}
@@ -196,12 +198,18 @@ function Workout({ session }: { session: Session }) {
             se={se}
             ex={ex}
             open={openUid === se.uid}
-            onToggle={() => setOpenUid(openUid === se.uid ? null : se.uid)}
+            onToggle={() => {
+              const opening = openUid !== se.uid;
+              setOpenUid(opening ? se.uid : null);
+              // bewusst aufgeklappt → das ist jetzt „dran“ (Pausen-Timer zeigt sie als Nächstes)
+              if (opening && isOpenEx(se)) s.pickExercise(session.id, se.uid);
+            }}
             onSwap={() => setPicker({ mode: 'swap', uid: se.uid })}
             onBusy={() => setBusyUid(se.uid)}
             onFocus={() => setFocusUid(se.uid)}
             onNext={() => {
-              const nxt = session.exercises.slice(i + 1).find((e) => !e.skipped && e.sets.some((x) => !x.done));
+              // von vorne suchen: eine vorher ausgelassene (besetzte) Übung kommt direkt danach wieder
+              const nxt = nextExerciseAfter(useStore.getState().sessions.find((x) => x.id === session.id) ?? session, se.uid);
               if (nxt) setOpenUid(nxt.uid);
             }}
           />
@@ -218,14 +226,21 @@ function Workout({ session }: { session: Session }) {
           onOther={() => setPicker({ mode: 'swap', uid: busyUid })}
           onDone={(nu) => {
             if (nu) return void setOpenUid(nu);
-            const nxt = session.exercises.find((e) => e.uid !== busyUid && !e.skipped && e.sets.some((x) => !x.done));
-            if (nxt) setOpenUid(nxt.uid);
+            const fresh = useStore.getState().sessions.find((x) => x.id === session.id) ?? session;
+            const nxt = currentExercise(fresh);
+            if (nxt && nxt.uid !== busyUid) setOpenUid(nxt.uid);
+            else {
+              const other = nextExerciseAfter(fresh, busyUid);
+              if (other) setOpenUid(other.uid);
+            }
           }}
         />
       )}
       <Button variant="outline" size="lg" onClick={() => setPicker({ mode: 'add' })}>
         <Plus size={16} /> Übung hinzufügen
       </Button>
+      {/* Platz unter der letzten Übung, damit der Pausen-Timer sie nicht verdeckt */}
+      {hasTimer && <div className="h-32" aria-hidden />}
 
       <ExercisePicker
         open={!!picker}
@@ -348,7 +363,7 @@ function ExerciseCard({
   const complete = doneN === se.sets.length && se.sets.length > 0;
   const muscles = Object.entries(ex.muscles).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
   const partner = se.superset ? session.exercises.find((e) => e.superset === se.superset && e.uid !== se.uid) : undefined;
-  const isCurrent = session.exercises.find((e) => !e.skipped && e.sets.some((x) => !x.done))?.uid === se.uid;
+  const isCurrent = currentExercise(session)?.uid === se.uid;
 
   const completeSet = (setId: string, idx: number) => {
     unlockAudio();
@@ -410,7 +425,7 @@ function ExerciseCard({
       s.startTimer(20, `Wechsel: ${s.exercises.find((e) => e.id === partner.exerciseId)?.name ?? 'Partnerübung'}`);
     } else {
       if (isLast) {
-        const nextSe = session.exercises.slice(session.exercises.indexOf(se) + 1).find((e) => !e.skipped && e.sets.some((x) => !x.done));
+        const nextSe = nextExerciseAfter(session, se.uid, setId);
         const nextEx = nextSe ? s.exercises.find((e) => e.id === nextSe.exerciseId) : undefined;
         if (nextSe && nextEx) s.startTimer(Math.max(rest.sec, transitionRest(se.restSec, nextSe.restSec)), `Wechsel zu ${nextEx.name}`);
         // letzter Satz des Trainings: keine Pause mehr – alten Timer stoppen
@@ -1090,7 +1105,7 @@ function WorkoutProgress({ session, now, onJump }: { session: Session; now: numb
       return a + open * TE.perSet(ex, { repMin: e.repMin, repMax: e.repMax, restSec: e.restSec }) + (started ? 0 : TE.setup(ex));
     }, 0),
   );
-  const current = list.find((e) => e.sets.some((x) => !x.done));
+  const current = currentExercise(session);
   const curIdx = current ? list.indexOf(current) : list.length;
   const elapsedMin = Math.round((now - session.startedAt) / 60000);
   return (

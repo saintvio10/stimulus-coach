@@ -5,6 +5,7 @@ import { computeAllStates } from './fatigue';
 import { allEvents } from './activities';
 import { buildPlan, personalTarget } from './planner';
 import { timeEstimator } from './timing';
+import { currentExercise } from './current';
 
 export interface TrimItem {
   uid: string;
@@ -84,7 +85,7 @@ export function planTrim(data: AppData, session: Session, minutes: number, now =
   });
   const hits = (exId: string, ms: MuscleId[]) => ms.some((m) => (exMap.get(exId)?.muscles[m] ?? 0) >= 0.75);
   const added: Partial<Record<MuscleId, number>> = {};
-  const currentUid = session.exercises.find((e) => !e.skipped && e.sets.some((x) => !x.done))?.uid;
+  const currentUid = currentExercise(session)?.uid;
   const value = (it: (typeof items)[number]) => {
     const ex = exMap.get(it.exerciseId)!;
     let v = 0;

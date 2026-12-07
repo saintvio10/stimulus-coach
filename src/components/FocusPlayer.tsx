@@ -22,6 +22,7 @@ import { useFocusNav, usePRCelebration, useSetPopup } from '../lib/hooks';
 import { GlowProgress } from './ui';
 import { FocusProgress } from './FocusProgress';
 import { BusySheet } from './BusySheet';
+import { isOpenEx, nextExerciseAfter } from '../engine/current';
 
 /** Vollbild-Fokusmodus: eine Übung, großer Timer, Satz erfassen, vor/zurück. */
 export function FocusPlayer({ session, startUid, onClose }: { session: Session; startUid?: string; onClose: () => void }) {
@@ -39,6 +40,12 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
     }
   }, [jumpUid, list]);
   const se = list[Math.min(idx, list.length - 1)];
+  // die im Fokus angezeigte Übung ist „dran“ – der Pausen-Timer zeigt sie als Nächstes
+  const seUid = se?.uid;
+  const seOpen = !!se && isOpenEx(se);
+  useEffect(() => {
+    if (seUid && seOpen) useStore.getState().pickExercise(session.id, seUid);
+  }, [seUid]); // eslint-disable-line react-hooks/exhaustive-deps
   const ex = s.exercises.find((e) => e.id === se?.exerciseId);
   const prior = useMemo(() => s.sessions.filter((x) => x.id !== session.id), [s.sessions, session.id]);
   const advice = useMemo(
@@ -184,7 +191,8 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
     // Pause: nur aktiv gewähltes Versagen verlängert (die Vorauswahl ist keine Angabe)
     const rest = restAfterSet(se, effReps, rirTouched ? doneRir : se.targetRir, rirTouched && fail, { compound: ex.compound, weight: w });
     if (last) {
-      const nextSe = list[idx + 1];
+      // von vorne suchen: eine vorher ausgelassene (besetzte) Übung kommt direkt danach wieder dran
+      const nextSe = nextExerciseAfter(session, se.uid, cur.id);
       const nextEx = nextSe ? s.exercises.find((e) => e.id === nextSe.exerciseId) : undefined;
       if (nextSe && nextEx) s.startTimer(Math.max(rest.sec, transitionRest(se.restSec, nextSe.restSec)), `Wechsel zu ${nextEx.name}`);
       else if (!session.exercises.some((e) => !e.skipped && e.sets.some((x) => !x.done && x.id !== cur.id))) s.stopTimer();
@@ -499,7 +507,12 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
             const openLeft = session.exercises.some((e) => !e.skipped && e.sets.some((x) => !x.done));
             // Training komplett → Fokusmodus schließen, die Trainingsseite bietet dann „Training beenden“ an
             if (!openLeft) onClose();
-            else if (pos >= 0 && pos < list.length - 1) setIdx(pos + 1);
+            else {
+              const nxt = nextExerciseAfter(useStore.getState().sessions.find((x) => x.id === session.id) ?? session, fse.uid);
+              const ni = nxt ? list.findIndex((x) => x.uid === nxt.uid) : -1;
+              if (ni >= 0) setIdx(ni);
+              else if (pos >= 0 && pos < list.length - 1) setIdx(pos + 1);
+            }
           };
           const v = exerciseVerdict(fex, fse, session, s.sessions, { settings: s.settings, checkIns: s.checkIns });
           const toneCls = { good: 'text-rec-green', mixed: 'text-rec-yellow', light: 'text-accent', heavy: 'text-rec-orange' };
@@ -547,7 +560,11 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
                   + Noch ein Satz – es geht noch
                 </button>
                 <button onClick={() => close()} className="mt-2 h-12 w-full rounded-full bg-white text-[15px] font-semibold text-black active:scale-[0.99]">
-                  {list.findIndex((x) => x.uid === fse.uid) < list.length - 1 ? 'Weiter zur nächsten Übung' : 'Fertig'}
+                  {(() => {
+                    const nxt = nextExerciseAfter(session, fse.uid);
+                    const nex = nxt && s.exercises.find((x) => x.id === nxt.exerciseId);
+                    return nex ? `Weiter: ${nex.name}` : 'Fertig';
+                  })()}
                 </button>
                 <div className="mt-3 flex items-center justify-center gap-2 text-[12px] text-white/45">
                   Gefühlt anders?

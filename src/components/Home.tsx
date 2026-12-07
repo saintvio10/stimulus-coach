@@ -31,6 +31,7 @@ import { RECOVERY_COLORS } from '../lib/muscles';
 import { sessionSets } from '../engine/stats';
 import { recPct, recoveryBarColor } from './RecoveryBars';
 import { recoveryInfo } from '../engine/fatigue';
+import { currentExercise } from '../engine/current';
 
 function greeting() {
   const h = new Date().getHours();
@@ -410,7 +411,7 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
         .find((e) => e && exerciseImage(e.id))
     : undefined;
   const activeHere = s.sessions.find((x) => x.status === 'active' && x.date === day);
-  const activeLead = activeHere ? exMap.get((activeHere.exercises.find((e) => !e.skipped && e.sets.some((x) => !x.done)) ?? activeHere.exercises[0])?.exerciseId ?? '') : undefined;
+  const activeLead = activeHere ? exMap.get((currentExercise(activeHere) ?? activeHere.exercises[0])?.exerciseId ?? '') : undefined;
   const lead = doneLead ?? activeLead ?? (planned?.exercises[0] ? exMap.get(planned.exercises[0].exerciseId) : undefined);
 
   const start = (p: PlannedSession | null) => {
@@ -458,7 +459,7 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
               {active.exercises.map((e) => {
                 const ex = exMap.get(e.exerciseId);
                 if (!ex) return null;
-                const cur = active.exercises.find((x) => !x.skipped && x.sets.some((y) => !y.done))?.uid === e.uid;
+                const cur = currentExercise(active)?.uid === e.uid;
                 const d = e.sets.filter((x) => x.done).length;
                 const fin = d === e.sets.length && d > 0;
                 return (

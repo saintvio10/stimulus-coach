@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Maximize2, Minus, Plus, X } from 'lucide-react';
+import { ChevronDown, Minus, Plus, X } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { fmtClock, fmtNum } from '../lib/utils';
 import { LiveAdjustBanner } from './LiveAdjustBanner';
@@ -7,6 +7,7 @@ import { useFocusRequest, useRouter } from '../lib/hooks';
 import { haptic, useSwipeAdjust } from '../lib/gestures';
 import { RestRing } from './RestRing';
 import { cn } from '../lib/utils';
+import { currentExercise } from '../engine/current';
 
 let audioCtx: AudioContext | null = null;
 export function unlockAudio() {
@@ -114,6 +115,10 @@ export function RestTimer() {
   };
   const [now, setNow] = useState(Date.now());
   const fired = useRef<number | null>(null);
+  // ausgeblendet (läuft weiter als kleine Anzeige) – gilt nur für diese Pause; die nächste Pause erscheint wieder groß
+  const startKey = timer ? timer.endsAt - timer.total * 1000 : null;
+  const [hiddenFor, setHiddenFor] = useState<number | null>(null);
+  const minimized = startKey != null && hiddenFor === startKey;
 
   useEffect(() => {
     if (!timer) return;
@@ -145,13 +150,31 @@ export function RestTimer() {
   if (!timer) return null;
   const done = left <= 0;
   // Satzvorschau: was kommt als Nächstes?
-  const nextSe = activeSession?.exercises.find((e) => !e.skipped && e.sets.some((x) => !x.done));
+  const nextSe = activeSession ? currentExercise(activeSession) : undefined;
   const nextEx = nextSe ? exercises.find((e) => e.id === nextSe.exerciseId) : undefined;
   const nextIdx = nextSe ? nextSe.sets.findIndex((x) => !x.done) : -1;
   const nextSet = nextSe && nextIdx >= 0 ? nextSe.sets[nextIdx] : null;
   const nw = nextSet ? nextSet.weight ?? nextSe!.recWeight : null;
   const bwEx = nextEx?.equipment === 'bodyweight';
   const frac = Math.max(0, Math.min(1, left / timer.total));
+  if (minimized)
+    return (
+      <div className="pointer-events-none fixed bottom-[calc(84px+env(safe-area-inset-bottom,0px))] right-3 z-40 lg:bottom-6" data-testid="rest-mini">
+        <div className={cn('pointer-events-auto flex animate-fade-up items-center rounded-full border py-1 pl-1 pr-1 shadow-xl backdrop-blur-xl', done ? 'border-rec-green/40 bg-rec-green/20' : 'border-line/10 bg-raised/90')}>
+          <button type="button" onClick={() => setHiddenFor(null)} aria-label="Pausen-Timer wieder einblenden" className="flex items-center gap-2 pr-2">
+            <RestRing frac={frac} left={left} done={done} size={34} stroke={3.5}>
+              <span className={cn('text-[9px] font-bold', done ? 'text-rec-green' : 'text-muted')}>{done ? '✓' : ''}</span>
+            </RestRing>
+            <span className={cn('tnum text-[15px] font-semibold', done && 'text-rec-green')} data-testid="rest-mini-left">
+              {done ? 'Los' : fmtClock(left)}
+            </span>
+          </button>
+          <button type="button" onClick={stop} aria-label="Timer beenden" className="grid h-7 w-7 place-items-center rounded-full bg-bg/60 text-muted hover:text-fg">
+            <X size={13} />
+          </button>
+        </div>
+      </div>
+    );
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(80px+env(safe-area-inset-bottom,0px))] z-40 flex justify-center px-4 lg:bottom-6 lg:left-64">
       <div
@@ -185,9 +208,8 @@ export function RestTimer() {
                 </span>
               )}
             </div>
-            {!done && <div className="mt-1 text-[10.5px] text-muted/80">← wischen −15 s · +15 s wischen →</div>}
+            {!done && <div className="mt-1 truncate whitespace-nowrap text-[10.5px] text-muted/80">↔ wischen: ±15 s</div>}
           </div>
-          {hasActive && <Maximize2 size={15} className="shrink-0 text-muted" />}
           </button>
           {!done && (
             <>
@@ -199,9 +221,23 @@ export function RestTimer() {
               </button>
             </>
           )}
-          <button className="grid h-9 w-9 place-items-center rounded-full bg-bg/60 text-muted hover:text-fg" onClick={stop} aria-label="Timer beenden">
-            <X size={16} />
-          </button>
+          {done ? (
+            <button className="grid h-9 w-9 place-items-center rounded-full bg-bg/60 text-muted hover:text-fg" onClick={stop} aria-label="Timer beenden">
+              <X size={16} />
+            </button>
+          ) : (
+            <button
+              className="grid h-9 w-9 place-items-center rounded-full bg-bg/60 text-muted hover:text-fg"
+              onClick={() => {
+                haptic(8);
+                setHiddenFor(startKey);
+              }}
+              aria-label="Timer ausblenden – läuft weiter"
+              data-testid="rest-hide"
+            >
+              <ChevronDown size={18} />
+            </button>
+          )}
         </div>
         {nextSe && nextEx && nextSet && (
           <button onClick={openFocus} className="flex w-full items-center gap-2 border-t border-line/[0.06] px-4 py-2.5 text-left text-[12.5px]">
