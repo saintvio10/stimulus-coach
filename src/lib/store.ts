@@ -869,4 +869,4 @@ export const quick = {
 };
 
 // nur im Entwicklungsserver: Store für automatisierte Browser-Tests erreichbar (im Produktions-Build entfernt)
-if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __store?: typeof useStore }).__store = useStore;
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __store?: typeof useStore }).__store = useStore;
