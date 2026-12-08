@@ -415,9 +415,13 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
   const [kcal, setKcal] = useState(mid);
   const [protein, setProtein] = useState(tg.protein);
   const advice = calorieAdvice(s as unknown as AppData);
-  const rec = advice.delta !== 0 ? Math.round((mid + advice.delta) / 10) * 10 : null;
+  const start = startingCalories(s as unknown as AppData);
+  // Empfehlung: aus dem Gewichtstrend, solange der reicht – sonst Startwert aus Körperdaten und Training
+  const recKcal = advice.status === 'unknown' ? start.rec : Math.round((mid + advice.delta) / 50) * 50;
+  const recProtein = Math.round((1.8 * w) / 5) * 5;
   const derived = dayTargets({ ...tg, kcalMin: kcal - width / 2, kcalMax: kcal + width / 2, protein }, w);
   const changed = kcal !== mid || protein !== tg.protein;
+  const isRec = kcal === recKcal && protein === recProtein;
   const save = () => {
     s.mutate((d) => {
       if (kcal !== mid) {
@@ -431,6 +435,7 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
     onClose();
   };
   const tr = advice.trend;
+  const sex = s.profile.sex;
   return (
     <Sheet
       open
@@ -443,38 +448,67 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="flex flex-col gap-4" data-testid="goal-sheet">
+        <div className="rounded-2xl border border-accent/30 bg-accent/[0.07] px-4 py-3.5" data-testid="goal-rec">
+          <div className="label">Für dich empfohlen</div>
+          <div className="tnum mt-1 flex items-baseline gap-3">
+            <span className="text-[26px] font-bold leading-none">{fmtK(recKcal)}</span>
+            <span className="text-[13px] text-muted">kcal</span>
+            <span className="text-[26px] font-bold leading-none">{recProtein}</span>
+            <span className="text-[13px] text-muted">g Eiweiß</span>
+          </div>
+          <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+            {advice.status === 'unknown' ? (
+              <>
+                Startwert für Muskelaufbau aus {fmtNum(start.weight, 1)} kg{start.basis === 'mifflin' ? `, ${s.profile.height} cm, ${s.profile.age} Jahre` : ''} und ~{fmtNum(start.perWeek, 0)} Trainings pro Woche: Erhalt ≈ {fmtK(start.maintenance)} kcal + {Math.round(start.surplusPct * 100)} %. Wiege dich 2 Wochen lang morgens – dann passt die App den Wert an deinen echten Verlauf an.
+              </>
+            ) : (
+              <>
+                Aus deinem Gewichtsverlauf{tr ? ` (Ø ${fmtNum(tr.mean, 1)} kg, ${tr.perWeek >= 0 ? '+' : ''}${fmtNum(tr.perWeek, 2)} kg/Woche)` : ''}: {advice.title}.{' '}
+                {advice.delta !== 0 ? `${advice.delta > 0 ? '+' : '−'}${Math.abs(advice.delta)} kcal gegenüber jetzt.` : 'Dein Ziel passt.'}
+              </>
+            )}{' '}
+            Eiweiß: 1,8 g pro kg Körpergewicht.
+          </p>
+          {advice.status === 'unknown' && start.basis !== 'mifflin' && (
+            <div className="mt-2 flex items-center gap-1.5">
+              <span className="text-[12px]">Genauer mit:</span>
+              {(['m', 'f'] as const).map((x) => (
+                <button
+                  key={x}
+                  onClick={() => s.mutate((d) => void (d.profile.sex = x))}
+                  className={cn('h-8 rounded-full px-3.5 text-[12.5px] font-medium', sex === x ? 'bg-fg text-bg' : 'bg-raised')}
+                >
+                  {x === 'm' ? 'Mann' : 'Frau'}
+                </button>
+              ))}
+            </div>
+          )}
+          <Button
+            variant="primary"
+            className="mt-3 w-full"
+            disabled={isRec}
+            onClick={() => {
+              setKcal(recKcal);
+              setProtein(recProtein);
+            }}
+          >
+            {isRec ? 'Empfehlung ist eingestellt' : 'Empfehlung übernehmen'}
+          </Button>
+          {advice.status === 'unknown' && start.basis === 'mifflin' && (
+            <button className="mt-2 w-full text-center text-[11.5px] text-muted underline-offset-2 hover:underline" onClick={() => s.mutate((d) => void (d.profile.sex = undefined))}>
+              Berechnet als {sex === 'm' ? 'Mann' : 'Frau'} – ändern
+            </button>
+          )}
+        </div>
+
         <div>
-          <div className="label mb-1.5">Kalorien pro Tag</div>
+          <div className="label mb-1.5">Oder selbst einstellen: Kalorien pro Tag</div>
           <Stepper value={kcal} step={50} min={1200} max={6000} unit="kcal" onChange={setKcal} />
           {width > 0 && (
             <p className="tnum mt-1 text-center text-[11.5px] text-muted">
               Zielkorridor {fmtK(kcal - width / 2)}–{fmtK(kcal + width / 2)} kcal
             </p>
           )}
-        </div>
-
-        <div
-          className={cn(
-            'rounded-2xl border px-3.5 py-3',
-            advice.status === 'low' ? 'border-rec-yellow/30 bg-rec-yellow/5' : advice.status === 'high' ? 'border-rec-orange/30 bg-rec-orange/5' : advice.status === 'ok' ? 'border-rec-green/30 bg-rec-green/5' : 'border-line/10 bg-raised',
-          )}
-          data-testid="goal-advice"
-        >
-          <div className="text-[13.5px] font-semibold">Empfehlung aus deinem Gewicht: {advice.title}</div>
-          {tr && (
-            <div className="tnum mt-0.5 text-[12px] text-muted">
-              Ø {fmtNum(tr.mean, 1)} kg · {tr.perWeek >= 0 ? '+' : ''}
-              {fmtNum(tr.perWeek, 2)} kg/Woche
-            </div>
-          )}
-          <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{advice.text}</p>
-          {rec != null && (
-            <Button variant="secondary" className="mt-2 w-full" onClick={() => setKcal(rec)} disabled={kcal === rec}>
-              {fmtK(rec)} kcal übernehmen ({advice.delta > 0 ? '+' : '−'}
-              {Math.abs(advice.delta)})
-            </Button>
-          )}
-          {advice.status === 'unknown' && <StartEstimate onPick={setKcal} current={kcal} />}
         </div>
 
         <div>
@@ -492,7 +526,7 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
             })}
           </div>
           <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
-            Ab ~1,6 g/kg ist der Zusatznutzen fürs Muskelwachstum gering, bis 2,2 g/kg gibt es noch einen kleinen Vorteil (Morton et al. 2018). 1,8–2,0 g/kg ist ein guter Mittelweg.
+            Ab ~1,6 g/kg ist der Zusatznutzen fürs Muskelwachstum gering, bis 2,2 g/kg gibt es noch einen kleinen Vorteil (Morton et al. 2018).
           </p>
         </div>
 
@@ -572,37 +606,5 @@ export function ProteinNudge({ day, eaten, targets }: { day: string; eaten: Retu
         </ul>
       )}
     </Card>
-  );
-}
-
-/** Startwert aus Gewicht, Größe, Alter und Trainingshäufigkeit – solange der Gewichtsverlauf noch nicht reicht */
-function StartEstimate({ onPick, current }: { onPick: (v: number) => void; current: number }) {
-  const s = useStore();
-  const e = startingCalories(s as unknown as AppData);
-  const sex = s.profile.sex;
-  return (
-    <div className="mt-2.5 rounded-xl bg-bg/60 px-3 py-2.5" data-testid="start-estimate">
-      <div className="text-[13px] font-semibold">Startempfehlung: {fmtK(e.rec)} kcal</div>
-      <p className="tnum mt-0.5 text-[11.5px] leading-relaxed text-muted">
-        Erhalt ≈ {fmtK(e.maintenance)} kcal ({e.basis === 'mifflin' ? 'Grundumsatz aus Gewicht, Größe, Alter' : `grob aus ${fmtNum(e.weight, 1)} kg`} × {fmtNum(e.pal, 2)} bei ~{fmtNum(e.perWeek, 1)} Trainings/Woche) + {Math.round(e.surplusPct * 100)} % für
-        Muskelaufbau. Nach ~2 Wochen mit Messungen passt die App das an deinen echten Verlauf an.
-      </p>
-      <div className="mt-2 flex items-center gap-1.5">
-        <span className="text-[11.5px] text-muted">Genauer mit:</span>
-        {(['m', 'f'] as const).map((x) => (
-          <button
-            key={x}
-            onClick={() => s.mutate((d) => void (d.profile.sex = d.profile.sex === x ? undefined : x))}
-            className={cn('h-7 rounded-full px-3 text-[12px]', sex === x ? 'bg-fg text-bg' : 'bg-raised text-muted')}
-            aria-pressed={sex === x}
-          >
-            {x === 'm' ? 'Mann' : 'Frau'}
-          </button>
-        ))}
-      </div>
-      <Button variant="secondary" className="mt-2 w-full" disabled={current === e.rec} onClick={() => onPick(e.rec)}>
-        {fmtK(e.rec)} kcal übernehmen
-      </Button>
-    </div>
   );
 }

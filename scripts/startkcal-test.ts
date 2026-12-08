@@ -35,5 +35,13 @@ ok(startingCalories(d, today).rec < e1.rec, 'sehr erfahren: kleinerer Überschus
 d.profile.experience = 'intermediate';
 d.body = [{ id: 'b1', date: '2026-12-05', weight: 84 }, { id: 'b2', date: '2026-12-07', weight: 84.4 }];
 ok(Math.abs(startingCalories(d, today).weight - 84.2) < 1e-9, 'nutzt den Schnitt der Messungen der letzten 14 Tage statt Profilgewicht');
+// erst seit wenigen Tagen geloggt: 4 Trainings in 5 Tagen ≠ 1×/Woche
+{
+  const e = base();
+  e.profile.sex = 'm';
+  e.sessions = ['2026-11-26', '2026-11-27', '2026-11-29', '2026-11-30'].map((date, i) => ({ id: `s${i}`, date, status: 'done' })) as unknown as AppData['sessions'];
+  const r = startingCalories(e, '2026-11-30');
+  ok(r.perWeek === 4 && r.pal === 1.65, `neu geloggt (4 Einheiten in 5 Tagen) → ${r.perWeek}×/Woche, Faktor ${r.pal}`);
+}
 console.log(fails ? `\n${fails} Fehler` : '\nalle ok');
 if (fails) (globalThis as { process?: { exit: (n: number) => void } }).process?.exit(1);

@@ -341,8 +341,13 @@ export function startingCalories(data: AppData, today = dateKey()) {
   const from = addDays(today, -14);
   const ws = (data.body ?? []).filter((b) => b.weight && b.date >= from && b.date <= today).map((b) => b.weight!);
   const weight = ws.length ? ws.reduce((a, b) => a + b, 0) / ws.length : data.profile.weight;
-  const done = (data.sessions ?? []).filter((x) => x.status === 'done' && x.date >= addDays(today, -28) && x.date <= today).length;
-  const perWeek = done ? done / 4 : data.settings.sessionsPerWeek ?? 3;
+  // Trainings pro Woche: nur über den Zeitraum, seit dem es Einträge gibt (wer erst seit 5 Tagen loggt, trainiert nicht 1×/Woche)
+  const recent = (data.sessions ?? []).filter((x) => x.status === 'done' && x.date >= addDays(today, -28) && x.date <= today);
+  const first = recent.reduce((m, x) => (x.date < m ? x.date : m), today);
+  const spanDays = Math.max(7, Math.round((parseKey(today).getTime() - parseKey(first).getTime()) / DAY) + 1);
+  const logged = recent.length ? Math.min(6, recent.length / (spanDays / 7)) : 0;
+  const planned = data.settings.sessionsPerWeek ?? 3;
+  const perWeek = spanDays >= 21 && recent.length ? logged : Math.max(logged, planned);
   const pal = Math.min(1.7, 1.45 + 0.05 * Math.min(5, perWeek));
   const { age, height, sex } = data.profile;
   const mifflin = sex && age > 0 && height > 0;
