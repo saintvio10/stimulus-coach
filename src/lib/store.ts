@@ -270,6 +270,8 @@ interface Store extends AppData {
   addActivity: (a: Omit<Activity, 'id'>) => void;
   /** geplanten Termin bestätigen (hat stattgefunden) oder verwerfen (fand nicht statt) */
   confirmActivity: (id: string, happened: boolean) => void;
+  /** Dauer/Intensität nachtragen (z. B. nach dem Skitag); bestätigt einen geplanten Termin, wenn sein Tag da ist */
+  updateActivity: (id: string, patch: Partial<Pick<Activity, 'minutes' | 'intensity'>>) => void;
   saveTrip: (t: Omit<Trip, 'id'> & { id?: string }) => void;
   removeTrip: (id: string) => void;
   removeActivity: (id: string) => void;
@@ -639,6 +641,14 @@ export const useStore = create<Store>()(
               tombstone(d, id);
               d.activities = d.activities.filter((x) => x.id !== id);
             }
+          }),
+        updateActivity: (id, patch) =>
+          mutate((d) => {
+            const a = d.activities.find((x) => x.id === id);
+            if (!a) return;
+            Object.assign(a, patch);
+            if (patch.minutes == null && 'minutes' in patch) delete a.minutes;
+            if (a.planned && a.date <= dateKey()) delete a.planned;
           }),
         saveTrip: (t) =>
           mutate((d) => {

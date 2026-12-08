@@ -9,7 +9,7 @@ import { MONTHS, WEEKDAYS_LONG, addDays, cn, dateKey, fmtNum, parseKey, relDayLa
 import { sessionSets, sessionVolume } from '../engine/stats';
 import { ExerciseIcon } from '../components/ExerciseAnimation';
 import { ActivitySheet } from '../components/Extras';
-import { ConfirmPlanned, TripSheet, UpcomingPlans } from '../components/Plans';
+import { ActivityEdit, ConfirmPlanned, TripSheet, UpcomingPlans } from '../components/Plans';
 import { TRIP_GEAR, tripOn, tripRange } from '../engine/trips';
 import { ACTIVITY_TYPES, INTENSITY, activityLabel } from '../engine/activities';
 
@@ -183,6 +183,7 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
   const [del, setDel] = useState<Session | null>(null);
   const [act, setAct] = useState(false);
   const [tripEdit, setTripEdit] = useState(false);
+  const [editAct, setEditAct] = useState<string | null>(null);
   if (!day) return null;
   const tripHere = tripOn(s, day);
   const acts = (s.activities ?? []).filter((a) => a.date === day);
@@ -280,10 +281,12 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
         <div>
           <div className="label mb-2">{day > today ? 'Sporttermine (geplant)' : 'Aktivitäten'}</div>
           {acts.map((a) => (
-            <div key={a.id} className={cn('mb-1.5 flex items-center gap-2 rounded-xl px-3 py-2 text-[13px]', a.planned ? 'border border-dashed border-line/20' : 'bg-raised')}>
-              <span className="flex-1">
+            <div key={a.id} className="mb-1.5">
+            <div className={cn('flex items-center gap-2 rounded-xl px-3 py-2 text-[13px]', a.planned ? 'border border-dashed border-line/20' : 'bg-raised')}>
+              <button className="flex-1 text-left" onClick={() => setEditAct(editAct === a.id ? null : a.id)} aria-label="Dauer und Intensität bearbeiten">
                 {activityLabel(a)} <span className="text-muted">· {INTENSITY[a.intensity].label}{a.planned ? ' · geplant' : ''}</span>
-              </span>
+                <span className="block text-[11px] text-accent">{editAct === a.id ? 'Schließen' : 'Dauer ändern'}</span>
+              </button>
               {a.planned && day <= today && (
                 <button onClick={() => s.confirmActivity(a.id, true)} className="rounded-full bg-rec-green/15 px-2.5 py-1 text-[12px] font-semibold text-rec-green">
                   Fand statt
@@ -292,6 +295,12 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
               <button aria-label="Aktivität löschen" onClick={() => s.removeActivity(a.id)} className="text-muted hover:text-fg">
                 <Trash2 size={14} />
               </button>
+            </div>
+            {editAct === a.id && (
+              <div className="mt-1.5">
+                <ActivityEdit a={a} onDone={() => setEditAct(null)} />
+              </div>
+            )}
             </div>
           ))}
           <Button variant="secondary" size="sm" onClick={() => setAct(true)}>

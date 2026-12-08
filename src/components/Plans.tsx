@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { CalendarPlus, Check, Plane, Trash2, X } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
-import type { Trip, TripGear } from '../lib/types';
-import { INTENSITY, activityLabel } from '../engine/activities';
+import type { Activity, Trip, TripGear } from '../lib/types';
+import { ACTIVITY_TYPES, INTENSITY, activityLabel } from '../engine/activities';
 import { TRIP_GEAR, pendingConfirm, tripRange } from '../engine/trips';
-import { addDays, cn, dateKey, fmtShortDay, relDayLabel } from '../lib/utils';
+import { addDays, cn, dateKey, fmtMin, fmtShortDay, relDayLabel } from '../lib/utils';
 import { Button, Field, Input, Sheet } from './ui';
 import { ActivitySheet } from './Extras';
 
@@ -88,26 +88,79 @@ export function TripSheet({ open, onClose, trip, from: initialFrom }: { open: bo
   );
 }
 
+/** Dauer & Intensität einer Aktivität eintragen/korrigieren (z. B. nach dem Skitag) */
+export function ActivityEdit({ a, onDone }: { a: Activity; onDone?: () => void }) {
+  const s = useStore();
+  const toast = useToast((t) => t.show);
+  const [min, setMin] = useState<number | null>(a.minutes ?? null);
+  const [custom, setCustom] = useState(a.minutes && a.minutes % 60 ? String(a.minutes) : '');
+  const [int, setInt] = useState<Activity['intensity']>(a.intensity);
+  const save = () => {
+    const c = Number(custom.replace(',', '.'));
+    const minutes = custom.trim() && c > 0 ? Math.round(c) : min ?? undefined;
+    s.updateActivity(a.id, { minutes, intensity: int });
+    toast(minutes ? `${ACTIVITY_TYPES[a.type as keyof typeof ACTIVITY_TYPES]?.label ?? 'Aktivität'}: ${fmtMin(minutes)} gespeichert – Erholung aktualisiert` : 'Gespeichert');
+    onDone?.();
+  };
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl bg-bg/60 p-3" data-testid="activity-edit">
+      <div className="text-[12px] font-medium text-muted">Wie lange?</div>
+      <div className="flex flex-wrap gap-1.5">
+        {[1, 2, 3, 4, 5, 6, 7].map((h) => (
+          <button
+            key={h}
+            onClick={() => {
+              setMin(h * 60);
+              setCustom('');
+            }}
+            className={cn('h-8 rounded-full px-3 text-[13px] font-medium', min === h * 60 && !custom ? 'bg-fg text-bg' : 'bg-raised text-muted')}
+          >
+            {h} h
+          </button>
+        ))}
+        <input
+          inputMode="numeric"
+          placeholder="min"
+          aria-label="Dauer in Minuten"
+          value={custom}
+          onChange={(e) => setCustom(e.target.value.replace(/[^0-9]/g, ''))}
+          className="h-8 w-16 rounded-full border border-line/10 bg-raised px-2 text-center text-[13px]"
+        />
+      </div>
+      <div className="text-[12px] font-medium text-muted">Wie anstrengend?</div>
+      <div className="grid grid-cols-3 gap-1.5">
+        {(Object.keys(INTENSITY) as Activity['intensity'][]).map((k) => (
+          <button key={k} onClick={() => setInt(k)} className={cn('h-8 rounded-xl text-[13px] font-semibold', int === k ? 'bg-fg text-bg' : 'bg-raised text-muted')}>
+            {INTENSITY[k].label}
+          </button>
+        ))}
+      </div>
+      <Button variant="primary" size="sm" onClick={save}>
+        Speichern
+      </Button>
+    </div>
+  );
+}
+
 /** „Hat stattgefunden?“ – geplante Termine nach ihrem Tag bestätigen; erst dann zählen sie als absolviert */
 export function ConfirmPlanned({ className }: { className?: string }) {
   const s = useStore();
   const toast = useToast((t) => t.show);
   const list = pendingConfirm(s);
+  const [editId, setEditId] = useState<string | null>(null);
   if (!list.length) return null;
   return (
     <section className={cn('card flex flex-col gap-2 p-4', className)} data-testid="confirm-planned">
       <div className="text-[14px] font-semibold">Geplante Termine bestätigen</div>
       {list.map((a) => (
-        <div key={a.id} className="flex items-center gap-2 rounded-2xl bg-raised px-3 py-2">
+        <div key={a.id} className="flex flex-col gap-2 rounded-2xl bg-raised px-3 py-2">
+        <div className="flex items-center gap-2">
           <span className="min-w-0 flex-1 text-[13px]">
             <span className="text-muted">{relDayLabel(a.date).split(',')[0]}: </span>
             {activityLabel(a)} <span className="text-muted">– hat stattgefunden?</span>
           </span>
           <button
-            onClick={() => {
-              s.confirmActivity(a.id, true);
-              toast('Bestätigt – zählt jetzt für die Erholung');
-            }}
+            onClick={() => setEditId(editId === a.id ? null : a.id)}
             className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-rec-green text-black"
             aria-label="Ja, hat stattgefunden"
           >
@@ -123,6 +176,22 @@ export function ConfirmPlanned({ className }: { className?: string }) {
           >
             <X size={15} />
           </button>
+        </div>
+        {editId === a.id && (
+          <>
+            <ActivityEdit a={a} onDone={() => setEditId(null)} />
+            <button
+              onClick={() => {
+                s.confirmActivity(a.id, true);
+                setEditId(null);
+                toast('Bestätigt – mit angenommener Dauer');
+              }}
+              className="text-[12px] font-medium text-muted"
+            >
+              Dauer weiß ich nicht – nur bestätigen
+            </button>
+          </>
+        )}
         </div>
       ))}
     </section>

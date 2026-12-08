@@ -3,6 +3,7 @@ import { generateDemo } from '../src/lib/demo';
 import { defaultData } from './profile-fixture';
 import { buildPlan } from '../src/engine/planner';
 import { allEvents } from '../src/engine/activities';
+import { computeAllStates } from '../src/engine/fatigue';
 import { overallStats } from '../src/engine/sessionStats';
 import { activityCounts, pendingConfirm, tripOn } from '../src/engine/trips';
 import { addDays, dateKey } from '../src/lib/utils';
@@ -111,6 +112,18 @@ const firstFuture = (d: AppData) => buildPlan(d, now).sessions.find((s) => !s.re
   ok(after < before, `zwei Tage vor dem Skitag (Dauer offen): Quads ${before} → ${after} Sätze`);
   ok(!s || after === 0 || s.reasons.some((r) => r.startsWith('Übermorgen Skifahren (geplant)')), `Begründung: „${s?.reasons.find((r) => r.startsWith('Übermorgen'))?.slice(0, 80) ?? '–'}“`);
   ok(buildPlan(d, now).restDays.some((r) => r.date === addDays(legDay.date, 2) && r.kind === 'sport'), 'Skitag ohne Dauer zählt trotzdem als Sporttag');
+}
+// 5d) Tag danach: die eingetragene Dauer bestimmt die Erholung der Beine
+{
+  const st = (mins: number | undefined) => {
+    const d = base();
+    d.activities = [{ id: 'y', date: addDays(today, -1), type: 'ski', minutes: mins, intensity: 'medium' }];
+    return computeAllStates(allEvents(d, now), now).quads;
+  };
+  const short = st(120), long = st(360);
+  ok(long.fatigueEff > short.fatigueEff && long.readyAt > short.readyAt, `gestern 2 h vs. 6 h Ski: Quads erholt ${new Date(short.readyAt).toISOString().slice(5, 13)} vs. ${new Date(long.readyAt).toISOString().slice(5, 13)}`);
+  const unknown = st(undefined);
+  ok(Math.abs(unknown.fatigueEff - st(300).fatigueEff) < 1e-9, 'ohne Dauer: typische 5 h angenommen');
 }
 // 6) Geplantes zählt nicht als absolviert
 {
