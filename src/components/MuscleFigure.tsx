@@ -2,7 +2,9 @@ import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import type { MuscleId } from '../lib/types';
 import { MUSCLE } from '../lib/muscles';
 import { cn } from '../lib/utils';
-import bodyImg from '../assets/body/body.webp';
+import bodyDark from '../assets/body/body.webp';
+import bodyLightImg from '../assets/body/body-light.webp';
+import { isLightTheme } from '../data/exerciseImages';
 import hit from '../assets/body/hit.json';
 
 /**
@@ -15,7 +17,7 @@ const MASK: Partial<Record<MuscleId, string>> = {};
 for (const [p, url] of Object.entries(maskFiles)) MASK[p.split('/').pop()!.replace('.png', '') as MuscleId] = url;
 
 /** Hintergrundton des Körperbilds (Bildrand) – Rahmen exakt gleich, damit an den Ecken nichts durchschimmert */
-export const FIGURE_BG = '#232325';
+export const FIGURE_BG = 'rgb(var(--fig-bg))';
 
 /**
  * Rahmen für die Körperfigur: abgerundet, exakt im Bildton, mit eigener Ebene (isolation + translateZ),
@@ -100,7 +102,7 @@ export function MuscleFigure({
   return (
     <div className={cn('relative overflow-hidden', className)} style={{ aspectRatio: half ? `${W / 2} / ${H}` : `${W} / ${H}` }}>
       <div className="relative" style={{ ...inner, aspectRatio: `${W} / ${H}`, isolation: 'isolate' }} onClick={click} role={onSelect ? 'button' : 'img'} aria-label="Körperfigur – Muskel antippen">
-        <img src={bodyImg} alt="" className="absolute inset-0 h-full w-full select-none" draggable={false} />
+        <img src={isLightTheme() ? bodyLightImg : bodyDark} alt="" className="absolute inset-0 h-full w-full select-none" draggable={false} />
         {(Object.entries(fills) as [MuscleId, string][]).map(([m, c]) => layer(m, c, glow ? { opacity: undefined } : undefined, glow ? 'animate-muscle-tint motion-reduce:animate-none motion-reduce:opacity-70' : undefined))}
         {/* Glow: dieselben Muskeln weichgezeichnet und aufgehellt darüber – pulsiert langsam */}
         {glow && Object.keys(fills).length > 0 && (

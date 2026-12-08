@@ -40,13 +40,13 @@ function Count({ value, digits = 0, delay = 0 }: { value: number; digits?: numbe
 
 function Tile({ icon, label, children, sub, delay, good }: { icon: ReactNode; label: string; children: ReactNode; sub?: ReactNode; delay: number; /** Wert ist wirklich gut → leicht grün */ good?: boolean }) {
   return (
-    <div className="animate-fade-up rounded-2xl bg-white/[0.05] p-3.5 ring-1 ring-white/[0.06]" style={{ animationDelay: `${delay}ms` }}>
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/45">
+    <div className="animate-fade-up rounded-2xl bg-fg/[0.05] p-3.5 ring-1 ring-line/[0.06]" style={{ animationDelay: `${delay}ms` }}>
+      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-fg/45">
         {icon}
         {label}
       </div>
-      <div className={cn('tnum mt-1.5 text-[24px] font-semibold leading-none tracking-tight', good ? 'text-rec-green' : 'text-white')}>{children}</div>
-      {sub && <div className="mt-1.5 text-[11.5px] text-white/50">{sub}</div>}
+      <div className={cn('tnum mt-1.5 text-[24px] font-semibold leading-none tracking-tight', good ? 'text-rec-green' : 'text-fg')}>{children}</div>
+      {sub && <div className="mt-1.5 text-[11.5px] text-fg/50">{sub}</div>}
     </div>
   );
 }
@@ -58,8 +58,8 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
   const rows = session.exercises.filter((e) => e.sets.some((x) => x.done));
   if (!rows.length) return null;
   return (
-    <div className="animate-fade-up rounded-[24px] bg-white/[0.05] px-4 pb-2 pt-4 ring-1 ring-white/[0.06]" style={{ animationDelay: `${delay}ms` }}>
-      <div className="text-[12px] font-semibold uppercase tracking-wider text-white/45">Übungen & Sätze</div>
+    <div className="animate-fade-up rounded-[24px] bg-fg/[0.05] px-4 pb-2 pt-4 ring-1 ring-line/[0.06]" style={{ animationDelay: `${delay}ms` }}>
+      <div className="text-[12px] font-semibold uppercase tracking-wider text-fg/45">Übungen & Sätze</div>
       <ul className="mt-1 divide-y divide-white/[0.06]">
         {rows.map((se) => {
           const ex = exercises.find((e) => e.id === se.exerciseId);
@@ -73,10 +73,10 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
           return (
             <li key={se.uid}>
               <button onClick={() => setOpen(isOpen ? null : se.uid)} className="flex w-full items-center gap-3 py-2.5 text-left" aria-expanded={isOpen}>
-                <span className={cn('min-w-0 flex-1 truncate text-[14px] font-medium', up ? 'text-rec-green' : 'text-white')}>{ex?.name ?? se.exerciseId}</span>
+                <span className={cn('min-w-0 flex-1 truncate text-[14px] font-medium', up ? 'text-rec-green' : 'text-fg')}>{ex?.name ?? se.exerciseId}</span>
                 {c && <TrendChip c={c} />}
-                <span className={cn('tnum shrink-0 text-[12px]', up ? 'text-rec-green/80' : 'text-white/55')}>{sets.length} {sets.length === 1 ? 'Satz' : 'Sätze'}</span>
-                <span className={cn('shrink-0 text-white/50 transition', isOpen && 'rotate-180')}>▾</span>
+                <span className={cn('tnum shrink-0 text-[12px]', up ? 'text-rec-green/80' : 'text-fg/55')}>{sets.length} {sets.length === 1 ? 'Satz' : 'Sätze'}</span>
+                <span className={cn('shrink-0 text-fg/50 transition', isOpen && 'rotate-180')}>▾</span>
               </button>
               {isOpen && c && <CompareDetail c={c} />}
               {isOpen &&
@@ -85,7 +85,7 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
                 ) : (
                 <table className="tnum mb-2 w-full text-left text-[13px]">
                   <thead>
-                    <tr className="text-[11px] uppercase tracking-wider text-white/40">
+                    <tr className="text-[11px] uppercase tracking-wider text-fg/40">
                       <th className="py-1 font-medium">Satz</th>
                       <th className="py-1 font-medium">Gewicht</th>
                       <th className="py-1 font-medium">Wdh.</th>
@@ -94,11 +94,11 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
                   </thead>
                   <tbody>
                     {sets.map((x, i) => (
-                      <tr key={x.id} className={cn('border-t border-white/[0.05]', x.id === bestId && 'font-semibold text-rec-green [&_td]:text-rec-green')}>
-                        <td className="py-1.5 text-white/60">{i + 1}</td>
-                        <td className="py-1.5 text-white">{x.weight != null && (x.weight > 0 || unit) ? `${fmtNum(x.weight, 2)} kg` : 'Körpergewicht'}</td>
-                        <td className="py-1.5 text-white">{x.repsL != null && x.repsR != null && x.repsL !== x.repsR ? `L ${x.repsL} · R ${x.repsR}` : x.reps ?? '–'}</td>
-                        <td className="py-1.5 text-right text-white/70">{x.failure ? 'MV' : x.rir ?? '–'}</td>
+                      <tr key={x.id} className={cn('border-t border-line/[0.05]', x.id === bestId && 'font-semibold text-rec-green [&_td]:text-rec-green')}>
+                        <td className="py-1.5 text-fg/60">{i + 1}</td>
+                        <td className="py-1.5 text-fg">{x.weight != null && (x.weight > 0 || unit) ? `${fmtNum(x.weight, 2)} kg` : 'Körpergewicht'}</td>
+                        <td className="py-1.5 text-fg">{x.repsL != null && x.repsR != null && x.repsL !== x.repsR ? `L ${x.repsL} · R ${x.repsR}` : x.reps ?? '–'}</td>
+                        <td className="py-1.5 text-right text-fg/70">{x.failure ? 'MV' : x.rir ?? '–'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -109,7 +109,7 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
         })}
       </ul>
       {cmp.some((c) => c.pct != null) && (
-        <p className="pb-2 pt-1 text-[11px] leading-snug text-white/35">
+        <p className="pb-2 pt-1 text-[11px] leading-snug text-fg/35">
           % = bester Satz (geschätzte Maximalkraft aus Gewicht × geschafften Wdh.) im Vergleich zur letzten Einheit mit dieser Übung. Grün = stärker – auch wenn nur ein Satz besser war als derselbe Satz beim letzten Mal; weniger Sätze zählen nie als schwächer. Regel je Satz: gleiches Gewicht → jede Wdh. mehr zählt; bis 20 % weniger Gewicht → Kraftschätzung (bei ~10 Wdh. gleichen 2,5 % weniger Gewicht etwa 1 Wdh. mehr aus). Antippen zeigt Verlauf und alle Sätze.
         </p>
       )}
@@ -129,7 +129,7 @@ function CompareTable({ c, sets, bodyweight }: { c: ExerciseCompare; sets: SetLo
   return (
     <table className="tnum mb-2 w-full text-left text-[13px]" data-testid="compare-table">
       <thead>
-        <tr className="text-[10.5px] uppercase tracking-wider text-white/40">
+        <tr className="text-[10.5px] uppercase tracking-wider text-fg/40">
           <th className="w-6 py-1 font-medium">#</th>
           <th className="py-1 font-medium">Heute{bodyweight ? ' (Wdh.)' : ' (kg × Wdh.)'}</th>
           <th className="py-1 pr-2 font-medium">RIR</th>
@@ -147,16 +147,16 @@ function CompareTable({ c, sets, bodyweight }: { c: ExerciseCompare; sets: SetLo
           return (
             <tr
               key={x?.id ?? `l${i}`}
-              className={cn('border-t border-white/[0.05]', better && 'bg-rec-green/[0.08]', worse && 'bg-rec-red/[0.06]')}
+              className={cn('border-t border-line/[0.05]', better && 'bg-rec-green/[0.08]', worse && 'bg-rec-red/[0.06]')}
               data-verdict={d?.verdict ?? (x ? 'none' : 'missing')}
             >
-              <td className={cn('py-1.5 pl-1', better ? 'text-rec-green' : 'text-white/50')}>{i + 1}</td>
-              <td className={cn('py-1.5 font-semibold', better ? 'text-rec-green' : worse ? 'text-rec-red/90' : 'text-white', !x && 'font-normal text-white/30')}>
+              <td className={cn('py-1.5 pl-1', better ? 'text-rec-green' : 'text-fg/50')}>{i + 1}</td>
+              <td className={cn('py-1.5 font-semibold', better ? 'text-rec-green' : worse ? 'text-rec-red/90' : 'text-fg', !x && 'font-normal text-fg/30')}>
                 {x ? (x.repsL != null && x.repsR != null && x.repsL !== x.repsR ? fmtSet(x.weight ?? 0, `L${x.repsL}/R${x.repsR}`) : fmtSet(x.weight ?? 0, reps(x))) : 'nicht gemacht'}
               </td>
-              <td className="py-1.5 pr-2 text-white/55">{x ? (x.failure ? 'MV' : x.rir ?? '–') : ''}</td>
-              <td className="py-1.5 text-white/55">{l ? fmtSet(l.weight, l.reps) : '–'}</td>
-              <td className={cn('whitespace-nowrap py-1.5 pr-1 text-right text-[12px] font-semibold', better ? 'text-rec-green' : worse ? 'text-rec-red/90' : 'text-white/40')} title={d?.verdict === 'later' ? 'etwas schwächer, aber deutlich später in der Einheit (Vorermüdung)' : d?.despite ? 'besser trotz späterer Position' : undefined}>
+              <td className="py-1.5 pr-2 text-fg/55">{x ? (x.failure ? 'MV' : x.rir ?? '–') : ''}</td>
+              <td className="py-1.5 text-fg/55">{l ? fmtSet(l.weight, l.reps) : '–'}</td>
+              <td className={cn('whitespace-nowrap py-1.5 pr-1 text-right text-[12px] font-semibold', better ? 'text-rec-green' : worse ? 'text-rec-red/90' : 'text-fg/40')} title={d?.verdict === 'later' ? 'etwas schwächer, aber deutlich später in der Einheit (Vorermüdung)' : d?.despite ? 'besser trotz späterer Position' : undefined}>
                 {d?.despite && '💪 '}
                 {!x || !d ? '' : d.verdict === 'na' && d.last ? <span className="font-normal" title="Gewicht zu verschieden für einen Kraftvergleich">{`${x.weight! > d.last.weight ? '+' : '−'}${fmtNum(Math.abs((x.weight ?? 0) - d.last.weight), 2)} kg`}</span> : d.verdict === 'later' ? <span className="font-normal">{d.repDiff != null ? `−${Math.abs(d.repDiff)} Wdh.` : `−${fmtNum(Math.abs(d.pct ?? 0), 1)} %`} <span className="text-[10.5px]">später</span></span> : d.verdict === 'new' ? <span className="font-normal">neu</span> : d.repDiff != null ? (d.repDiff === 0 ? '=' : `${d.repDiff > 0 ? '+' : '−'}${Math.abs(d.repDiff)} Wdh.`) : `${(d.pct ?? 0) >= 0 ? '+' : '−'}${fmtNum(Math.abs(d.pct ?? 0), 1)} %`}
               </td>
@@ -165,7 +165,7 @@ function CompareTable({ c, sets, bodyweight }: { c: ExerciseCompare; sets: SetLo
         })}
       </tbody>
       <tfoot>
-        <tr className="border-t border-white/10 text-[12px] text-white/60">
+        <tr className="border-t border-line/10 text-[12px] text-fg/60">
           <td className="py-1.5 pl-1">Σ</td>
           <td className="py-1.5">
             {sets.length} {sets.length === 1 ? 'Satz' : 'Sätze'} · {sumR} Wdh.{!bodyweight && vol > 0 ? ` · ${fmtNum(vol, 0)} kg` : ''}
@@ -174,7 +174,7 @@ function CompareTable({ c, sets, bodyweight }: { c: ExerciseCompare; sets: SetLo
           <td className="py-1.5">
             {c.prevSets.length} {c.prevSets.length === 1 ? 'Satz' : 'Sätze'} · {sumRL} Wdh.{!bodyweight && volL > 0 ? ` · ${fmtNum(volL, 0)} kg` : ''}
           </td>
-          <td className="py-1.5 pr-1 text-right text-white/40">{sets.length === c.prevSets.length && sumR !== sumRL ? `${sumR > sumRL ? '+' : '−'}${Math.abs(sumR - sumRL)}` : ''}</td>
+          <td className="py-1.5 pr-1 text-right text-fg/40">{sets.length === c.prevSets.length && sumR !== sumRL ? `${sumR > sumRL ? '+' : '−'}${Math.abs(sumR - sumRL)}` : ''}</td>
         </tr>
       </tfoot>
     </table>
@@ -191,18 +191,18 @@ function timeRange(from: number, to?: number): string {
 function TrendChip({ c }: { c: ExerciseCompare }) {
   if (c.trend === 'na' && !c.improved)
     return (
-      <span className="tnum shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-white/55" title="anderes Gewicht – nicht direkt vergleichbar">
-        {fmtNum(c.best.weight, 2)} kg <span className="text-white/35">· zuletzt {fmtNum(c.prevBest?.weight ?? 0, 2)}</span>
+      <span className="tnum shrink-0 rounded-full bg-fg/[0.07] px-2 py-0.5 text-[11px] font-medium text-fg/55" title="anderes Gewicht – nicht direkt vergleichbar">
+        {fmtNum(c.best.weight, 2)} kg <span className="text-fg/35">· zuletzt {fmtNum(c.prevBest?.weight ?? 0, 2)}</span>
       </span>
     );
-  if (c.pct == null) return <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-white/45">neu</span>;
+  if (c.pct == null) return <span className="shrink-0 rounded-full bg-fg/[0.07] px-2 py-0.5 text-[11px] font-medium text-fg/45">neu</span>;
   const up = c.trend === 'up';
   const better = c.setDiffs.filter((d) => d.verdict === 'better').length;
   const despite = (c.positionDelta ?? 0) >= 2;
   // etwas schwächer, aber deutlich später in der Einheit → grau, kein Rückgang
   if (c.trend === 'later' && better === 0)
     return (
-      <span className="tnum shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium text-white/55" title="Vorermüdung durch spätere Position – zählt nicht als Rückgang">
+      <span className="tnum shrink-0 rounded-full bg-fg/[0.07] px-2 py-0.5 text-[11px] font-medium text-fg/55" title="Vorermüdung durch spätere Position – zählt nicht als Rückgang">
         später in der Einheit
       </span>
     );
@@ -219,7 +219,7 @@ function TrendChip({ c }: { c: ExerciseCompare }) {
     <span
       className={cn(
         'tnum flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[11.5px] font-semibold',
-        up ? 'bg-rec-green/15 text-rec-green' : down ? 'bg-rec-red/15 text-rec-red' : 'bg-white/[0.07] text-white/55',
+        up ? 'bg-rec-green/15 text-rec-green' : down ? 'bg-rec-red/15 text-rec-red' : 'bg-fg/[0.07] text-fg/55',
       )}
     >
       {up ? <TrendingUp size={12} /> : down ? <TrendingDown size={12} /> : <Minus size={12} />}
@@ -233,10 +233,10 @@ function TrendChip({ c }: { c: ExerciseCompare }) {
 function CompareDetail({ c }: { c: ExerciseCompare }) {
   const tone = c.trend === 'up' ? 'up' : c.trend === 'down' ? 'down' : 'flat';
   return (
-    <div className="mb-2 flex flex-col gap-2 rounded-2xl bg-white/[0.04] px-3 py-2.5">
+    <div className="mb-2 flex flex-col gap-2 rounded-2xl bg-fg/[0.04] px-3 py-2.5">
       <div className="min-w-0">
-        <div className="tnum text-[12.5px] leading-snug text-white/60">
-          Bester Satz <span className={cn('font-semibold', tone === 'up' ? 'text-rec-green' : tone === 'down' ? 'text-rec-red' : 'text-white')}>{setTxt(c, c.best)}</span>
+        <div className="tnum text-[12.5px] leading-snug text-fg/60">
+          Bester Satz <span className={cn('font-semibold', tone === 'up' ? 'text-rec-green' : tone === 'down' ? 'text-rec-red' : 'text-fg')}>{setTxt(c, c.best)}</span>
           {c.prevBest ? (
             <>
               {' '}· zuletzt {setTxt(c, c.prevBest)} ({fmtShortDay(c.prevBest.date)})
@@ -246,7 +246,7 @@ function CompareDetail({ c }: { c: ExerciseCompare }) {
           )}
         </div>
         {c.prevBest && (
-          <div className="tnum mt-0.5 text-[11.5px] leading-snug text-white/45">
+          <div className="tnum mt-0.5 text-[11.5px] leading-snug text-fg/45">
             {fmtShortDay(c.prevBest.date)}: {c.prevSets.map((x) => setTxt(c, x)).join(' · ')}
             {c.volumePct != null && Math.abs(c.volumePct) >= 1 && (
               <span className={c.volumePct > 0 ? 'text-rec-green' : ''}>{` · Volumen ${c.volumePct > 0 ? '+' : ''}${fmtNum(c.volumePct, 0)} %`}</span>
@@ -254,19 +254,19 @@ function CompareDetail({ c }: { c: ExerciseCompare }) {
           </div>
         )}
         {c.first && Math.abs(c.first.pct) >= 1 && (
-          <div className={cn('tnum mt-0.5 text-[11.5px]', c.first.pct > 0 ? 'text-rec-green/90' : 'text-white/40')}>
+          <div className={cn('tnum mt-0.5 text-[11.5px]', c.first.pct > 0 ? 'text-rec-green/90' : 'text-fg/40')}>
             seit {fmtDate(c.first.date)}: {c.first.pct > 0 ? '+' : ''}
             {fmtNum(c.first.pct, 0)} %
           </div>
         )}
       </div>
       {c.sameWeight && (
-        <div className="tnum -mt-1 text-[12px] text-white/60">
-          Gleiches Gewicht: {fmtNum(c.sameWeight.weight)} kg × <b className={c.sameWeight.reps >= c.sameWeight.prevReps ? 'text-rec-green' : 'text-white'}>{c.sameWeight.reps}</b> heute vs. × {c.sameWeight.prevReps} zuletzt
+        <div className="tnum -mt-1 text-[12px] text-fg/60">
+          Gleiches Gewicht: {fmtNum(c.sameWeight.weight)} kg × <b className={c.sameWeight.reps >= c.sameWeight.prevReps ? 'text-rec-green' : 'text-fg'}>{c.sameWeight.reps}</b> heute vs. × {c.sameWeight.prevReps} zuletzt
         </div>
       )}
       {c.notes.length > 0 && (
-        <ul className="-mt-1 flex flex-col gap-0.5 text-[11.5px] text-white/45" data-testid="compare-notes">
+        <ul className="-mt-1 flex flex-col gap-0.5 text-[11.5px] text-fg/45" data-testid="compare-notes">
           {c.notes.map((n) => (
             <li key={n}>ⓘ {n}</li>
           ))}
@@ -300,10 +300,10 @@ function RateSession({ session }: { session: Session }) {
   const load = sessionLoad(session);
   const lbl = rpeLabel(cur);
   return (
-    <div className="flex animate-fade-up flex-col gap-2.5 rounded-2xl bg-white/[0.05] px-4 py-3 ring-1 ring-white/[0.06]" style={{ animationDelay: '320ms' }} data-testid="rate-session">
+    <div className="flex animate-fade-up flex-col gap-2.5 rounded-2xl bg-fg/[0.05] px-4 py-3 ring-1 ring-line/[0.06]" style={{ animationDelay: '320ms' }} data-testid="rate-session">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-[14px] font-semibold">Wie war&apos;s?</span>
-        <span className="text-[11.5px] text-white/45">{cur == null ? 'ganze Einheit, ein Tipp' : `${lbl?.label} · Last ${load} AU`}</span>
+        <span className="text-[11.5px] text-fg/45">{cur == null ? 'ganze Einheit, ein Tipp' : `${lbl?.label} · Last ${load} AU`}</span>
       </div>
       <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Anstrengung der Einheit">
         {RPE_SCALE.map((o) => {
@@ -325,7 +325,7 @@ function RateSession({ session }: { session: Session }) {
               }}
               className={cn(
                 'flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-medium transition active:scale-95',
-                on ? 'scale-105 bg-white text-black shadow-[0_0_16px_rgba(255,255,255,0.35)]' : 'bg-white/[0.06] text-white/60',
+                on ? 'scale-105 bg-fg text-bg shadow-[0_0_16px_rgb(var(--fg)/0.35)]' : 'bg-fg/[0.06] text-fg/60',
                 cur != null && !on && 'opacity-60',
               )}
             >
@@ -335,7 +335,7 @@ function RateSession({ session }: { session: Session }) {
           );
         })}
       </div>
-      {cur != null && cur >= 9 && <p className="text-[11.5px] text-white/50">Notiert – die nächste Einheit innerhalb von 48 h plant etwas weniger Volumen für mehr Erholung.</p>}
+      {cur != null && cur >= 9 && <p className="text-[11.5px] text-fg/50">Notiert – die nächste Einheit innerhalb von 48 h plant etwas weniger Volumen für mehr Erholung.</p>}
     </div>
   );
 }
@@ -410,11 +410,11 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
   const title = review ? session.title.split(' (')[0] : records.length ? 'Neue Rekorde!' : ratio >= 0.999 ? 'Training geschafft!' : 'Gut gemacht!';
 
   return (
-    <div ref={swipe.ref} style={swipe.style} className="theme-dark fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-black text-white" role="dialog" aria-modal="true" aria-label="Trainingsabschluss">
+    <div ref={swipe.ref} style={swipe.style} className="fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-bg text-fg" role="dialog" aria-modal="true" aria-label="Trainingsabschluss">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(60%_55%_at_50%_20%,rgba(61,220,151,0.28),transparent_70%)]" />
       <div className="relative mx-auto flex min-h-full max-w-md flex-col gap-5 px-5 pb-[calc(env(safe-area-inset-bottom,0px)+24px)] pt-[calc(env(safe-area-inset-top,0px)+16px)]">
         <div className="flex justify-end">
-          <button onClick={onClose} aria-label="Schließen" className="grid h-10 w-10 place-items-center rounded-full bg-white/10">
+          <button onClick={onClose} aria-label="Schließen" className="grid h-10 w-10 place-items-center rounded-full bg-fg/10">
             <X size={18} />
           </button>
         </div>
@@ -423,7 +423,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
         <div className="flex flex-col items-center gap-3 text-center">
           <div className="relative grid h-40 w-40 place-items-center">
             <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90 drop-shadow-[0_0_18px_rgba(61,220,151,0.55)]">
-              <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="9" />
+              <circle cx="60" cy="60" r="52" fill="none" stroke="rgb(var(--fg)/0.08)" strokeWidth="9" />
               <circle
                 cx="60"
                 cy="60"
@@ -447,17 +447,17 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
               <div className="grid h-14 w-14 animate-fade-up place-items-center rounded-full bg-rec-green text-black shadow-[0_0_30px_rgba(61,220,151,0.7)]" style={{ animationDelay: '700ms' }}>
                 <Check size={30} strokeWidth={3} />
               </div>
-              <div className="tnum mt-2 text-[13px] font-semibold text-white/70">
+              <div className="tnum mt-2 text-[13px] font-semibold text-fg/70">
                 {st.sets}/{planned} Sätze
               </div>
             </div>
           </div>
           <div className="animate-fade-up" style={{ animationDelay: '200ms' }}>
             <h1 className="text-[32px] font-bold leading-tight tracking-tight">{title}</h1>
-            <p className="mt-1 text-[14px] text-white/60">
+            <p className="mt-1 text-[14px] text-fg/60">
               {review ? relDayLabel(session.date) : `${session.title.split(' (')[0]} · ${relDayLabel(session.date).split(',')[0]}`} · {st.exercises} {st.exercises === 1 ? 'Übung' : 'Übungen'}
             </p>
-            <p className="tnum mt-0.5 text-[13px] text-white/45">{timeRange(session.startedAt, session.endedAt)}</p>
+            <p className="tnum mt-0.5 text-[13px] text-fg/45">{timeRange(session.startedAt, session.endedAt)}</p>
           </div>
         </div>
 
@@ -466,27 +466,27 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
           <Tile icon={<Clock size={12} />} label="Dauer" delay={250} sub={session.estMinutes ? `geplant ~${fmtMin(session.estMinutes)}` : undefined}>
             {st.durationMin >= 60 ? (
               <>
-                {Math.floor(st.durationMin / 60)} <span className="text-[15px] text-white/60">h</span> {st.durationMin % 60 ? <>{st.durationMin % 60} <span className="text-[15px] text-white/60">min</span></> : null}
+                {Math.floor(st.durationMin / 60)} <span className="text-[15px] text-fg/60">h</span> {st.durationMin % 60 ? <>{st.durationMin % 60} <span className="text-[15px] text-fg/60">min</span></> : null}
               </>
             ) : (
               <>
-                <Count value={st.durationMin} /> <span className="text-[15px] text-white/60">min</span>
+                <Count value={st.durationMin} /> <span className="text-[15px] text-fg/60">min</span>
               </>
             )}
           </Tile>
           <Tile icon={<Flame size={12} />} label="Kalorien" delay={275} sub={`geschätzt · ${fmtNum(bw.kg)} kg${bw.measured ? '' : ' (angen.)'}`}>
-            ~<Count value={kcal} /> <span className="text-[15px] text-white/60">kcal</span>
+            ~<Count value={kcal} /> <span className="text-[15px] text-fg/60">kcal</span>
           </Tile>
           <Tile icon={<Dumbbell size={12} />} label={st.volume > 0 ? 'Volumen' : 'Wiederholungen'} delay={300} good={(st.prev?.volumePct ?? 0) >= 3} sub={st.volume > 0 ? 'Gewicht × Wdh.' : 'mit Körpergewicht'}>
             {st.volume <= 0 ? (
               <Count value={st.reps} />
             ) : st.volume >= 1000 ? (
               <>
-                <Count value={st.volume / 1000} digits={1} /> <span className="text-[15px] text-white/60">t</span>
+                <Count value={st.volume / 1000} digits={1} /> <span className="text-[15px] text-fg/60">t</span>
               </>
             ) : (
               <>
-                <Count value={st.volume} /> <span className="text-[15px] text-white/60">kg</span>
+                <Count value={st.volume} /> <span className="text-[15px] text-fg/60">kg</span>
               </>
             )}
           </Tile>
@@ -496,7 +496,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
           <Tile icon={<Hourglass size={12} />} label="Pausen" delay={400} sub={st.avgGapSec != null ? `Ø ${fmtMinSec(st.avgGapSec)} von Satz zu Satz` : 'Wird ab jetzt pro Satz gemessen'}>
             {st.restMin != null ? (
               <>
-                <Count value={st.restMin} /> <span className="text-[15px] text-white/60">min</span>
+                <Count value={st.restMin} /> <span className="text-[15px] text-fg/60">min</span>
               </>
             ) : (
               '–'
@@ -505,7 +505,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
           <Tile icon={<TrendingUp size={12} />} label="Stärker" delay={450} good={stronger >= 1} sub={stronger >= 1 ? `${stronger === 1 ? 'Übung' : 'Übungen'} stärker als letztes Mal` : avgPct != null ? `Ø ${avgPct > 0 ? '+' : ''}${fmtNum(avgPct, 1)} % ggü. letztem Mal` : 'Vergleich ab dem 2. Mal'}>
             {compared.length ? (
               <>
-                <Count value={stronger} /> <span className="text-[15px] text-white/60">/ {compared.length}</span>
+                <Count value={stronger} /> <span className="text-[15px] text-fg/60">/ {compared.length}</span>
               </>
             ) : (
               '–'
@@ -519,17 +519,17 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
         {/* Highlights */}
         {highlights.length > 0 && (
           <div className="flex flex-col gap-2">
-            <div className="text-[12px] font-semibold uppercase tracking-wider text-white/45">Highlights</div>
+            <div className="text-[12px] font-semibold uppercase tracking-wider text-fg/45">Highlights</div>
             {highlights.slice(0, 5).map((h, i) => (
               <div
                 key={i}
                 className={cn(
                   'flex animate-fade-up items-start gap-3 rounded-2xl px-3.5 py-3 text-[14px] leading-snug ring-1',
-                  h.tone === 'gold' ? 'bg-gold/10 text-gold ring-gold/30' : h.tone === 'green' ? 'bg-rec-green/10 text-white ring-rec-green/25' : 'bg-white/[0.05] text-white/85 ring-white/[0.06]',
+                  h.tone === 'gold' ? 'bg-gold/10 text-gold ring-gold/30' : h.tone === 'green' ? 'bg-rec-green/10 text-fg ring-rec-green/25' : 'bg-fg/[0.05] text-fg/85 ring-line/[0.06]',
                 )}
                 style={{ animationDelay: `${500 + i * 80}ms` }}
               >
-                <span className={cn('mt-0.5 shrink-0', h.tone === 'green' ? 'text-rec-green' : h.tone === 'gold' ? '' : 'text-white/60')}>{h.icon}</span>
+                <span className={cn('mt-0.5 shrink-0', h.tone === 'green' ? 'text-rec-green' : h.tone === 'gold' ? '' : 'text-fg/60')}>{h.icon}</span>
                 <span>{h.text}</span>
               </div>
             ))}
@@ -541,18 +541,18 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
 
         {/* Fakten */}
         {(fact || st.reps > 0) && (
-          <div className="flex animate-fade-up flex-col gap-1.5 rounded-2xl bg-white/[0.05] px-4 py-3 text-[13px] text-white/75 ring-1 ring-white/[0.06]" style={{ animationDelay: '680ms' }}>
+          <div className="flex animate-fade-up flex-col gap-1.5 rounded-2xl bg-fg/[0.05] px-4 py-3 text-[13px] text-fg/75 ring-1 ring-line/[0.06]" style={{ animationDelay: '680ms' }}>
             {fact && (
               <div>
-                <b className="text-white">{st.volume >= 1000 ? `${fmtNum(st.volume / 1000, 1)} t` : `${fmtNum(st.volume, 0)} kg`}</b> bewegt – {fact}
+                <b className="text-fg">{st.volume >= 1000 ? `${fmtNum(st.volume / 1000, 1)} t` : `${fmtNum(st.volume, 0)} kg`}</b> bewegt – {fact}
               </div>
             )}
             {st.reps > 0 && (
               <div>
-                <b className="text-white">~{tut} min</b> unter Spannung ({st.reps} Wdh. × ~3 s)
+                <b className="text-fg">~{tut} min</b> unter Spannung ({st.reps} Wdh. × ~3 s)
               </div>
             )}
-            <div className="text-[11px] text-white/35">
+            <div className="text-[11px] text-fg/35">
               Kalorien: MET {KCAL_MET} × {fmtNum(bw.kg)} kg × {fmtMin(st.durationMin)} – grobe Schätzung, keine Messung.
             </div>
           </div>
@@ -560,8 +560,8 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
 
         {/* Trainierte Muskeln */}
         {st.muscles.length > 0 && (
-          <div className="animate-fade-up rounded-[24px] bg-white/[0.05] p-4 ring-1 ring-white/[0.06]" style={{ animationDelay: '700ms' }}>
-            <div className="text-[12px] font-semibold uppercase tracking-wider text-white/45">Trainiert</div>
+          <div className="animate-fade-up rounded-[24px] bg-fg/[0.05] p-4 ring-1 ring-line/[0.06]" style={{ animationDelay: '700ms' }}>
+            <div className="text-[12px] font-semibold uppercase tracking-wider text-fg/45">Trainiert</div>
             <FigureFrame className="mt-3">
               <MuscleFigure fills={fills} className="w-full" />
             </FigureFrame>
@@ -569,11 +569,11 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
               <ul className="flex min-w-0 flex-col gap-1.5">
                 {st.muscles.slice(0, 7).map((m) => (
                   <li key={m.muscle} className="flex items-center gap-2 text-[12.5px]">
-                    <span className="w-[88px] shrink-0 truncate text-white/80">{MUSCLE[m.muscle].short}</span>
-                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                    <span className="w-[88px] shrink-0 truncate text-fg/80">{MUSCLE[m.muscle].short}</span>
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-fg/10">
                       <span className="block h-full rounded-full bg-rec-green" style={{ width: `${Math.min(100, (m.sets / Math.max(...st.muscles.map((x) => x.sets))) * 100)}%` }} />
                     </span>
-                    <span className="tnum w-7 text-right text-white/60">{fmtNum(m.sets)}</span>
+                    <span className="tnum w-7 text-right text-fg/60">{fmtNum(m.sets)}</span>
                   </li>
                 ))}
               </ul>
@@ -591,15 +591,15 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
                 {q.title}
               </div>
             ))}
-            <div className="text-[12px] text-white/50">
+            <div className="text-[12px] text-fg/50">
               {questsDone.all.filter((q) => q.done).length}/{questsDone.all.length} Aufgaben diese Woche erledigt
             </div>
           </div>
         )}
 
         {/* Woche */}
-        <div className="flex animate-fade-up items-center gap-3 rounded-2xl bg-white/[0.05] px-4 py-3 text-[13.5px] ring-1 ring-white/[0.06]" style={{ animationDelay: '800ms' }}>
-          <Repeat2 size={18} className="shrink-0 text-white/60" />
+        <div className="flex animate-fade-up items-center gap-3 rounded-2xl bg-fg/[0.05] px-4 py-3 text-[13.5px] ring-1 ring-line/[0.06]" style={{ animationDelay: '800ms' }}>
+          <Repeat2 size={18} className="shrink-0 text-fg/60" />
           <span>
             {week === goal ? (
               <>
@@ -621,10 +621,10 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
           {!review && (
             <>
               <BackupButton dark />
-              <p className="-mt-0.5 mb-1 text-center text-[11.5px] text-white/45">Speichert alle Daten als Datei, z. B. in „Dateien“ oder iCloud Drive.</p>
+              <p className="-mt-0.5 mb-1 text-center text-[11.5px] text-fg/45">Speichert alle Daten als Datei, z. B. in „Dateien“ oder iCloud Drive.</p>
             </>
           )}
-          <button onClick={onClose} className="h-14 rounded-full bg-white text-[16px] font-semibold text-black active:scale-[0.99]">
+          <button onClick={onClose} className="h-14 rounded-full bg-fg text-[16px] font-semibold text-bg active:scale-[0.99]">
             {review ? 'Schließen' : 'Fertig'}
           </button>
           <button
@@ -632,7 +632,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
               onClose();
               go('statistik');
             }}
-            className="h-12 rounded-full text-[14px] font-medium text-white/70"
+            className="h-12 rounded-full text-[14px] font-medium text-fg/70"
           >
             Alle Statistiken ansehen
           </button>

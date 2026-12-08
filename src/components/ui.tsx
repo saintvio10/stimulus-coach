@@ -435,7 +435,7 @@ export function GlowProgress({
   );
   return (
     <div
-      className={cn('relative w-full overflow-hidden rounded-full', onDark ? 'bg-white/[0.12]' : 'bg-[rgb(var(--raised))]', className)}
+      className={cn('relative w-full overflow-hidden rounded-full', onDark ? 'bg-fg/[0.12]' : 'bg-[rgb(var(--raised))]', className)}
       style={{ height }}
       data-testid="glow-progress"
     >
@@ -451,7 +451,7 @@ export function GlowProgress({
         <>
           {/* Zwei deckungsgleiche Textebenen: hell über dem leeren Teil, dunkel über der Füllung –
               die dunkle Ebene wird exakt an der Füllkante abgeschnitten (auch mitten in einer Zahl). */}
-          <span className={cn(labelBase, onDark ? 'text-white' : 'text-fg')} data-layer="track">
+          <span className={cn(labelBase, 'text-fg')} data-layer="track">
             {label}
           </span>
           <span

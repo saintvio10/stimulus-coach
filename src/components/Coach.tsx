@@ -514,7 +514,7 @@ export function DayDuration({ date, plan, dark }: { date: string; plan?: Planned
         className={cn(
           'tnum inline-flex w-fit items-center gap-1.5 px-3 text-left text-[12.5px] font-medium backdrop-blur transition active:scale-95',
           isRec || !training ? 'h-8 rounded-full' : 'min-h-8 rounded-2xl py-1.5',
-          isRec ? (dark ? 'bg-white/10 text-white/90' : 'bg-fg/[0.07] text-fg/90') : 'bg-accent/20 text-fg ring-1 ring-accent/40',
+          isRec ? (dark ? 'bg-fg/10 text-fg/90' : 'bg-fg/[0.07] text-fg/90') : 'bg-accent/20 text-fg ring-1 ring-accent/40',
         )}
         aria-expanded={open}
         data-testid="day-duration"

@@ -22,7 +22,7 @@ export function BackupButton({ dark, className }: { dark?: boolean; className?: 
       }}
       className={cn(
         'flex h-12 items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold transition active:scale-[0.99]',
-        dark ? 'bg-white/10 text-white' : 'bg-fg text-bg',
+        dark ? 'bg-fg/10 text-fg' : 'bg-fg text-bg',
         state === 'done' && (dark ? 'bg-rec-green/15 text-rec-green' : 'bg-rec-green/10 text-rec-green'),
         className,
       )}

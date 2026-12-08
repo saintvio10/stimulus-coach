@@ -26,6 +26,8 @@
   --rest-strong: 139 124 246;
   --rest-bg: 36 29 61;
   --card-shadow: none;
+  --img-bg: 38 38 40;
+  --fig-bg: 35 35 37;
   --gold-grad: linear-gradient(135deg, #fbe7a6 0%, #e6b85a 40%, #c99532 70%, #f3d27e 100%);
   color-scheme: dark;
 }
@@ -48,6 +50,8 @@
   --rest-strong: 124 106 236;
   --rest-bg: 236 232 255;
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.04);
+  --img-bg: 236 236 240;
+  --fig-bg: 236 236 240;
   --gold-grad: linear-gradient(135deg, #c9952e 0%, #9a6c0c 45%, #7a5406 70%, #b8841f 100%);
   color-scheme: light;
 }

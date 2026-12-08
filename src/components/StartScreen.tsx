@@ -110,7 +110,7 @@ export function StartScreen({ onClose }: { onClose: () => void }) {
             <Logo size={34} />
             <span className="text-[15px] font-semibold tracking-tight">Stimulus</span>
           </div>
-          <div className="relative overflow-hidden rounded-[28px] bg-[#262628] ring-1 ring-line/[0.07]">
+          <div className="relative overflow-hidden rounded-[28px] bg-[rgb(var(--img-bg))] ring-1 ring-line/[0.07]">
             {exerciseImage('preacher-curl') ? (
               <img src={exerciseImage('preacher-curl')} alt="Preacher Curls an der Bizepsmaschine" className="mx-auto h-72 w-full max-w-md object-cover sm:h-80" />
             ) : (

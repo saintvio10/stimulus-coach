@@ -34,7 +34,7 @@ export function PRCelebration() {
   );
   if (!pr) return null;
   return (
-    <div className="theme-dark fixed inset-0 z-[80] overflow-hidden" onClick={hide} role="alert" aria-live="assertive">
+    <div className="fixed inset-0 z-[80] overflow-hidden" onClick={hide} role="alert" aria-live="assertive">
       <style>{`
         @keyframes pr-fall { 0% { transform: translate3d(0,-20px,0) rotate(0deg); opacity: 1 } 100% { transform: translate3d(var(--dx),105vh,0) rotate(var(--rot)); opacity: .9 } }
         @keyframes pr-pop { 0% { transform: scale(.4); opacity: 0 } 55% { transform: scale(1.08); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
@@ -58,13 +58,13 @@ export function PRCelebration() {
         />
       ))}
       <div className="absolute inset-x-0 top-[22%] flex justify-center px-6">
-        <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-[28px] bg-[#1b1710]/95 px-6 py-6 text-center text-white ring-1 ring-gold/45" style={{ animation: 'pr-pop .45s cubic-bezier(.2,.9,.3,1.2) both, pr-glow 1.4s ease-in-out .4s infinite' }}>
+        <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-[28px] bg-surface/95 px-6 py-6 text-center text-fg ring-1 ring-gold/45" style={{ animation: 'pr-pop .45s cubic-bezier(.2,.9,.3,1.2) both, pr-glow 1.4s ease-in-out .4s infinite' }}>
           <div className="grid h-16 w-16 place-items-center gold-bg rounded-full text-[#3a2a08] shadow-[0_0_34px_rgba(226,182,90,.75)]">
             <Trophy size={32} strokeWidth={2.4} />
           </div>
           <div className="text-[26px] font-bold leading-tight">{pr.title}</div>
           <div className="gold-text text-[14px] font-semibold">{pr.exercise}</div>
-          <div className="text-[14px] text-white/75">{pr.sub}</div>
+          <div className="text-[14px] text-fg/75">{pr.sub}</div>
         </div>
       </div>
     </div>

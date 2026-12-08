@@ -73,17 +73,17 @@ export function ScrubChart({
       return best;
     });
   };
-  const muted = dark ? 'text-white/55' : 'text-muted';
+  const muted = dark ? 'text-fg/55' : 'text-muted';
   return (
     <div className={cn('select-none', className)}>
       <div className="mb-1 flex items-baseline justify-between gap-2 text-[12px]" data-testid="scrub-readout">
         <span className={cn('min-w-0 truncate', muted)}>
-          <span className={cn('font-semibold', dark ? 'text-white' : 'text-fg')}>{cur.label}</span>
+          <span className={cn('font-semibold', dark ? 'text-fg' : 'text-fg')}>{cur.label}</span>
           {cur.detail ? ` · ${cur.detail}` : ''}
           {cur.pr && <span className="gold-text ml-1 font-semibold">🏆 Rekord</span>}
         </span>
         <span className="tnum shrink-0">
-          <span className={cn('font-semibold', dark ? 'text-white' : 'text-fg')}>
+          <span className={cn('font-semibold', dark ? 'text-fg' : 'text-fg')}>
             {valueLabel} {fmtNum(cur.value, digits)}
             {unit}
           </span>
@@ -123,7 +123,7 @@ export function ScrubChart({
           {points.map((p, i) =>
             p.pr ? <circle key={i} cx={xs[i]} cy={ys[i]} r={3.2} fill="rgb(var(--gold))" /> : <circle key={i} cx={xs[i]} cy={ys[i]} r={1.8} fill={col} opacity={0.6} />,
           )}
-          <line x1={xs[idx]} x2={xs[idx]} y1={2} y2={H} stroke={dark ? 'rgba(255,255,255,0.35)' : 'rgb(var(--line) / 0.3)'} strokeDasharray="3 3" />
+          <line x1={xs[idx]} x2={xs[idx]} y1={2} y2={H} stroke={dark ? 'rgb(var(--fg)/0.35)' : 'rgb(var(--line) / 0.3)'} strokeDasharray="3 3" />
           <circle cx={xs[idx]} cy={ys[idx]} r={5.5} fill={col} stroke={dark ? '#111' : 'rgb(var(--bg))'} strokeWidth={2} />
         </svg>
       </div>

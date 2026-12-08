@@ -27,8 +27,8 @@ export function SetPopup() {
         key={id}
         onClick={hide}
         className={cn(
-          'theme-dark pointer-events-auto w-full max-w-md overflow-hidden rounded-[22px] text-left text-white shadow-2xl backdrop-blur',
-          beat ? 'beat-celebrate bg-[#10241b]/95' : cn('animate-fade-up bg-[#1c1c1f]/95 ring-1', st.ring),
+          'pointer-events-auto w-full max-w-md overflow-hidden rounded-[22px] text-left text-fg shadow-2xl backdrop-blur',
+          beat ? 'beat-celebrate bg-[rgb(var(--surface))] ring-1 ring-rec-green/40' : cn('animate-fade-up bg-surface/95 ring-1', st.ring),
         )}
         role="status"
       >
@@ -36,14 +36,14 @@ export function SetPopup() {
           <span className={cn('mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-[15px] font-bold text-black', st.dot)}>{beat ? '💪' : st.icon}</span>
           <div className="min-w-0">
             <div className={cn('text-[15px] font-bold leading-snug', st.title)}>{data.title}</div>
-            <div className="tnum mt-0.5 text-[13px] text-white/80">{data.line}</div>
-            {data.hint && <div className="mt-0.5 text-[12px] text-white/50">{data.hint}</div>}
-            <div className="mt-0.5 truncate text-[11px] text-white/35">
+            <div className="tnum mt-0.5 text-[13px] text-fg/80">{data.line}</div>
+            {data.hint && <div className="mt-0.5 text-[12px] text-fg/50">{data.hint}</div>}
+            <div className="mt-0.5 truncate text-[11px] text-fg/35">
               {data.exercise} · Satz {data.set}
             </div>
           </div>
         </div>
-        <div className="h-0.5 w-full bg-white/10">
+        <div className="h-0.5 w-full bg-fg/10">
           <div className={cn('h-full origin-left animate-shrink', st.dot)} />
         </div>
       </button>

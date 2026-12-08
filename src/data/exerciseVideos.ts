@@ -7,5 +7,7 @@ import { VIDEO_IDS } from './exerciseVideoIds';
 
 export function exerciseVideo(id: string | undefined): string | undefined {
   if (!id || import.meta.env.MODE === 'single' || !VIDEO_IDS.has(id)) return undefined;
-  return `${import.meta.env.BASE_URL}videos/${id}.mp4`;
+  // helles Design: Variante mit hellem Hintergrund (gleiche Bewegung, freigestellt)
+  const light = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light';
+  return `${import.meta.env.BASE_URL}videos/${light ? 'light/' : ''}${id}.mp4`;
 }

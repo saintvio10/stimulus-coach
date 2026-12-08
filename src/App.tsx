@@ -40,6 +40,7 @@ import { PRCelebration } from './components/PRCelebration';
 import { SetPopup } from './components/SetPopup';
 import StatsPage from './pages/Stats';
 import WeekReviewPage from './pages/WeekReview';
+import { WrappedMenuEntry } from './components/Wrapped';
 
 const NAV: { id: Route; label: string; icon: typeof Gauge }[] = [
   { id: 'uebersicht', label: 'Übersicht', icon: LayoutGrid },
@@ -67,7 +68,7 @@ export default function App() {
   const setSearchOpen = useSearch((x) => x.set);
   const start = useStartScreen();
   useSupabaseAutoSync();
-  useTheme();
+  const theme = useTheme();
   useEffect(() => {
     if (hydrated && start.open === null) start.set(shouldAutoOpen(useStore.getState() as unknown as AppData));
     if (!hydrated) return;
@@ -116,7 +117,8 @@ export default function App() {
   }[route];
 
   return (
-    <div className="min-h-screen">
+    // key: beim Wechsel Hell/Dunkel neu aufbauen, damit Bilder und Videos die passende Variante laden
+    <div className="min-h-screen" key={theme}>
       {/* Desktop-Seitenleiste */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line/[0.06] bg-bg px-4 py-6 lg:flex">
         <div className="mb-8 flex items-center gap-2.5 px-2">
@@ -218,6 +220,7 @@ export default function App() {
               {n.label}
             </button>
           ))}
+          <WrappedMenuEntry />
         </div>
       </Sheet>
 

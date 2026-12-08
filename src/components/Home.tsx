@@ -828,18 +828,18 @@ function RestDayFill({ next, onNext }: { next: PlannedSession | null; onNext: (d
   return (
     <div className="flex flex-1 flex-col justify-center gap-3">
       {next && (
-        <button onClick={() => onNext(next.date)} className="relative overflow-hidden rounded-[22px] border border-line/[0.08] p-4 text-left transition active:scale-[0.99]" style={{ background: '#262628' }}>
+        <button onClick={() => onNext(next.date)} className="relative overflow-hidden rounded-[22px] border border-line/[0.08] p-4 text-left transition active:scale-[0.99]" style={{ background: 'rgb(var(--img-bg))' }}>
           {img && <img src={img} alt="" className="absolute -right-4 top-1/2 h-36 w-36 -translate-y-1/2 object-cover opacity-80" />}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#262628] via-[#262628]/80 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[rgb(var(--img-bg))] via-[rgb(var(--img-bg)/0.8)] to-transparent" />
           <div className="relative flex flex-col gap-1.5">
-            <div className="text-[12px] font-medium text-white/60">Nächstes Training · {relDayLabel(next.date).split(',')[0]}</div>
-            <div className="max-w-[65%] text-[18px] font-semibold leading-tight text-white">{next.label.split(' (')[0]}</div>
+            <div className="text-[12px] font-medium text-fg/60">Nächstes Training · {relDayLabel(next.date).split(',')[0]}</div>
+            <div className="max-w-[65%] text-[18px] font-semibold leading-tight text-fg">{next.label.split(' (')[0]}</div>
             <div className="flex flex-wrap gap-1.5">
-              <span className="tnum rounded-full bg-black/40 px-2 py-0.5 text-[11px] font-medium text-white/85">~{fmtMin(next.estMinutes)}</span>
-              <span className="tnum rounded-full bg-black/40 px-2 py-0.5 text-[11px] font-medium text-white/85">{next.exercises.length} Übungen</span>
+              <span className="tnum rounded-full bg-bg/60 px-2 py-0.5 text-[11px] font-medium text-fg/85">~{fmtMin(next.estMinutes)}</span>
+              <span className="tnum rounded-full bg-bg/60 px-2 py-0.5 text-[11px] font-medium text-fg/85">{next.exercises.length} Übungen</span>
             </div>
-            {muscles.length > 0 && <div className="max-w-[65%] text-[11.5px] text-white/60">{muscles.map((d) => MUSCLE[d.muscle].short).join(' · ')}</div>}
-            <span className="mt-1 inline-flex items-center gap-1 text-[12.5px] font-semibold text-white/85">
+            {muscles.length > 0 && <div className="max-w-[65%] text-[11.5px] text-fg/60">{muscles.map((d) => MUSCLE[d.muscle].short).join(' · ')}</div>}
+            <span className="mt-1 inline-flex items-center gap-1 text-[12.5px] font-semibold text-fg/85">
               Ansehen <ChevronRight size={14} />
             </span>
           </div>
@@ -944,10 +944,10 @@ export function QuickStart() {
               className="group relative h-[210px] w-[170px] shrink-0 snap-start overflow-hidden rounded-[24px] border border-line/[0.08] bg-[radial-gradient(120%_80%_at_50%_30%,rgb(var(--raised)),rgb(var(--bg)))] text-left transition active:scale-[0.98]"
             >
               <div className="absolute left-2.5 right-2.5 top-2.5 flex gap-1.5">
-                <span className="tnum inline-flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-[11px] font-medium backdrop-blur">
+                <span className="tnum inline-flex items-center gap-1 rounded-full bg-bg/60 px-2 py-1 text-[11px] font-medium backdrop-blur">
                   <Clock size={11} /> {fmtMin(defaultMin)}
                 </span>
-                <span className="tnum inline-flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-[11px] font-medium backdrop-blur">
+                <span className="tnum inline-flex items-center gap-1 rounded-full bg-bg/60 px-2 py-1 text-[11px] font-medium backdrop-blur">
                   {p.exercises.length} Üb.
                 </span>
               </div>
@@ -958,7 +958,7 @@ export function QuickStart() {
               )}
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-3 pb-3 pt-8">
                 <div className="text-[15px] font-semibold">{q.title}</div>
-                <div className="truncate text-[11px] text-white/60">{p.rest || !recov.length ? 'Muskeln noch ermüdet' : q.sub}</div>
+                <div className="truncate text-[11px] text-fg/60">{p.rest || !recov.length ? 'Muskeln noch ermüdet' : q.sub}</div>
               </div>
             </button>
           );
@@ -1081,26 +1081,26 @@ export function UpcomingDays({ plan }: { plan: Plan }) {
               key={d}
               onClick={() => setOpen(p)}
               className="relative h-[236px] w-[78%] max-w-[320px] shrink-0 snap-start overflow-hidden rounded-[24px] border border-line/[0.08] text-left transition active:scale-[0.99]"
-              style={{ background: '#262628' }}
+              style={{ background: 'rgb(var(--img-bg))' }}
             >
               {img ? (
                 <img src={img} alt="" className="absolute -right-6 top-0 h-[190px] w-[190px] object-cover opacity-90" />
               ) : lead ? (
                 <ExerciseAnimation pattern={lead.pattern} muscles={lead.muscles} still={0.8} className="absolute -right-2 top-2 h-40 w-48" />
               ) : null}
-              <div className="absolute inset-0 bg-gradient-to-r from-[#262628] via-[#262628]/70 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-r from-[rgb(var(--img-bg))] via-[rgb(var(--img-bg)/0.7)] to-transparent" />
               <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/70 to-transparent" />
               <div className="relative flex h-full flex-col justify-between p-4">
                 <div>
-                  <div className="text-[13px] font-medium text-white/70">
+                  <div className="text-[13px] font-medium text-fg/70">
                     {label}
                     {p.tentative && ' · Vielleicht'}
                   </div>
-                  <div className="mt-1 max-w-[60%] text-[20px] font-semibold leading-tight text-white">{p.label.split(' (')[0]}</div>
-                  {p.focus && <div className="mt-0.5 max-w-[60%] text-[12.5px] font-medium text-white/80">Schwerpunkt {p.focus}</div>}
+                  <div className="mt-1 max-w-[60%] text-[20px] font-semibold leading-tight text-fg">{p.label.split(' (')[0]}</div>
+                  {p.focus && <div className="mt-0.5 max-w-[60%] text-[12.5px] font-medium text-fg/80">Schwerpunkt {p.focus}</div>}
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    <span className="tnum rounded-full bg-black/40 px-2 py-0.5 text-[11px] font-medium text-white/85 backdrop-blur">~{fmtMin(p.estMinutes)}</span>
-                    <span className="tnum rounded-full bg-black/40 px-2 py-0.5 text-[11px] font-medium text-white/85 backdrop-blur">{p.exercises.length} Übungen</span>
+                    <span className="tnum rounded-full bg-bg/60 px-2 py-0.5 text-[11px] font-medium text-fg/85 backdrop-blur">~{fmtMin(p.estMinutes)}</span>
+                    <span className="tnum rounded-full bg-bg/60 px-2 py-0.5 text-[11px] font-medium text-fg/85 backdrop-blur">{p.exercises.length} Übungen</span>
                     {p.exercises.some((x) => x.why?.startsWith('Nachholen') || x.why?.includes(' Nachholen:')) && (
                       <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-semibold text-amber-300 backdrop-blur">↺ Nachholen</span>
                     )}
@@ -1117,7 +1117,7 @@ export function UpcomingDays({ plan }: { plan: Plan }) {
                   <div className="flex -space-x-2.5">
                     {p.exercises.slice(0, 5).map((pe) => {
                       const ex = exMap.get(pe.exerciseId);
-                      return ex ? <ExerciseIcon key={pe.exerciseId} id={ex.id} pattern={ex.pattern} muscles={ex.muscles} size={36} className="rounded-full ring-2 ring-[#262628]" /> : null;
+                      return ex ? <ExerciseIcon key={pe.exerciseId} id={ex.id} pattern={ex.pattern} muscles={ex.muscles} size={36} className="rounded-full ring-2 ring-[rgb(var(--img-bg))]" /> : null;
                     })}
                   </div>
                 </div>

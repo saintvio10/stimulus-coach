@@ -46,7 +46,7 @@ export function ExerciseVisual({ ex, className, dark }: { ex: Exercise; classNam
           }}
           className={cn(
             'absolute bottom-3 right-3 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium backdrop-blur',
-            dark ? 'bg-white/10 text-white' : 'bg-bg/60 text-fg',
+            dark ? 'bg-fg/10 text-fg' : 'bg-bg/60 text-fg',
           )}
           aria-label={anim ? 'Bild anzeigen' : 'Bewegung als Animation anzeigen'}
         >
@@ -93,7 +93,7 @@ function AutoVideo({ src, poster, label, dark }: { src: string; poster?: string;
             e.stopPropagation();
             start();
           }}
-          className={cn('absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full backdrop-blur', dark ? 'bg-white/20 text-white' : 'bg-bg/70 text-fg')}
+          className={cn('absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full backdrop-blur', dark ? 'bg-fg/20 text-fg' : 'bg-bg/70 text-fg')}
           aria-label="Bewegung abspielen"
         >
           <PlayCircle size={28} />

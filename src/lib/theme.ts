@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from './store';
 
 export type ThemePref = 'dark' | 'light' | 'system';
@@ -22,17 +22,27 @@ export function applyTheme(pref: ThemePref) {
   }
 }
 
-/** folgt der Einstellung – bei „System“ auch dem Wechsel von Hell/Dunkel im Betriebssystem */
-export function useTheme() {
+/** folgt der Einstellung – bei „System“ auch dem Wechsel von Hell/Dunkel im Betriebssystem.
+ * Setzt das Thema schon beim Rendern (idempotent), damit Bilder/Videos sofort die passende Variante wählen. */
+export function useTheme(): 'dark' | 'light' {
   const pref = useStore((s) => (s.settings.theme ?? 'dark') as ThemePref);
   const hydrated = useStore((s) => s.hydrated);
+  const [, force] = useState(0);
   useEffect(() => {
-    if (!hydrated) return;
-    applyTheme(pref);
     if (pref !== 'system') return;
     const mq = window.matchMedia?.('(prefers-color-scheme: light)');
-    const on = () => applyTheme('system');
+    const on = () => force((x) => x + 1);
     mq?.addEventListener?.('change', on);
     return () => mq?.removeEventListener?.('change', on);
-  }, [pref, hydrated]);
+  }, [pref]);
+  const eff = effective(pref);
+  if (hydrated && (document.documentElement.dataset.theme === 'light') !== (eff === 'light')) applyTheme(pref);
+  else if (hydrated) {
+    try {
+      if (localStorage.getItem(KEY) !== pref) localStorage.setItem(KEY, pref);
+    } catch {
+      /* ignore */
+    }
+  }
+  return eff;
 }

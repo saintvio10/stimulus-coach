@@ -28,7 +28,7 @@ export function LiveAdjustBanner({ sessionId, se, ex, dark, compact, onApplied }
       className={cn(
         'flex flex-col gap-2 rounded-2xl px-3.5 py-3 ring-1',
         down ? 'bg-rec-orange/10 ring-rec-orange/30' : 'bg-accent/10 ring-accent/30',
-        dark && 'text-white',
+        dark && 'text-fg',
       )}
       role="status"
     >
@@ -38,7 +38,7 @@ export function LiveAdjustBanner({ sessionId, se, ex, dark, compact, onApplied }
         </span>
         <div className="min-w-0">
           <div className="text-[14px] font-semibold leading-snug">{adj.title}</div>
-          {!compact && <div className={cn('mt-0.5 text-[12.5px] leading-snug', dark ? 'text-white/60' : 'text-muted')}>{adj.reason}</div>}
+          {!compact && <div className={cn('mt-0.5 text-[12.5px] leading-snug', dark ? 'text-fg/60' : 'text-muted')}>{adj.reason}</div>}
         </div>
       </div>
       <div className="flex flex-wrap gap-2 pl-8">
@@ -48,11 +48,11 @@ export function LiveAdjustBanner({ sessionId, se, ex, dark, compact, onApplied }
           </button>
         )}
         {adj.endOption && (
-          <button onClick={endHere} className={cn('h-9 rounded-full px-4 text-[13px] font-semibold', dark ? 'bg-white/10 text-white' : 'bg-fg/[0.08]')}>
+          <button onClick={endHere} className={cn('h-9 rounded-full px-4 text-[13px] font-semibold', dark ? 'bg-fg/10 text-fg' : 'bg-fg/[0.08]')}>
             Übung beenden
           </button>
         )}
-        <button onClick={dismiss} className={cn('h-9 rounded-full px-3 text-[13px] font-medium', dark ? 'text-white/60' : 'text-muted')}>
+        <button onClick={dismiss} className={cn('h-9 rounded-full px-3 text-[13px] font-medium', dark ? 'text-fg/60' : 'text-muted')}>
           Bei {fmtNum(adj.from)} kg bleiben
         </button>
       </div>
