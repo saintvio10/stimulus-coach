@@ -85,6 +85,20 @@ const firstFuture = (d: AppData) => buildPlan(d, now).sessions.find((s) => !s.re
   const ski = addDays(day, 1);
   ok(!plan.sessions.some((y) => y.date === ski && !y.rest) && plan.restDays.some((r) => r.date === ski && r.kind === 'sport'), 'Skitag selbst: kein Studio-Training, als Sporttag erklärt');
 }
+// 5b) mehrtägig (Skifahren an zwei Tagen hintereinander): an beiden Tagen kein Studio, Vortag schont die Beine
+{
+  const d = base();
+  const day = addDays(today, 6);
+  d.activities = [
+    { id: 'ski1', date: day, type: 'ski', minutes: 240, intensity: 'medium', planned: true },
+    { id: 'ski2', date: addDays(day, 1), type: 'ski', minutes: 240, intensity: 'medium', planned: true },
+  ];
+  const plan = buildPlan(d, now);
+  ok(![day, addDays(day, 1)].some((x) => plan.sessions.some((y) => y.date === x && !y.rest)), 'beide Skitage ohne Studio-Training');
+  ok([day, addDays(day, 1)].every((x) => plan.restDays.some((r) => r.date === x && r.kind === 'sport')), 'beide als „Skifahren (geplant)“ erklärt');
+  const pre = plan.sessions.find((y) => y.date === addDays(day, -1) && !y.rest);
+  ok(!pre || pre.decisions.filter((q) => q.muscle === 'quads').every((q) => q.sets <= 1), `Vortag: höchstens 1 Satz Quads (${pre ? pre.label : 'kein Training'})`);
+}
 // 6) Geplantes zählt nicht als absolviert
 {
   const d = base();

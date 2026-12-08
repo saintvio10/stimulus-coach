@@ -21,6 +21,10 @@ export function ActivitySheet({ open, onClose, date: initialDate }: { open: bool
   const toast = useToast((t) => t.show);
   const [type, setType] = useState<ActivityType>('walk');
   const [date, setDate] = useState(initialDate ?? dateKey());
+  // mehrtägig (z. B. Skifahren Sa + So): ein Eintrag pro Tag
+  const [until, setUntil] = useState('');
+  const lastDay = until && until > date ? until : date;
+  const nDays = Math.round((parseKey(lastDay).getTime() - parseKey(date).getTime()) / DAY) + 1;
   const [minutes, setMinutes] = useState<string>('');
   const [steps, setSteps] = useState('');
   const [km, setKm] = useState('');
@@ -46,8 +50,13 @@ export function ActivitySheet({ open, onClose, date: initialDate }: { open: bool
           onClick={() => {
             if (!draft.minutes && !draft.steps && !draft.km) return toast('Bitte Dauer, Schritte oder km angeben');
             const planned = date > dateKey();
-            s.addActivity({ date, type, minutes: draft.minutes, steps: draft.steps, km: draft.km, intensity, ...(planned ? { planned: true } : {}) });
-            toast(planned ? `${t.label} geplant – der Plan schont die betroffenen Muskeln davor` : `${t.label} gespeichert – Regeneration & Plan aktualisiert`);
+            for (let i = 0; i < Math.min(nDays, 21); i++) {
+              const d = addDays(date, i);
+              s.addActivity({ date: d, type, minutes: draft.minutes, steps: draft.steps, km: draft.km, intensity, ...(d > dateKey() ? { planned: true } : {}) });
+            }
+            const range = nDays > 1 ? ` (${nDays} Tage)` : '';
+            toast(planned ? `${t.label}${range} vorgemerkt – kein Studio-Training an diesen Tagen, Beine davor geschont` : `${t.label}${range} gespeichert – Regeneration & Plan aktualisiert`);
+            setUntil('');
             setMinutes('');
             setSteps('');
             setKm('');
@@ -94,6 +103,18 @@ export function ActivitySheet({ open, onClose, date: initialDate }: { open: bool
               className="h-8 rounded-full border border-line/10 bg-raised px-3 text-[13px] text-fg"
             />
           </div>
+          <label className="mt-2 flex items-center gap-2 text-[12.5px] text-muted">
+            Bis (mehrere Tage)
+            <input
+              type="date"
+              aria-label="Bis Datum"
+              min={date}
+              value={until}
+              onChange={(e) => setUntil(e.target.value)}
+              className="h-8 rounded-full border border-line/10 bg-raised px-3 text-[13px] text-fg"
+            />
+            {nDays > 1 && <span className="font-medium text-fg">{nDays} Tage</span>}
+          </label>
           {date > dateKey() && (
             <p className="mt-2 rounded-xl bg-accent/10 px-3 py-2 text-[12px]" data-testid="act-planned-note">
               Geplant: zählt für die Planung (z. B. am Vortag weniger Beine), aber nicht als absolviert. Nach dem Termin fragt die App kurz, ob er stattgefunden hat.
@@ -101,7 +122,7 @@ export function ActivitySheet({ open, onClose, date: initialDate }: { open: bool
           )}
         </div>
         <div className="grid grid-cols-3 gap-2">
-          <Field label="Dauer (min)">
+          <Field label={nDays > 1 ? 'Dauer pro Tag (min)' : 'Dauer (min)'}>
             <Input id="act-min" inputMode="numeric" placeholder="z. B. 120" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
           </Field>
           {t.usesSteps && (

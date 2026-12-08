@@ -5,7 +5,7 @@ import { useToast } from '../lib/hooks';
 import type { Trip, TripGear } from '../lib/types';
 import { INTENSITY, activityLabel } from '../engine/activities';
 import { TRIP_GEAR, pendingConfirm, tripRange } from '../engine/trips';
-import { addDays, cn, dateKey, relDayLabel } from '../lib/utils';
+import { addDays, cn, dateKey, fmtShortDay, relDayLabel } from '../lib/utils';
 import { Button, Field, Input, Sheet } from './ui';
 import { ActivitySheet } from './Extras';
 
@@ -130,13 +130,22 @@ export function ConfirmPlanned({ className }: { className?: string }) {
 }
 
 /** Übersicht im Kalender: kommende Reisen und geplante Sporttermine, mit schnellem Anlegen */
-export function UpcomingPlans() {
+export function UpcomingPlans({ hideEmpty }: { hideEmpty?: boolean } = {}) {
   const s = useStore();
   const today = dateKey();
   const [tripOpen, setTripOpen] = useState<Trip | 'new' | null>(null);
   const [actOpen, setActOpen] = useState(false);
   const trips = (s.trips ?? []).filter((t) => t.to >= today);
-  const planned = (s.activities ?? []).filter((a) => a.planned && a.date > today);
+  // aufeinanderfolgende gleiche Termine (z. B. Skifahren Do + Fr) als eine Zeile
+  const planned = (s.activities ?? []).filter((a) => a.planned && a.date > today).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const groups: (typeof planned)[] = [];
+  for (const a of planned) {
+    const g = groups[groups.length - 1];
+    const last = g?.[g.length - 1];
+    if (last && last.type === a.type && addDays(last.date, 1) === a.date) g.push(a);
+    else groups.push([a]);
+  }
+  if (hideEmpty && !trips.length && !planned.length) return null;
   return (
     <section className="card flex flex-col gap-3 p-4" data-testid="upcoming-plans">
       <div className="flex items-center justify-between gap-2">
@@ -156,17 +165,22 @@ export function UpcomingPlans() {
           </span>
         </button>
       ))}
-      {planned.map((a) => (
-        <div key={a.id} className="flex items-center gap-3 rounded-2xl border border-dashed border-line/20 px-3 py-2">
-          <span className="min-w-0 flex-1 text-[13px]">
-            <span className="text-muted">{relDayLabel(a.date).split(',')[0]}: </span>
-            {activityLabel(a)} <span className="text-muted">· {INTENSITY[a.intensity].label} · geplant</span>
-          </span>
-          <button aria-label="Termin löschen" onClick={() => s.removeActivity(a.id)} className="grid h-7 w-7 place-items-center rounded-full text-muted hover:text-fg">
-            <Trash2 size={13} />
-          </button>
-        </div>
-      ))}
+      {groups.map((g) => {
+        const a = g[0];
+        const when = g.length > 1 ? `${fmtShortDay(a.date)} – ${fmtShortDay(g[g.length - 1].date)}` : fmtShortDay(a.date);
+        return (
+          <div key={a.id} className="flex items-center gap-3 rounded-2xl border border-dashed border-line/20 px-3 py-2" data-testid="planned-activity">
+            <span className="min-w-0 flex-1 text-[13px]">
+              <span className="text-muted">{when}: </span>
+              {activityLabel(a)}
+              {g.length > 1 ? ' pro Tag' : ''} <span className="text-muted">· {INTENSITY[a.intensity].label} · vorgemerkt</span>
+            </span>
+            <button aria-label="Termin löschen" onClick={() => g.forEach((x) => s.removeActivity(x.id))} className="grid h-7 w-7 place-items-center rounded-full text-muted hover:text-fg">
+              <Trash2 size={13} />
+            </button>
+          </div>
+        );
+      })}
       <div className="grid grid-cols-2 gap-2">
         <Button variant="secondary" size="sm" onClick={() => setTripOpen('new')}>
           <Plane size={14} /> Reise

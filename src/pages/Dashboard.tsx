@@ -22,7 +22,7 @@ import { StreakCard } from '../components/StreakCard';
 import { ScrubChart } from '../components/ScrubChart';
 import { QuestCard } from '../components/QuestCard';
 import { WrappedCard } from '../components/Wrapped';
-import { ConfirmPlanned } from '../components/Plans';
+import { ConfirmPlanned, UpcomingPlans } from '../components/Plans';
 
 export default function Dashboard() {
   const s = useStore();
@@ -71,6 +71,7 @@ export default function Dashboard() {
       <SwipeDays plan={plan} day={day} onDay={setDay} />
       <WrappedCard placement="top" />
       <ConfirmPlanned />
+      <UpcomingPlans hideEmpty />
       <StreakCard />
       <QuestCard />
       <RecentWorkouts />
