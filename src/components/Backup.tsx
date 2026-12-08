@@ -41,7 +41,7 @@ export function BackupReminder() {
   const { due, days, unsaved } = backupDue({ sessions, settings });
   if (!due) return null;
   return (
-    <div className="flex flex-col gap-3 rounded-3xl bg-raised p-4 ring-1 ring-rec-yellow/25">
+    <div className="flex flex-col gap-2.5 rounded-3xl bg-raised p-3.5 ring-1 ring-rec-yellow/25">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rec-yellow/15 text-rec-yellow">
           <ShieldCheck size={19} />
@@ -49,8 +49,7 @@ export function BackupReminder() {
         <div className="min-w-0">
           <div className="text-[15px] font-semibold">Sicherung fällig</div>
           <div className="text-[12.5px] leading-snug text-muted">
-            {days == null ? 'Noch nie gesichert' : `Letzte Sicherung vor ${days} Tagen`} · {unsaved} {unsaved === 1 ? 'Training' : 'Trainings'} nur auf diesem Gerät. iOS kann Daten von Web-Apps löschen – speichere die
-            Datei in „Dateien“ bzw. iCloud Drive.
+            {days == null ? 'Noch nie gesichert' : `Letzte vor ${days} Tagen`} · {unsaved} {unsaved === 1 ? 'Training' : 'Trainings'} nur auf diesem Gerät
           </div>
         </div>
       </div>

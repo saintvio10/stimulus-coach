@@ -1165,13 +1165,16 @@ export function UpcomingDays({ plan }: { plan: Plan }) {
 }
 
 /** Wochenbilanz je Muskel: erledigt (rollierende 7 Tage) + geplant (nächste Tage) vs. persönliches Wochenziel */
-export function WeeklyNeed({ plan }: { plan: Plan }) {
+export function WeeklyNeed({ plan, compact }: { plan: Plan; compact?: boolean }) {
   const s = useStore();
   const data = s as unknown as AppData;
   const { states } = useMuscleStates();
   const [open, setOpen] = useState<MuscleId | null>(null);
   // Tipp auf die Figur → Kurzinfo mit „Jetzt trainieren“; Tipp auf die Liste → Details aufklappen
   const [quick, setQuick] = useState<MuscleId | null>(null);
+  // kompakt (Wochen-Karte der Übersicht): Figur und erreichte Muskeln erst auf Wunsch
+  const [showFig, setShowFig] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const spw = plan.spw; // gemeinsames Wochenziel für alle Ansichten
   const today = dateKey();
   const rows = s.profile.priorities
@@ -1196,6 +1199,57 @@ export function WeeklyNeed({ plan }: { plan: Plan }) {
   const fills = Object.fromEntries(rows.map((r) => [r.m.id, fill(r.target ? r.done / r.target : 0)]).filter(([, c]) => c)) as Partial<Record<MuscleId, string>>;
   const totDone = rows.reduce((a, r) => a + (MUSCLE[r.m.id].indirectOnly ? 0 : states[r.m.id].direct7), 0);
   const totPlanned = plan.sessions.reduce((a, p) => a + p.exercises.reduce((b, e) => b + e.sets, 0), 0);
+  const order = { gap: 0, covered: 1, reached: 2 } as const;
+  const shownRows = compact && !showAll ? [...rows].sort((a, b) => order[a.status] - order[b.status]).filter((r) => r.status !== 'reached').slice(0, 5) : rows;
+  if (compact)
+    return (
+      <div className="flex flex-col gap-2" data-testid="week-goal">
+        <div className="tnum flex items-baseline justify-between text-[12.5px] text-muted">
+          <span>
+            <b className="text-rec-green">{reached}</b> erreicht · <b className="text-accent">{covered}</b> geplant · <b className="text-fg">{rows.length - reached - covered}</b> offen
+          </span>
+          <span>
+            {fmtNum(totDone, 0)} Sätze + {fmtNum(totPlanned, 0)} geplant
+          </span>
+        </div>
+        {shownRows.length === 0 && <p className="rounded-xl bg-rec-green/10 px-3 py-2 text-[13px] text-rec-green">Alle Muskeln im Wochenziel ✓</p>}
+        {shownRows.map((r) => {
+          const max = Math.max(r.target, r.done + r.planned) || 1;
+          const pct = (x: number) => `${(Math.min(x, max) / max) * 100}%`;
+          return (
+            <div key={r.m.id} className="flex flex-col gap-1">
+              <div className="flex items-baseline justify-between gap-2 text-[13px]">
+                <span className="font-medium">{r.m.label}</span>
+                <span className={cn('tnum text-[11.5px]', r.status === 'reached' ? 'text-rec-green' : r.status === 'covered' ? 'text-accent' : 'text-muted')}>
+                  {r.status === 'reached' ? 'erreicht ✓' : r.status === 'covered' ? `geplant: ${r.days.map((d) => dayLbl(d.date)).join(', ')}` : `fehlen ~${fmtNum(Math.ceil(r.gap))} Sätze`}
+                </span>
+              </div>
+              <div className="relative flex h-2 w-full overflow-hidden rounded-full bg-raised">
+                <span className="h-full bg-rec-green" style={{ width: pct(r.done) }} />
+                <span className="h-full bg-accent/70" style={{ width: pct(Math.min(r.planned, Math.max(0, max - r.done))) }} />
+                <span className="absolute inset-y-0 w-0.5 bg-fg/60" style={{ left: `calc(${(r.target / max) * 100}% - 1px)` }} />
+              </div>
+            </div>
+          );
+        })}
+        <div className="flex gap-2 pt-1">
+          <button onClick={() => setShowAll(!showAll)} className="h-8 rounded-full bg-raised px-3 text-[12.5px] font-medium text-muted">
+            {showAll ? 'Nur offene' : `Alle ${rows.length} Muskeln`}
+          </button>
+          <button onClick={() => setShowFig(!showFig)} className="h-8 rounded-full bg-raised px-3 text-[12.5px] font-medium text-muted">
+            {showFig ? 'Figur ausblenden' : 'Figur zeigen'}
+          </button>
+        </div>
+        {showFig && (
+          <>
+            <FigureFrame>
+              <MuscleFigure fills={fills} selected={quick ?? undefined} onSelect={(m) => setQuick(m)} className="w-full" />
+            </FigureFrame>
+            <MuscleQuick muscle={quick} onClose={() => setQuick(null)} />
+          </>
+        )}
+      </div>
+    );
   return (
     <section>
       <div className="mb-1 flex items-baseline justify-between">

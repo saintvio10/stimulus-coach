@@ -19,7 +19,7 @@ export function streakStatus(i: StreakInfo, today = dateKey()): { text: string; 
 }
 
 /** Wochen-Serie auf der Übersicht: Serie, Fortschritt dieser Woche, Joker */
-export function StreakCard() {
+export function StreakCard({ bare }: { bare?: boolean } = {}) {
   const sessions = useStore((s) => s.sessions);
   const goal = useStore((s) => s.settings.sessionsPerWeek);
   const [open, setOpen] = useState(false);
@@ -30,7 +30,7 @@ export function StreakCard() {
   const savedLastWeek = i.lastSaved === addDays(startOfWeek(today), -7);
   const pips = Math.max(i.goal, i.thisWeek);
   return (
-    <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="card flex flex-col gap-3 p-4 text-left transition active:scale-[0.99]">
+    <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn('flex flex-col gap-3 text-left transition active:scale-[0.99]', !bare && 'card p-4')}>
       <div className="flex items-center gap-3.5">
         <div
           className={cn(

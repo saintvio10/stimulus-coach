@@ -199,7 +199,7 @@ export function ConfirmPlanned({ className }: { className?: string }) {
 }
 
 /** Übersicht im Kalender: kommende Reisen und geplante Sporttermine, mit schnellem Anlegen */
-export function UpcomingPlans({ hideEmpty }: { hideEmpty?: boolean } = {}) {
+export function UpcomingPlans({ hideEmpty, bare }: { hideEmpty?: boolean; bare?: boolean } = {}) {
   const s = useStore();
   const today = dateKey();
   const [tripOpen, setTripOpen] = useState<Trip | 'new' | null>(null);
@@ -216,10 +216,12 @@ export function UpcomingPlans({ hideEmpty }: { hideEmpty?: boolean } = {}) {
   }
   if (hideEmpty && !trips.length && !planned.length) return null;
   return (
-    <section className="card flex flex-col gap-3 p-4" data-testid="upcoming-plans">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[15px] font-semibold">Reisen & Sporttermine</span>
-      </div>
+    <section className={cn('flex flex-col gap-3', !bare && 'card p-4')} data-testid="upcoming-plans">
+      {!bare && (
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[15px] font-semibold">Reisen & Sporttermine</span>
+        </div>
+      )}
       {!trips.length && !planned.length && <p className="text-[12.5px] text-muted">Plane voraus: Unterwegs passt der Plan die Übungen an, vor einem Skitag werden die Beine geschont.</p>}
       {trips.map((t) => (
         <button key={t.id} onClick={() => setTripOpen(t)} className="flex items-center gap-3 rounded-2xl bg-raised px-3 py-2.5 text-left">

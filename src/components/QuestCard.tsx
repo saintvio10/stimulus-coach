@@ -28,7 +28,7 @@ function writeSeen(week: string, ids: string[]) {
 }
 
 /** Wochen-Aufgaben auf der Übersicht – neu erledigte Aufgaben leuchten einmal grün auf */
-export function QuestCard() {
+export function QuestCard({ bare }: { bare?: boolean } = {}) {
   const s = useStore();
   const plan = usePlan();
   const today = dateKey();
@@ -65,6 +65,14 @@ export function QuestCard() {
     return () => clearTimeout(t);
   }, [quests, week]);
   if (!s.sessions.some((x) => x.status === 'done')) return null;
+  if (bare)
+    return (
+      <ul className="flex flex-col gap-2" data-testid="quests">
+        {quests.map((q) => (
+          <QuestRow key={q.id} q={q} fresh={fresh.includes(q.id)} />
+        ))}
+      </ul>
+    );
   const done = quests.filter((q) => q.done).length;
   const all = done === quests.length;
   const daysLeft = Math.max(0, Math.round((Date.parse(addDays(week, 6)) - Date.parse(today)) / 864e5)) + 1;
