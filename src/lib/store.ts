@@ -1,3 +1,4 @@
+import { applyCalorieChange, autoCalorieChange } from '../engine/stats';
 import { create } from 'zustand';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { produce } from 'immer';
@@ -603,8 +604,10 @@ export const useStore = create<Store>()(
         },
         runAdaptation: () => {
           const { map } = computeVolumeAdjust(get() as unknown as AppData);
+          const kc = autoCalorieChange(get() as unknown as AppData);
           mutate((d) => {
             d.volumeAdjust = map;
+            if (kc) applyCalorieChange(d, kc.delta, kc.reason, true);
           });
         },
         discardSession: (sid) =>

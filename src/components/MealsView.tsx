@@ -3,9 +3,9 @@ import { ArrowRight, Camera, Info, Minus, Pencil, Plus, ScanBarcode, Search, Tra
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
 import type { AppData, FoodEntry, MealId, MealSplitId } from '../lib/types';
-import { calorieAdvice, startingCalories } from '../engine/stats';
+import { applyCalorieChange, calorieAdvice, startingCalories } from '../engine/stats';
 import { cn, dateKey, fmtNum } from '../lib/utils';
-import { Button, Card, Field, Input, Ring, Sheet } from './ui';
+import { Button, Card, Field, Input, Ring, Sheet, Switch } from './ui';
 import { BarcodeSheet, FoodSearchSheet, FoodThumb, PhotoSheet } from './FoodAdd';
 import { MEALS, MEAL_SPLITS, QUICK_FOODS, dayTargets, frequentFoods, proteinIdeas, groupByMeal, mealByTime, mealSplitOf, mealTargets, proteinPerMealMin, sumEntries, type DayTargets, type MealTarget } from '../engine/meals';
 
@@ -424,11 +424,7 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
   const isRec = kcal === recKcal && protein === recProtein;
   const save = () => {
     s.mutate((d) => {
-      if (kcal !== mid) {
-        d.settings.targets.kcalMin = Math.round(kcal - width / 2);
-        d.settings.targets.kcalMax = Math.round(kcal + width / 2);
-        d.settings.kcalChangedOn = dateKey();
-      }
+      if (kcal !== mid) applyCalorieChange(d as unknown as AppData, kcal - mid, 'selbst eingestellt', false);
       d.settings.targets.protein = protein;
     });
     toast('Ziel gespeichert');
@@ -510,6 +506,16 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
             </p>
           )}
         </div>
+
+        <label className="flex items-start gap-3 rounded-2xl bg-raised px-3.5 py-3" data-testid="kcal-auto">
+          <div className="min-w-0 flex-1">
+            <div className="text-[13.5px] font-semibold">Automatisch anpassen</div>
+            <div className="text-[11.5px] leading-relaxed text-muted">
+              Alle 2 Wochen prüft die App deinen Gewichtsverlauf: Nimmst du langsamer zu als geplant, steigen die Kalorien um 100–250 kcal, bei zu schneller Zunahme sinken sie. Du siehst jede Änderung und kannst sie rückgängig machen.
+            </div>
+          </div>
+          <Switch id="kcal-auto" checked={s.settings.kcalAuto !== false} onChange={(v) => s.mutate((d) => void (d.settings.kcalAuto = v))} label="Automatisch anpassen" />
+        </label>
 
         <div>
           <div className="label mb-1.5">Eiweiß pro Tag</div>
@@ -606,5 +612,43 @@ export function ProteinNudge({ day, eaten, targets }: { day: string; eaten: Retu
         </ul>
       )}
     </Card>
+  );
+}
+
+/** Hinweis nach einer automatischen Kalorienänderung (10 Tage sichtbar) – mit Rückgängig */
+export function AutoKcalNotice() {
+  const s = useStore();
+  const toast = useToast((t) => t.show);
+  const log = s.settings.kcalLog ?? [];
+  const last = log[log.length - 1];
+  if (!last?.auto) return null;
+  const age = Math.round((new Date(dateKey()).getTime() - new Date(last.date).getTime()) / 86400000);
+  if (age > 10) return null;
+  const up = last.to > last.from;
+  return (
+    <div className="mb-3 rounded-xl bg-accent/10 px-3 py-2.5 text-[12.5px]" data-testid="auto-kcal-notice">
+      <div className="font-semibold">
+        Automatisch angepasst: {fmtK(last.from)} → {fmtK(last.to)} kcal ({up ? '+' : '−'}
+        {Math.abs(last.to - last.from)})
+      </div>
+      <div className="text-muted">
+        {last.reason} · {age === 0 ? 'heute' : age === 1 ? 'gestern' : `vor ${age} Tagen`}
+      </div>
+      <button
+        className="mt-1 text-[12px] font-medium text-accent"
+        onClick={() => {
+          s.mutate((d) => {
+            const diff = last.from - last.to;
+            d.settings.targets.kcalMin += diff;
+            d.settings.targets.kcalMax += diff;
+            // Zeitpunkt bleibt: die nächste automatische Prüfung kommt erst in 14 Tagen
+            d.settings.kcalLog = [...(d.settings.kcalLog ?? []).slice(0, -1), { ...last, auto: false, reason: `${last.reason} (rückgängig gemacht)`, to: last.from }];
+          });
+          toast('Änderung rückgängig gemacht');
+        }}
+      >
+        Rückgängig
+      </button>
+    </div>
   );
 }

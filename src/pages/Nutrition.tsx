@@ -4,7 +4,8 @@ import { ChevronLeft, ChevronRight, Pill, TrendingDown, TrendingUp, Minus } from
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
 import { Button, Card, Input, PageHeader, Ring, SectionTitle, Switch } from '../components/ui';
-import { calorieAdvice, startingCalories } from '../engine/stats';
+import { applyCalorieChange, calorieAdvice, startingCalories } from '../engine/stats';
+import { AutoKcalNotice } from '../components/MealsView';
 import type { AppData } from '../lib/types';
 import { addDays, cn, dateKey, fmtDate, fmtNum, relDayLabel } from '../lib/utils';
 import { ChartTooltip, axisProps } from './Progress';
@@ -93,7 +94,16 @@ export default function NutritionPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-4">
           <Card className={cn(advice.status === 'low' && 'border-rec-yellow/25', advice.status === 'high' && 'border-rec-orange/25', advice.status === 'ok' && 'border-rec-green/25')}>
-            <SectionTitle>Kalorienanpassung</SectionTitle>
+            <SectionTitle
+              action={
+                <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', s.settings.kcalAuto === false ? 'bg-raised text-muted' : 'bg-accent/15 text-accent')}>
+                  {s.settings.kcalAuto === false ? 'manuell' : 'automatisch'}
+                </span>
+              }
+            >
+              Kalorienanpassung
+            </SectionTitle>
+            <AutoKcalNotice />
             <div className="flex items-start gap-3">
               <div
                 className={cn(
@@ -133,11 +143,7 @@ export default function NutritionPage() {
                     <button
                       className="ml-1 text-accent underline-offset-2 hover:underline"
                       onClick={() => {
-                        s.mutate((d) => {
-                          d.settings.targets.kcalMin += advice.delta;
-                          d.settings.targets.kcalMax += advice.delta;
-                          d.settings.kcalChangedOn = dateKey();
-                        });
+                        s.mutate((d) => applyCalorieChange(d as unknown as AppData, advice.delta, advice.title, false));
                         toast('Kalorienziel angepasst');
                       }}
                     >

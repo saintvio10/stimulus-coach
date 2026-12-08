@@ -357,3 +357,25 @@ export function startingCalories(data: AppData, today = dateKey()) {
   const rec = Math.round((maintenance * (1 + surplusPct)) / 50) * 50;
   return { weight, perWeek, pal, maintenance, surplusPct, rec, basis: mifflin ? ('mifflin' as const) : ('weight' as const) };
 }
+
+/**
+ * Automatische Kalorienanpassung: dieselbe Regel wie die Empfehlung (Gewichtstrend vs. Aufbau-Korridor, ≥ 6 Messungen über
+ * ≥ 14 Tage, frühestens 14 Tage nach der letzten Änderung, Schritte 100–250 kcal) – nur ohne Knopfdruck.
+ * Nimmst du langsamer zu als geplant (der Bedarf steigt mit dem Gewicht), geht das Ziel hoch; zu schnell → runter.
+ * Mit Beispieldaten nie (die sind nicht deine).
+ */
+export function autoCalorieChange(data: AppData, today = dateKey()): { delta: number; reason: string } | null {
+  if (data.settings.kcalAuto === false) return null;
+  if ((data.body ?? []).some((b) => b.demo)) return null;
+  const a = calorieAdvice(data, today);
+  if ((a.status !== 'low' && a.status !== 'high') || !a.delta) return null;
+  return { delta: a.delta, reason: a.title };
+}
+
+export function applyCalorieChange(d: AppData, delta: number, reason: string, auto: boolean, today = dateKey()) {
+  const from = Math.round((d.settings.targets.kcalMin + d.settings.targets.kcalMax) / 2);
+  d.settings.targets.kcalMin += delta;
+  d.settings.targets.kcalMax += delta;
+  d.settings.kcalChangedOn = today;
+  d.settings.kcalLog = [...(d.settings.kcalLog ?? []), { date: today, from, to: from + delta, reason, auto }].slice(-20);
+}

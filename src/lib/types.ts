@@ -403,6 +403,10 @@ export interface Settings {
   backupSnoozeUntil?: number;
   /** Datum der letzten übernommenen Kalorienanpassung (Mindestabstand, Bewertung nur mit Messungen danach) */
   kcalChangedOn?: string;
+  /** Kalorienziel automatisch aus dem Gewichtstrend nachstellen (fehlt = an) */
+  kcalAuto?: boolean;
+  /** letzte Änderungen am Kalorienziel (Mitte des Korridors), neueste zuletzt */
+  kcalLog?: { date: string; from: number; to: number; reason: string; auto: boolean }[];
   targets: { kcalMin: number; kcalMax: number; protein: number; creatine: number; sleepMin: number; sleepMax: number };
   /** Aufteilung der Kalorien auf die Mahlzeiten (fehlt = ausgewogen) */
   mealSplit?: MealSplitId;
