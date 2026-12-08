@@ -30,6 +30,7 @@ ok(bal.map((m) => m.kcal).join('/') === '750/1050/900/300', `ausgewogen bei 3000
 ok(mealTargets(t, 'noBreakfast')[0].kcal === 0, 'ohne Frühstück → Frühstück 0 kcal');
 
 const at = (h: number, m = 0) => new Date(2026, 11, 8, h, m);
+ok(mealByTime(at(11, 15)) === 'breakfast' && mealByTime(at(11, 30)) === 'lunch', 'Frühstück bis 11:30, ab dann Mittag');
 ok(mealByTime(at(7)) === 'breakfast' && mealByTime(at(12, 30)) === 'lunch' && mealByTime(at(16)) === 'snack' && mealByTime(at(19)) === 'dinner' && mealByTime(at(23)) === 'snack', 'Uhrzeit → Mahlzeit (7 Frühstück, 12:30 Mittag, 16 Snack, 19 Abend, 23 Snack)');
 
 const e = (meal: FoodEntry['meal'], kcal: number, protein: number, extra: Partial<FoodEntry> = {}): FoodEntry => ({ id: Math.random().toString(36), name: 'x', kcal, protein, meal, ...extra });

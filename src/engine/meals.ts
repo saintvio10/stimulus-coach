@@ -69,8 +69,8 @@ export const proteinPerMealMin = (weight: number) => Math.round(0.4 * weight);
 /** Mahlzeit nach Uhrzeit – für Einträge ohne gewählte Mahlzeit */
 export function mealByTime(d = new Date()): MealId {
   const h = d.getHours() + d.getMinutes() / 60;
-  if (h >= 4 && h < 10.5) return 'breakfast';
-  if (h >= 11 && h < 14.5) return 'lunch';
+  if (h >= 4 && h < 11.5) return 'breakfast';
+  if (h >= 11.5 && h < 14.5) return 'lunch';
   if (h >= 17.5 && h < 21.5) return 'dinner';
   return 'snack';
 }
