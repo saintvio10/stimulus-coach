@@ -1,4 +1,5 @@
 import { useLocalizeFoodImages } from './lib/foodImages';
+import { useScrollHide, useScrollHideListener } from './lib/scrollHide';
 import { CalendarDays, Dumbbell, Gauge, LayoutGrid, LineChart, UserRound, Utensils } from 'lucide-react';
 import { useStore } from './lib/store';
 import { useCompletion, useFocusNav, useRouter, useSearch, useToast, type Route } from './lib/hooks';
@@ -81,6 +82,8 @@ export default function App() {
   const start = useStartScreen();
   useSupabaseAutoSync();
   useLocalizeFoodImages();
+  useScrollHideListener();
+  const barsHidden = useScrollHide((x) => x.hidden);
   const theme = useTheme();
   useEffect(() => {
     if (hydrated && start.open === null) start.set(shouldAutoOpen(useStore.getState() as unknown as AppData));
@@ -197,7 +200,15 @@ export default function App() {
       </div>
 
       {/* Mobile: schwebende Navigationsleiste */}
-      <nav className={cn('pointer-events-none fixed inset-x-0 bottom-0 flex justify-center pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))] lg:hidden', focusNav ? 'z-[75] animate-fade-up' : 'z-30')}>
+      <nav
+        data-testid="bottom-nav"
+        data-hidden={barsHidden && !focusNav ? 'true' : 'false'}
+        className={cn(
+          'pointer-events-none fixed inset-x-0 bottom-0 flex justify-center pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))] transition-transform duration-300 ease-out lg:hidden',
+          focusNav ? 'z-[75] animate-fade-up' : 'z-30',
+          barsHidden && !focusNav && 'translate-y-[calc(100%+12px)]',
+        )}
+      >
         <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-line/10 bg-surface/80 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl">
           {GROUPS.map((g) => {
             const on = group.id === g.id;

@@ -8,6 +8,7 @@ import { haptic, useSwipeAdjust } from '../lib/gestures';
 import { RestRing } from './RestRing';
 import { cn } from '../lib/utils';
 import { currentExercise } from '../engine/current';
+import { useScrollHide } from '../lib/scrollHide';
 
 let audioCtx: AudioContext | null = null;
 export function unlockAudio() {
@@ -100,6 +101,8 @@ function notify(label: string) {
 
 export function RestTimer() {
   const timer = useStore((s) => s.timer);
+  // Navigation per Scrollen ausgeblendet → Timer rückt nach unten in den frei gewordenen Platz
+  const barsHidden = useScrollHide((x) => x.hidden);
   const settings = useStore((s) => s.settings);
   const stop = useStore((s) => s.stopTimer);
   const adjust = useStore((s) => s.adjustTimer);
@@ -159,7 +162,7 @@ export function RestTimer() {
   const frac = Math.max(0, Math.min(1, left / timer.total));
   if (minimized)
     return (
-      <div className="pointer-events-none fixed bottom-[calc(84px+env(safe-area-inset-bottom,0px))] right-3 z-40 lg:bottom-6" data-testid="rest-mini">
+      <div className={cn('pointer-events-none fixed right-3 z-40 transition-[bottom] duration-300 ease-out lg:bottom-6', barsHidden ? 'bottom-[calc(12px+env(safe-area-inset-bottom,0px))]' : 'bottom-[calc(84px+env(safe-area-inset-bottom,0px))]')} data-testid="rest-mini">
         <div className={cn('pointer-events-auto flex animate-fade-up items-center rounded-full border py-1 pl-1 pr-1 shadow-xl backdrop-blur-xl', done ? 'border-rec-green/40 bg-rec-green/20' : 'border-line/10 bg-raised/90')}>
           <button type="button" onClick={() => setHiddenFor(null)} aria-label="Pausen-Timer wieder einblenden" className="flex items-center gap-2 pr-2">
             <RestRing frac={frac} left={left} done={done} size={34} stroke={3.5}>
@@ -178,7 +181,7 @@ export function RestTimer() {
   // Kompakt: eine Zeile (Ring · Restzeit · was als Nächstes kommt · ±15 s · ausblenden) – nimmt wenig Platz, bleibt sichtbar
   const nextTxt = nextSe && nextEx && nextSet ? `${nextEx.name} · ${bwEx && !nw ? 'KG' : nw != null ? `${fmtNum(nw)} kg` : '– kg'} × ${nextSet.reps ?? nextSe.repMin}${nextEx.unilateral ? ' je Arm' : ''}` : timer.label;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(80px+env(safe-area-inset-bottom,0px))] z-40 flex justify-center px-3 lg:bottom-6 lg:left-64" data-testid="rest-timer">
+    <div className={cn('pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 transition-[bottom] duration-300 ease-out lg:bottom-6 lg:left-64', barsHidden ? 'bottom-[calc(10px+env(safe-area-inset-bottom,0px))]' : 'bottom-[calc(80px+env(safe-area-inset-bottom,0px))]')} data-testid="rest-timer">
       <div
         ref={swipe.ref}
         style={{ touchAction: 'pan-y', transform: swipe.dragX ? `translateX(${swipe.dragX}px)` : undefined }}
