@@ -21,6 +21,7 @@ import { WeekReviewCard } from './WeekReview';
 import { StreakCard } from '../components/StreakCard';
 import { ScrubChart } from '../components/ScrubChart';
 import { QuestCard } from '../components/QuestCard';
+import { WrappedCard } from '../components/Wrapped';
 
 export default function Dashboard() {
   const s = useStore();
@@ -67,6 +68,7 @@ export default function Dashboard() {
         <DayPicker plan={plan} selected={day} onSelect={setDay} />
       </div>
       <SwipeDays plan={plan} day={day} onDay={setDay} />
+      <WrappedCard placement="top" />
       <StreakCard />
       <QuestCard />
       <RecentWorkouts />
@@ -81,6 +83,7 @@ export default function Dashboard() {
         }}
       />
       <WeekReviewCard onOpen={() => go('rueckblick')} />
+      <WrappedCard placement="bottom" />
       <QuickStart />
 
       {/* Kennzahlen */}

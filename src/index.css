@@ -98,3 +98,29 @@ input[type=number] { -moz-appearance: textfield; }
   background: linear-gradient(135deg, #fbe7a6 0%, #e6b85a 40%, #c99532 70%, #f3d27e 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
+
+/* Rückblick (Story) */
+@keyframes wr-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.wr-in { animation: wr-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes wr-pop {
+  0% { opacity: 0; transform: scale(0.55); }
+  60% { opacity: 1; transform: scale(1.07); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.wr-pop { animation: wr-pop 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes wr-float {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(24px, -34px) scale(1.18); }
+}
+.wr-blob { animation: wr-float 9s ease-in-out infinite; }
+@keyframes wr-fill { from { width: 0; } to { width: 100%; } }
+.wr-fill { animation-name: wr-fill; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes wr-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.wr-grow { transform-origin: left; animation: wr-grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .wr-in, .wr-pop, .wr-grow { animation-duration: 0.01s; }
+  .wr-blob { animation: none; }
+}
