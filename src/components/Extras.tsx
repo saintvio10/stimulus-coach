@@ -5,7 +5,7 @@ import { Plus, Scale, Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
 import type { Activity, AppData } from '../lib/types';
-import { ACTIVITY_TYPES, INTENSITY, activityLabel, activityMinutes, activityMuscles, type ActivityType } from '../engine/activities';
+import { ACTIVITY_TYPES, INTENSITY, TYPICAL_MINUTES, activityLabel, activityMinutes, activityMuscles, type ActivityType } from '../engine/activities';
 import { weightTrend } from '../engine/stats';
 import { MUSCLE } from '../lib/muscles';
 import { addDays, cn, dateKey, fmtDate, fmtNum, parseKey, relDayLabel, DAY } from '../lib/utils';
@@ -48,7 +48,8 @@ export function ActivitySheet({ open, onClose, date: initialDate }: { open: bool
           size="lg"
           className="w-full"
           onClick={() => {
-            if (!draft.minutes && !draft.steps && !draft.km) return toast('Bitte Dauer, Schritte oder km angeben');
+            // vorgemerkte Termine dürfen ohne Dauer gespeichert werden (typische Dauer wird angenommen)
+            if (!draft.minutes && !draft.steps && !draft.km && date <= dateKey()) return toast('Bitte Dauer, Schritte oder km angeben');
             const planned = date > dateKey();
             for (let i = 0; i < Math.min(nDays, 21); i++) {
               const d = addDays(date, i);
@@ -117,7 +118,8 @@ export function ActivitySheet({ open, onClose, date: initialDate }: { open: bool
           </label>
           {date > dateKey() && (
             <p className="mt-2 rounded-xl bg-accent/10 px-3 py-2 text-[12px]" data-testid="act-planned-note">
-              Geplant: zählt für die Planung (z. B. am Vortag weniger Beine), aber nicht als absolviert. Nach dem Termin fragt die App kurz, ob er stattgefunden hat.
+              Vorgemerkt: An diesem Tag plant die App kein Studio-Training und schont die betroffenen Muskeln schon 1–2 Tage vorher. Zählt nicht als absolviert – danach fragt die App kurz, ob er
+              stattgefunden hat. Dauer noch unklar? Einfach leer lassen (die App nimmt ~{Math.round((TYPICAL_MINUTES[type] ?? 60) / 60)} h an).
             </p>
           )}
         </div>

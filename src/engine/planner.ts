@@ -267,13 +267,23 @@ export function buildSession(o: BuildOpts): PlannedSession {
   const carry: Partial<Record<MuscleId, number>> = {};
   for (const e of o.events) if (e.t > windowStart && e.t <= at) carry[e.muscle] = (carry[e.muscle] ?? 0) + e.sets;
   const scores = scoreMuscles(states, tpl.mask, data, at, o.sessionsPerWeek, carry);
-  // Sporttermin am Folgetag (z. B. Skifahren): stark beanspruchte Muskeln heute schonen, damit sie frisch sind
-  const nextDay = addDays(o.date, 1);
-  const upcoming = (data.activities ?? []).filter((a) => a.date === nextDay && activityCounts(a, o.today ?? dateKey()));
-  const preLoad: Partial<Record<MuscleId, number>> = {};
-  for (const a of upcoming) for (const [m, v] of Object.entries(activityMuscles(a)) as [MuscleId, number][]) preLoad[m] = (preLoad[m] ?? 0) + v;
-  const spared = (Object.entries(preLoad) as [MuscleId, number][]).filter(([m, v]) => v >= 1 && scores[m] && !MUSCLE[m].indirectOnly).map(([m]) => m);
+  // Sporttermin in den nächsten 2 Tagen (z. B. Skifahren): stark beanspruchte Muskeln vorher schonen, damit sie frisch sind –
+  // am Vortag kaum, zwei Tage vorher nur moderat (Muskelkater nach hartem Training klingt meist erst nach ~48 h ab)
+  const preFor = (offset: 1 | 2) => {
+    const day = addDays(o.date, offset);
+    const acts = (data.activities ?? []).filter((a) => a.date === day && activityCounts(a, o.today ?? dateKey()));
+    const load: Partial<Record<MuscleId, number>> = {};
+    for (const a of acts) for (const [m, v] of Object.entries(activityMuscles(a)) as [MuscleId, number][]) load[m] = (load[m] ?? 0) + v;
+    const muscles = (Object.entries(load) as [MuscleId, number][]).filter(([m, v]) => v >= (offset === 1 ? 1 : 2) && scores[m] && !MUSCLE[m].indirectOnly).map(([m]) => m);
+    return { acts, muscles };
+  };
+  const pre1 = preFor(1);
+  const pre2 = preFor(2);
+  const upcoming = pre1.acts;
+  const spared = pre1.muscles;
   for (const m of spared) scores[m] = { ...scores[m]!, score: scores[m]!.score * 0.3 };
+  const eased = pre2.muscles.filter((m) => !spared.includes(m));
+  for (const m of eased) scores[m] = { ...scores[m]!, score: scores[m]!.score * 0.6 };
   const readiness = isToday ? readinessScore(data.checkIns[o.date]) : null;
   const radj0 = readinessAdjust(readiness);
   // „Wie war's?“: letzte Einheit als sehr hart bewertet (≤ 48 h) → heute ca. 10 % weniger Volumen (sofern nicht schon mehr reduziert)
@@ -330,14 +340,19 @@ export function buildSession(o: BuildOpts): PlannedSession {
   const sDirect: Record<MuscleId, number> = Object.fromEntries(MUSCLE_IDS.map((m) => [m, 0])) as Record<MuscleId, number>;
 
   /** Satz-Obergrenze pro Muskel und Einheit als harte Grenze für direkte Sätze (Zielmuskel und andere direkt belastete Muskeln) */
+  // vor einem Sporttermin: Vortag keine direkten Sätze für die stark belasteten Muskeln, zwei Tage vorher höchstens 2
+  const preCap: Partial<Record<MuscleId, number>> = {};
+  for (const m of eased) preCap[m] = 2;
+  for (const m of spared) preCap[m] = 0;
+  const capOf = (m: MuscleId) => Math.min(sessionCapOf(m), preCap[m] ?? 99);
   const capRoom = (ex: Exercise) =>
-    Math.min(...(Object.entries(ex.muscles) as [MuscleId, number][]).filter(([m, c]) => c >= 0.75 && !MUSCLE[m].indirectOnly).map(([m]) => sessionCapOf(m) - sDirect[m]), 99);
+    Math.min(...(Object.entries(ex.muscles) as [MuscleId, number][]).filter(([m, c]) => c >= 0.75 && !MUSCLE[m].indirectOnly).map(([m]) => capOf(m) - sDirect[m]), 99);
   const isFull = templateId === 'full';
   // Ganzkörper: Breite vor Tiefe – max. 3 Sätze je Übung, damit Brust, Rücken, Arme und Beine in eine Einheit passen (Modellregel)
   const maxSets = isFull ? 3 : MAX_SETS_PER_EXERCISE;
   const muscleValue = (m: MuscleId, s: number, sd: number) => {
     const sc = scores[m];
-    if (s >= sessionCapOf(m)) return 0;
+    if (s >= capOf(m)) return 0;
     // Ausdrücklich gewählter Schwerpunkt (ohne Gym): kein Auffüllen über das Wochenziel hinaus – die Zeit wird
     // nicht mit einem schon ausreichend trainierten Muskel gefüllt, nur weil er gewählt ist
     if (o.focusMuscles && Math.max(carry[m] ?? 0, states[m].vol7) + s >= sc.target) return 0;
@@ -575,6 +590,10 @@ export function buildSession(o: BuildOpts): PlannedSession {
 
   // Progression & Feinjustierung
   const reasonsPre: string[] = [];
+  if (eased.length)
+    reasonsPre.push(
+      `Übermorgen ${pre2.acts.map((x) => `${ACTIVITY_TYPES[x.type as keyof typeof ACTIVITY_TYPES]?.label ?? x.type}${x.planned ? ' (geplant)' : ''}`).join(', ')}: ${eased.map((m) => MUSCLE[m].short).join(', ')} heute nur moderat, damit du dort nicht mit müden Muskeln startest.`,
+    );
   if (spared.length)
     reasonsPre.push(
       `Morgen ${upcoming.map((x) => `${ACTIVITY_TYPES[x.type as keyof typeof ACTIVITY_TYPES]?.label ?? x.type}${x.planned ? ' (geplant)' : ''}`).join(', ')}: ${spared.map((m) => MUSCLE[m].short).join(', ')} heute bewusst wenig, damit sie dafür frisch sind.`,

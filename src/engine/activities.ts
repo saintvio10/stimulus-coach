@@ -6,6 +6,9 @@ import { activityCounts } from './trips';
 export type ActivityType = 'ski' | 'walk' | 'hike' | 'run' | 'bike' | 'swim' | 'climb' | 'ball' | 'other';
 
 /** Geschätzte Ermüdung pro Stunde bei mittlerer Intensität (in „Satz-Äquivalenten“, nur für die Regeneration) */
+/** typische Dauer, wenn bei einem vorgemerkten Termin noch offen ist, wie lange (min) */
+export const TYPICAL_MINUTES: Record<string, number> = { ski: 300, hike: 240, walk: 60, run: 45, bike: 90, swim: 45, climb: 120, ball: 90, other: 90 };
+
 export const ACTIVITY_TYPES: Record<ActivityType, { label: string; emoji: string; perHour: Partial<Record<MuscleId, number>>; usesSteps?: boolean; usesKm?: boolean }> = {
   ski: { label: 'Skifahren', emoji: '⛷️', perHour: { quads: 2.2, glutes: 1.1, hamstrings: 0.7, calves: 0.7, abs: 0.5 } },
   walk: { label: 'Spazieren', emoji: '🚶', perHour: { calves: 0.5, quads: 0.3, glutes: 0.25, hamstrings: 0.2 }, usesSteps: true, usesKm: true },
@@ -29,7 +32,8 @@ export function activityMinutes(a: Activity): number {
   if (a.minutes && a.minutes > 0) return a.minutes;
   if (a.steps) return a.steps / 100; // ~100 Schritte pro Minute
   if (a.km) return a.km * (a.type === 'bike' ? 3 : a.type === 'run' ? 6 : a.type === 'swim' ? 25 : 12);
-  return 60;
+  // Dauer noch offen (vorgemerkter Termin): typische Dauer annehmen – lieber etwas mehr schonen als zu wenig
+  return TYPICAL_MINUTES[a.type] ?? 60;
 }
 
 export function activityMuscles(a: Activity): Partial<Record<MuscleId, number>> {
@@ -77,5 +81,6 @@ export function activityLabel(a: Activity): string {
   if (a.minutes) parts.push(a.minutes >= 60 ? `${Math.floor(a.minutes / 60)} h ${a.minutes % 60 ? (a.minutes % 60) + ' min' : ''}`.trim() : `${a.minutes} min`);
   if (a.steps) parts.push(`${a.steps.toLocaleString('de-DE')} Schritte`);
   if (a.km) parts.push(`${a.km.toLocaleString('de-DE')} km`);
+  if (!a.minutes && !a.steps && !a.km) parts.push(`Dauer offen (~${Math.round((TYPICAL_MINUTES[a.type] ?? 60) / 60)} h angenommen)`);
   return parts.join(' · ');
 }

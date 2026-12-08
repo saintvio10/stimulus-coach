@@ -99,6 +99,19 @@ const firstFuture = (d: AppData) => buildPlan(d, now).sessions.find((s) => !s.re
   const pre = plan.sessions.find((y) => y.date === addDays(day, -1) && !y.rest);
   ok(!pre || pre.decisions.filter((q) => q.muscle === 'quads').every((q) => q.sets <= 1), `Vortag: höchstens 1 Satz Quads (${pre ? pre.label : 'kein Training'})`);
 }
+// 5c) Skitag ohne bekannte Dauer: typische Dauer angenommen; zwei Tage vorher Beine nur moderat
+{
+  const d = base();
+  const quads = (x: AppData, day: string) => buildPlan(x, now).sessions.find((y) => y.date === day && !y.rest)?.decisions.find((q) => q.muscle === 'quads')?.sets ?? 0;
+  const legDay = buildPlan(d, now).sessions.find((s) => !s.rest && s.date > today && (s.decisions.find((q) => q.muscle === 'quads')?.sets ?? 0) >= 3)!;
+  const before = quads(d, legDay.date);
+  d.activities = [{ id: 'skiOpen', date: addDays(legDay.date, 2), type: 'ski', intensity: 'medium', planned: true }];
+  const s = buildPlan(d, now).sessions.find((y) => y.date === legDay.date && !y.rest);
+  const after = s?.decisions.find((q) => q.muscle === 'quads')?.sets ?? 0;
+  ok(after < before, `zwei Tage vor dem Skitag (Dauer offen): Quads ${before} → ${after} Sätze`);
+  ok(!s || after === 0 || s.reasons.some((r) => r.startsWith('Übermorgen Skifahren (geplant)')), `Begründung: „${s?.reasons.find((r) => r.startsWith('Übermorgen'))?.slice(0, 80) ?? '–'}“`);
+  ok(buildPlan(d, now).restDays.some((r) => r.date === addDays(legDay.date, 2) && r.kind === 'sport'), 'Skitag ohne Dauer zählt trotzdem als Sporttag');
+}
 // 6) Geplantes zählt nicht als absolviert
 {
   const d = base();
