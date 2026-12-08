@@ -101,6 +101,10 @@ console.log('— H. Satzziele passen sich der heutigen Leistung an');
   ok(ga === 12, `nach Gewichtsreduktion auf 25 kg → Ziel ${ga} (umgerechnet ~16, gedeckelt am oberen Ende – mehr hieße: Gewicht zu leicht)`);
 }
 
+{
+  const g = repGoal({ k: 0, w: 180, repMin: 8, repMax: 12, targetRir: 2, today: [], last: { w: 175, r: 12, rir: null }, capacity: e1rm(175, 12, 2) });
+  ok(g === 11, `nach Steigerung 175 → 180 kg: Ziel ${g} (Vorhersage, kein zusätzliches +1)`);
+}
 console.log('— I. Realistischer Wiederholungsabfall');
 {
   const r = [0, 1, 2, 3].map((k) => Math.round(expectedSetReps(15, k)));

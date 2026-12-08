@@ -397,7 +397,8 @@ export function repGoal(o: {
     return Math.max(1, Math.min(g, Math.max(repMax, o.last.r)));
   }
   if (o.capacity && w && w > 0) {
-    const first = predictReps(o.capacity, w, tr) + 1;
+    // +1 Wdh. als Progression nur bei gleichem oder leichterem Gewicht – nach einer Steigerung IST das Gewicht die Progression
+    const first = predictReps(o.capacity, w, tr) + (o.last && w > o.last.w ? 0 : 1);
     return Math.max(1, Math.min(repMax, Math.round(expectedSetReps(first, k))));
   }
   return Math.max(repMin, (o.repTarget ?? Math.round((repMin + repMax) / 2)) - k);

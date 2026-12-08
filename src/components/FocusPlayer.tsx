@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ExerciseVisual } from './ExerciseVisual';
 import { BookOpen, Check, Link2, Minus, Pause, Play, Plus, SkipBack, SkipForward, Unlink2, X } from 'lucide-react';
 import { ExerciseInfoSheet } from './ExerciseInfo';
+import { GoalBanner } from './GoalBanner';
 import { createPortal } from 'react-dom';
 import { useStore } from '../lib/store';
 import type { Session } from '../lib/types';
-import { adviseExercise } from '../engine/progression';
+import { adviseExercise, exposures, repGoal } from '../engine/progression';
 import { ExerciseAnimation } from './ExerciseAnimation';
 import { BodyMap, targetFills } from './BodyMap';
 import { MUSCLE } from '../lib/muscles';
@@ -100,8 +101,15 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
     if (!se) return;
     const lastDone = [...se.sets].reverse().find((x) => x.done);
     setW(cur?.weight ?? lastDone?.weight ?? rec ?? null);
-    setReps(cur?.repsL ?? cur?.reps ?? advice?.repTarget ?? se.repMin);
-    setRepsR(cur?.repsR ?? cur?.reps ?? advice?.repTarget ?? se.repMin);
+    // Vorbelegung = Satzziel (passt sich der heutigen Leistung an); selbst geänderte Werte bleiben
+    const le = ex ? exposures(ex.id, prior)[0]?.sets[setIndex] : undefined;
+    const goal =
+      cur && ex
+        ? repGoal({ k: setIndex, w: cur.weight ?? lastDone?.weight ?? rec ?? null, repMin: se.repMin, repMax: se.repMax, targetRir: se.targetRir, today: se.sets, last: le ? { w: le.weight ?? 0, r: le.reps ?? 0, rir: le.failure ? 0 : le.rir } : null, capacity: advice?.capacity, repTarget: advice?.repTarget })
+        : null;
+    const prefilled = cur?.reps == null || cur.reps === advice?.repTarget;
+    setReps(cur?.repsL ?? (prefilled && goal != null ? goal : cur?.reps) ?? advice?.repTarget ?? se.repMin);
+    setRepsR(cur?.repsR ?? (prefilled && goal != null ? goal : cur?.reps) ?? advice?.repTarget ?? se.repMin);
     const mvDefault = s.settings.defaultMv !== false && !cur?.rirSet;
     setFail(!!cur?.failure || mvDefault);
     setRirRaw(cur?.failure || mvDefault ? 0 : cur?.rir ?? se.targetRir);
@@ -379,6 +387,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
         {/* Satz erfassen */}
         {cur ? (
           <div className="flex flex-col gap-3 rounded-[24px] bg-fg/[0.06] p-4">
+            <GoalBanner ex={ex} se={se} advice={advice} prior={prior} dark />
             {ex.unilateral ? (
               <>
                 <Stepper label={ex.equipment === 'bodyweight' ? 'Zusatzgewicht' : 'Gewicht'} hint={loadHint(ex) || undefined} value={w == null || (ex.equipment === 'bodyweight' && !w) ? (ex.equipment === 'bodyweight' ? 'ohne' : '–') : `${fmtNum(w)} kg`} onMinus={() => stepW(-1)} onPlus={() => stepW(1)} edit={{ value: w, onSet: setW }} />

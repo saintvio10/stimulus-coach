@@ -44,6 +44,7 @@ import { FocusPlayer } from '../components/FocusPlayer';
 import { SwipeRow } from '../components/SwipeRow';
 import { ExerciseHistory } from '../components/ExerciseHistory';
 import { TimeLeftButton } from '../components/TimeLeft';
+import { GoalBanner } from '../components/GoalBanner';
 import { SLIDE, useScrollHide } from '../lib/scrollHide';
 import { LiveAdjustBanner } from '../components/LiveAdjustBanner';
 import { timeEstimator } from '../engine/timing';
@@ -655,24 +656,19 @@ function ExerciseCard({
 
           {/* Vorgabe & Ziel – immer direkt über den Sätzen */}
           <div className="flex flex-col gap-2" data-testid="ex-targets">
+            <GoalBanner ex={ex} se={se} advice={advice} prior={prior} />
             <div className="grid grid-cols-4 gap-2">
             <Big compact label="Sätze" value={String(se.sets.length)} />
             <Big compact label="Wdh." value={`${se.repMin}–${se.repMax}`} />
             <Big compact label={ex.homeLoad === 'oneDumbbell' ? 'Hantel' : ex.homeLoad === 'bottles' ? 'Flasche' : 'Gewicht'} value={ex.equipment === 'bodyweight' && !rec ? 'Körper' : rec != null ? fmtNum(rec) : 'frei'} unit={rec != null && !(ex.equipment === 'bodyweight' && !rec) ? (ex.equipment === 'dumbbell' && ex.homeLoad !== 'oneDumbbell' ? 'kg/Hand' : 'kg') : undefined} accent />
             <Big compact label="Pause" value={fmtClock(se.restSec)} />
           </div>
-            <div className="tnum rounded-xl bg-raised px-3 py-2 text-[12.5px] leading-snug">
-              <span className="font-semibold">Ziel heute: </span>
-              {rec != null && rec > 0 ? `${fmtNum(se.sets.find((x) => !x.done)?.weight ?? rec)} kg${loadHint(ex) ? ` ${loadHint(ex)}` : ''}` : ex.equipment === 'bodyweight' ? 'Körpergewicht' : 'Gewicht wählen'} × {se.sets.find((x) => !x.done)?.reps ?? advice.repTarget}+ Wdh. im 1. Satz ·
-              {` ${se.targetRir} Wdh. Reserve`}
-              {ex.unilateral ? ' · je Seite' : ''}
-              {advice.increaseRule && (
-                <div className="mt-1 text-muted">
-                  <span className="font-semibold text-fg">Erhöhen: </span>
-                  {advice.increaseRule}
-                </div>
-              )}
-            </div>
+            {advice.increaseRule && (
+              <div className="px-1 text-[11.5px] leading-snug text-muted">
+                <span className="font-semibold text-fg/80">Erhöhen: </span>
+                {advice.increaseRule}
+              </div>
+            )}
           </div>
           {/* Sätze – für iPhone: große Stepper */}
           <div className="flex flex-col gap-2">

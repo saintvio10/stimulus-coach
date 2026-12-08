@@ -8,6 +8,8 @@ import { haptic, useSwipeAdjust } from '../lib/gestures';
 import { RestRing } from './RestRing';
 import { cn } from '../lib/utils';
 import { currentExercise } from '../engine/current';
+import { exposures, repGoal } from '../engine/progression';
+import { robustCapacity } from '../engine/capacity';
 import { useScrollHide } from '../lib/scrollHide';
 
 let audioCtx: AudioContext | null = null;
@@ -107,6 +109,7 @@ export function RestTimer() {
   const stop = useStore((s) => s.stopTimer);
   const adjust = useStore((s) => s.adjustTimer);
   const activeSession = useStore((s) => s.sessions.find((x) => x.status === 'active'));
+  const allSessions = useStore((s) => s.sessions);
   const exercises = useStore((s) => s.exercises);
   const hasActive = !!activeSession;
   const go = useRouter((r) => r.go);
@@ -179,7 +182,16 @@ export function RestTimer() {
       </div>
     );
   // Kompakt: eine Zeile (Ring · Restzeit · was als Nächstes kommt · ±15 s · ausblenden) – nimmt wenig Platz, bleibt sichtbar
-  const nextTxt = nextSe && nextEx && nextSet ? `${nextEx.name} · ${bwEx && !nw ? 'KG' : nw != null ? `${fmtNum(nw)} kg` : '– kg'} × ${nextSet.reps ?? nextSe.repMin}${nextEx.unilateral ? ' je Arm' : ''}` : timer.label;
+  // Ziel-Wdh. für den nächsten Satz – dieselbe Regel wie im Training (heutige Leistung, letztes Mal, Reserve)
+  const nextGoal = (() => {
+    if (!nextSe || !nextEx || !nextSet || !activeSession) return null;
+    const hist = exposures(nextEx.id, allSessions.filter((x) => x.id !== activeSession.id));
+    const le = hist[0]?.sets[nextIdx];
+    const last = le ? { w: le.weight ?? 0, r: le.repsL != null && le.repsR != null ? Math.min(le.repsL, le.repsR) : le.reps ?? 0, rir: le.failure ? 0 : le.rir } : null;
+    const capacity = robustCapacity(hist.map((h) => ({ date: h.date, sets: h.sets, targetRir: h.targetRir })), { repMin: nextSe.repMin, repMax: nextSe.repMax }).C || undefined;
+    return repGoal({ k: nextIdx, w: nw, repMin: nextSe.repMin, repMax: nextSe.repMax, targetRir: nextSe.targetRir, today: nextSe.sets, last, capacity, repTarget: nextSet.reps ?? nextSe.repMin });
+  })();
+  const nextTxt = nextSe && nextEx && nextSet ? `${nextEx.name} · ${bwEx && !nw ? 'KG' : nw != null ? `${fmtNum(nw)} kg` : '– kg'} × ${nextGoal ?? nextSet.reps ?? nextSe.repMin} · RIR ${nextSe.targetRir}${nextEx.unilateral ? ' je Arm' : ''}` : timer.label;
   return (
     <div className={cn('pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 transition-[bottom] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:bottom-6 lg:left-64', barsHidden ? 'bottom-[calc(10px+env(safe-area-inset-bottom,0px))]' : 'bottom-[calc(80px+env(safe-area-inset-bottom,0px))]')} data-testid="rest-timer">
       <div
@@ -209,8 +221,8 @@ export function RestTimer() {
                   </span>
                 )}
               </div>
-              <div className="mt-1 truncate text-[11.5px] text-muted" data-testid="rest-next">
-                <span className="text-fg/70">Als Nächstes:</span> {nextTxt}
+              <div className="mt-1 truncate text-[12.5px] font-medium text-fg/85" data-testid="rest-next">
+                <span className="text-muted">Ziel:</span> {nextTxt}
               </div>
             </div>
           </button>
