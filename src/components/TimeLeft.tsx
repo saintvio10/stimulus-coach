@@ -6,26 +6,29 @@ import type { AppData, Session } from '../lib/types';
 import { planTrim } from '../engine/trim';
 import { cn, fmtMin } from '../lib/utils';
 import { Button, Chip, Sheet } from './ui';
+import { ExtraTimeSuggest } from './DoneSheet';
 
-/** „Zeit übrig“: laufendes Training kürzen – mit Vorschau vor der Übernahme */
-export function TimeLeftButton({ session }: { session: Session }) {
+/** „Zeit anpassen“ jederzeit im Training: weniger Zeit → kürzen (mit Vorschau), mehr Zeit → passende Zusatzübungen */
+export function TimeLeftButton({ session, onAdded }: { session: Session; onAdded?: (uid: string) => void }) {
   const s = useStore();
   const toast = useToast((t) => t.show);
   const [open, setOpen] = useState(false);
   const [min, setMin] = useState(20);
-  const trim = useMemo(() => (open ? planTrim(s as unknown as AppData, session, min) : null), [open, min, session, s.sessions, s.exercises]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [mode, setMode] = useState<'less' | 'more'>('less');
+  const trim = useMemo(() => (open && mode === 'less' ? planTrim(s as unknown as AppData, session, min) : null), [open, mode, min, session, s.sessions, s.exercises]); // eslint-disable-line react-hooks/exhaustive-deps
   const openSets = session.exercises.reduce((a, e) => a + (e.skipped ? 0 : e.sets.filter((x) => !x.done).length), 0);
-  if (!openSets) return null;
+  if (!openSets && !onAdded) return null;
   return (
     <>
       <button onClick={() => setOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line/10 px-3 text-[12.5px] font-medium text-muted hover:text-fg">
-        <Hourglass size={13} /> Zeit übrig? Training anpassen
+        <Hourglass size={13} /> Zeit anpassen: weniger oder mehr
       </button>
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
-        title="Wie viel Zeit hast du noch?"
+        title={mode === 'less' ? 'Wie viel Zeit hast du noch?' : 'Wie viel mehr Zeit hast du?'}
         footer={
+          mode === 'less' &&
           trim && (
             <Button
               variant="primary"
@@ -44,6 +47,30 @@ export function TimeLeftButton({ session }: { session: Session }) {
         }
       >
         <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-1 rounded-full bg-raised p-1" role="radiogroup" aria-label="Zeit">
+            {(
+              [
+                ['less', 'Weniger Zeit'],
+                ['more', 'Mehr Zeit'],
+              ] as const
+            ).map(([m, l]) => (
+              <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={cn('h-9 rounded-full text-[13px] font-medium', mode === m ? 'bg-fg text-bg' : 'text-muted')}>
+                {l}
+              </button>
+            ))}
+          </div>
+          {mode === 'more' ? (
+            <ExtraTimeSuggest
+              open={open}
+              session={session}
+              onAdded={(uid) => {
+                setOpen(false);
+                onAdded?.(uid);
+              }}
+            />
+          ) : (
+          <>
+          {!openSets && <p className="text-[13px] text-muted">Alle Sätze sind erledigt – mit „Mehr Zeit“ kannst du passende Übungen ergänzen.</p>}
           <div className="flex flex-wrap gap-1.5">
             {[10, 15, 20, 30, 45, 60].map((m) => (
               <Chip key={m} active={min === m} onClick={() => setMin(m)} className="h-9">
@@ -82,6 +109,8 @@ export function TimeLeftButton({ session }: { session: Session }) {
               </ul>
               <p className="text-[11.5px] text-muted">Wegfallende Sätze werden als „ausgelassen“ dokumentiert (Rückgängig an der Übung möglich). Die nächsten Trainings werden anhand der tatsächlich erledigten Belastung neu berechnet; komplett entfallene Übungen werden bevorzugt nachgeholt.</p>
             </>
+          )}
+          </>
           )}
         </div>
       </Sheet>

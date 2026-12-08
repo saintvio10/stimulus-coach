@@ -149,7 +149,7 @@ function Workout({ session }: { session: Session }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="sticky top-0 z-20 -mx-4 border-b border-line/[0.06] bg-bg/85 px-4 pb-3 pt-[calc(env(safe-area-inset-top,0px)+8px)] backdrop-blur-xl sm:-mx-0 sm:rounded-b-2xl sm:px-1">
+      <div className="-mx-4 border-b border-line/[0.06] px-4 pb-3 pt-[calc(env(safe-area-inset-top,0px)+8px)] sm:-mx-0 sm:px-1" data-testid="training-head">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="truncate text-[17px] font-semibold">{session.title}</div>
@@ -179,7 +179,7 @@ function Workout({ session }: { session: Session }) {
         </div>
         <WorkoutProgress session={session} now={now} onJump={(uid) => setOpenUid(uid)} />
         <div className="mt-2">
-          <TimeLeftButton session={session} />
+          <TimeLeftButton session={session} onAdded={(uid) => setOpenUid(uid)} />
         </div>
       </div>
 
@@ -243,7 +243,7 @@ function Workout({ session }: { session: Session }) {
         <Plus size={16} /> Übung hinzufügen
       </Button>
       {/* Platz unter der letzten Übung, damit der Pausen-Timer sie nicht verdeckt */}
-      {hasTimer && <div className="h-32" aria-hidden />}
+      {hasTimer && <div className="h-20" aria-hidden />}
 
       <ExercisePicker
         open={!!picker}

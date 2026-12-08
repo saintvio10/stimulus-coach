@@ -22,7 +22,7 @@ function Goal({ icon, label, value, sub }: { icon: ReactNode; label: string; val
 }
 
 /** Kurze Übungserklärung mit dem Ziel für heute – öffnet sich beim Tipp auf das Übungsbild */
-export function ExerciseInfoSheet({ ex, plan, onClose }: { ex: Exercise; plan?: PlannedExercise; onClose: () => void }) {
+export function ExerciseInfoSheet({ ex, plan, onClose, top }: { ex: Exercise; plan?: PlannedExercise; onClose: () => void; top?: boolean }) {
   const fills = targetFills(ex.muscles);
   const rest = plan?.restSec ?? ex.restSec;
   const w = plan?.recWeight;
@@ -30,7 +30,7 @@ export function ExerciseInfoSheet({ ex, plan, onClose }: { ex: Exercise; plan?: 
   const weightTxt = w != null && w > 0 ? `${fmtNum(w)} kg` : bw ? 'Körpergewicht' : 'frei wählen';
   const hint = w != null && w > 0 ? loadHint(ex) : '';
   return (
-    <Sheet open onClose={onClose} title={ex.name} wide>
+    <Sheet open onClose={onClose} title={ex.name} wide top={top}>
       <div className="flex flex-col gap-4">
         <div className="relative overflow-hidden rounded-[24px] bg-[radial-gradient(90%_70%_at_50%_40%,rgb(var(--raised)),rgb(var(--bg)))]">
           <div className="relative h-60 sm:h-72">

@@ -175,8 +175,10 @@ export function RestTimer() {
         </div>
       </div>
     );
+  // Kompakt: eine Zeile (Ring · Restzeit · was als Nächstes kommt · ±15 s · ausblenden) – nimmt wenig Platz, bleibt sichtbar
+  const nextTxt = nextSe && nextEx && nextSet ? `${nextEx.name} · ${bwEx && !nw ? 'KG' : nw != null ? `${fmtNum(nw)} kg` : '– kg'} × ${nextSet.reps ?? nextSe.repMin}${nextEx.unilateral ? ' je Arm' : ''}` : timer.label;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(80px+env(safe-area-inset-bottom,0px))] z-40 flex justify-center px-4 lg:bottom-6 lg:left-64">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(80px+env(safe-area-inset-bottom,0px))] z-40 flex justify-center px-3 lg:bottom-6 lg:left-64" data-testid="rest-timer">
       <div
         ref={swipe.ref}
         style={{ touchAction: 'pan-y', transform: swipe.dragX ? `translateX(${swipe.dragX}px)` : undefined }}
@@ -184,50 +186,48 @@ export function RestTimer() {
           done ? 'border-rec-green/40 bg-rec-green/15' : 'border-line/10 bg-raised/90'
         }`}
       >
-        <div className="flex items-center gap-3 px-4 py-3">
-          <button
-            type="button"
-            onClick={openFocus}
-            aria-label="Fokus-Modus der aktuellen Übung öffnen"
-            className="flex min-w-0 flex-1 items-center gap-3 text-left"
-          >
-          <RestRing frac={frac} left={left} done={done} size={58} stroke={5}>
-            <span className={cn('tnum text-[11px] font-bold', done ? 'text-rec-green' : 'text-muted')}>{done ? '✓' : `${Math.round(frac * 100)}%`}</span>
-          </RestRing>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[12px] font-medium text-muted" data-testid="rest-head">
-              {done ? 'Pause vorbei' : `Satzpause · ${fmtClock(timer.total)} min`}
-              {timer.pausedLeft != null && <span className="ml-1.5">· pausiert</span>}
+        <div className="flex items-center gap-2 py-2 pl-2 pr-2">
+          <button type="button" onClick={openFocus} aria-label="Fokus-Modus der aktuellen Übung öffnen" className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+            <RestRing frac={frac} left={left} done={done} size={42} stroke={4}>
+              <span className={cn('tnum text-[9.5px] font-bold', done ? 'text-rec-green' : 'text-muted')}>{done ? '✓' : `${Math.round(frac * 100)}%`}</span>
+            </RestRing>
+            <div className="min-w-0 flex-1">
+              <div className="tnum flex items-baseline gap-1.5 text-[22px] font-semibold leading-none tracking-tight" data-testid="rest-left">
+                {done ? 'Los geht’s' : fmtClock(left)}
+                {swipe.sum !== 0 ? (
+                  <span className={cn('animate-fade-up text-[12px] font-bold', swipe.sum > 0 ? 'text-accent' : 'text-rec-orange')} data-testid="rest-delta">
+                    {swipe.sum > 0 ? '+' : '−'}
+                    {Math.abs(swipe.sum)} s
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-medium text-muted" data-testid="rest-head">
+                    {done ? 'Pause vorbei' : `von ${fmtClock(timer.total)}`}
+                    {timer.pausedLeft != null && ' · pausiert'}
+                  </span>
+                )}
+              </div>
+              <div className="mt-1 truncate text-[11.5px] text-muted" data-testid="rest-next">
+                <span className="text-fg/70">Als Nächstes:</span> {nextTxt}
+              </div>
             </div>
-            <div className="tnum mt-1 flex items-baseline gap-2 text-[30px] font-semibold leading-none tracking-tight" data-testid="rest-left">
-              {done ? 'Los geht’s' : fmtClock(left)}
-              {swipe.sum !== 0 && (
-                <span className={cn('animate-fade-up text-[14px] font-bold', swipe.sum > 0 ? 'text-accent' : 'text-rec-orange')} data-testid="rest-delta">
-                  {swipe.sum > 0 ? '+' : '−'}
-                  {Math.abs(swipe.sum)} s
-                </span>
-              )}
-            </div>
-            {!done && <div className="mt-1 truncate whitespace-nowrap text-[10.5px] text-muted/80">↔ wischen: ±15 s</div>}
-          </div>
           </button>
           {!done && (
             <>
-              <button className="grid h-9 w-9 place-items-center rounded-full bg-bg/60 text-muted hover:text-fg" onClick={() => adjust(-15)} aria-label="15 Sekunden weniger">
-                <Minus size={16} />
+              <button className="grid h-8 w-8 place-items-center rounded-full bg-bg/60 text-muted hover:text-fg" onClick={() => adjust(-15)} aria-label="15 Sekunden weniger">
+                <Minus size={15} />
               </button>
-              <button className="grid h-9 w-9 place-items-center rounded-full bg-bg/60 text-muted hover:text-fg" onClick={() => adjust(15)} aria-label="15 Sekunden mehr">
-                <Plus size={16} />
+              <button className="grid h-8 w-8 place-items-center rounded-full bg-bg/60 text-muted hover:text-fg" onClick={() => adjust(15)} aria-label="15 Sekunden mehr">
+                <Plus size={15} />
               </button>
             </>
           )}
           {done ? (
-            <button className="grid h-9 w-9 place-items-center rounded-full bg-bg/60 text-muted hover:text-fg" onClick={stop} aria-label="Timer beenden">
-              <X size={16} />
+            <button className="grid h-8 w-8 place-items-center rounded-full bg-bg/60 text-muted hover:text-fg" onClick={stop} aria-label="Timer beenden">
+              <X size={15} />
             </button>
           ) : (
             <button
-              className="grid h-9 w-9 place-items-center rounded-full bg-bg/60 text-muted hover:text-fg"
+              className="grid h-8 w-8 place-items-center rounded-full bg-bg/60 text-muted hover:text-fg"
               onClick={() => {
                 haptic(8);
                 setHiddenFor(startKey);
@@ -235,25 +235,12 @@ export function RestTimer() {
               aria-label="Timer ausblenden – läuft weiter"
               data-testid="rest-hide"
             >
-              <ChevronDown size={18} />
+              <ChevronDown size={17} />
             </button>
           )}
         </div>
-        {nextSe && nextEx && nextSet && (
-          <button onClick={openFocus} className="flex w-full items-center gap-2 border-t border-line/[0.06] px-4 py-2.5 text-left text-[12.5px]">
-            <span className="shrink-0 text-muted">Als Nächstes</span>
-            <span className="min-w-0 flex-1 truncate">
-              <span className="font-semibold">{nextEx.name}</span> <span className="text-muted">· Satz {nextIdx + 1}/{nextSe.sets.length}</span>
-            </span>
-            <span className="tnum shrink-0 rounded-full bg-fg/10 px-2 py-0.5 font-semibold">
-              {bwEx && !nw ? 'KG' : nw != null ? `${fmtNum(nw)} kg` : '– kg'} × {nextSet.reps ?? nextSe.repMin}
-              {nextEx.unilateral ? ' je Arm' : ''}
-            </span>
-            <span className="tnum shrink-0 text-muted">RIR {nextSet.rir ?? nextSe.targetRir}</span>
-          </button>
-        )}
         {activeSession && nextSe && nextEx && (
-          <div className="px-3 pb-3 empty:hidden">
+          <div className="px-2.5 pb-2.5 empty:hidden">
             <LiveAdjustBanner sessionId={activeSession.id} se={nextSe} ex={nextEx} compact />
           </div>
         )}

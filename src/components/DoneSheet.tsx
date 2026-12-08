@@ -10,23 +10,8 @@ import { Button, Chip, Sheet } from './ui';
 
 /** Alle Sätze erledigt: beenden – oder bei „Noch Zeit?“ passende Zusatzübungen (Plan + Erholung) hinzufügen */
 export function DoneSheet({ open, session, onClose, onFinish, onAdded }: { open: boolean; session: Session; onClose: () => void; onFinish: () => void; onAdded: (uid: string) => void }) {
-  const s = useStore();
-  const toast = useToast((t) => t.show);
-  const [extra, setExtra] = useState<number | null>(null);
   const total = session.exercises.filter((e) => !e.skipped).reduce((a, e) => a + e.sets.length, 0);
   const mins = Math.max(1, Math.round((Date.now() - session.startedAt) / 60_000));
-  const sug = useMemo(() => (open && extra ? extraSuggestions(s as unknown as AppData, session, extra) : null), [open, extra, session, s.sessions]); // eslint-disable-line react-hooks/exhaustive-deps
-  const add = (items: NonNullable<typeof sug>['items']) => {
-    let last = '';
-    for (const it of items) {
-      s.addExerciseToSession(session.id, it.ex, undefined, it.sets);
-      last = useStore.getState().sessions.find((x) => x.id === session.id)?.exercises.slice(-1)[0]?.uid ?? last;
-    }
-    toast(items.length === 1 ? `${items[0].ex.name} hinzugefügt` : `${items.length} Übungen hinzugefügt`);
-    setExtra(null);
-    onClose();
-    if (last) onAdded(last);
-  };
   return (
     <Sheet open={open} onClose={onClose} title="Training geschafft! 🎉">
       <div className="flex flex-col gap-4">
@@ -38,6 +23,41 @@ export function DoneSheet({ open, session, onClose, onFinish, onAdded }: { open:
         </Button>
         <div className="rounded-2xl bg-raised p-3.5">
           <div className="text-[14px] font-semibold">Noch Zeit?</div>
+          <ExtraTimeSuggest
+            open={open}
+            session={session}
+            onAdded={(uid) => {
+              onClose();
+              onAdded(uid);
+            }}
+          />
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/**
+ * „Mehr Zeit“: passende Zusatzübungen für +10…30 min (Wochenplan + Erholung; nichts, was heute schon dran war oder in den
+ * nächsten 2 Tagen geplant ist) – am Ende des Trainings und jederzeit währenddessen.
+ */
+export function ExtraTimeSuggest({ open, session, onAdded }: { open: boolean; session: Session; onAdded: (uid: string) => void }) {
+  const s = useStore();
+  const toast = useToast((t) => t.show);
+  const [extra, setExtra] = useState<number | null>(null);
+  const sug = useMemo(() => (open && extra ? extraSuggestions(s as unknown as AppData, session, extra) : null), [open, extra, session, s.sessions]); // eslint-disable-line react-hooks/exhaustive-deps
+  const add = (items: NonNullable<typeof sug>['items']) => {
+    let last = '';
+    for (const it of items) {
+      s.addExerciseToSession(session.id, it.ex, undefined, it.sets);
+      last = useStore.getState().sessions.find((x) => x.id === session.id)?.exercises.slice(-1)[0]?.uid ?? last;
+    }
+    toast(items.length === 1 ? `${items[0].ex.name} hinzugefügt` : `${items.length} Übungen hinzugefügt`);
+    setExtra(null);
+    if (last) onAdded(last);
+  };
+  return (
+    <>
           <p className="mt-0.5 text-[12.5px] text-muted">Die App schlägt Übungen vor, die zu deinem Wochenplan und deiner Erholung passen – nichts, was heute schon dran war oder in den nächsten 2 Tagen geplant ist.</p>
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {[10, 15, 20, 30].map((m) => (
@@ -77,8 +97,6 @@ export function DoneSheet({ open, session, onClose, onFinish, onAdded }: { open:
               {sug.skipped.length > 0 && <p className="text-[11.5px] text-muted">Nicht vorgeschlagen: {sug.skipped.join(' · ')}</p>}
             </div>
           )}
-        </div>
-      </div>
-    </Sheet>
+    </>
   );
 }

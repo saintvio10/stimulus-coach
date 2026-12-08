@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ExerciseVisual } from './ExerciseVisual';
-import { Check, Link2, Minus, Pause, Play, Plus, SkipBack, SkipForward, Unlink2, X } from 'lucide-react';
+import { BookOpen, Check, Link2, Minus, Pause, Play, Plus, SkipBack, SkipForward, Unlink2, X } from 'lucide-react';
+import { ExerciseInfoSheet } from './ExerciseInfo';
 import { createPortal } from 'react-dom';
 import { useStore } from '../lib/store';
 import type { Session } from '../lib/types';
@@ -29,6 +30,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
   const s = useStore();
   const list = session.exercises.filter((e) => !e.skipped);
   const [idx, setIdx] = useState(() => Math.max(0, list.findIndex((e) => e.uid === startUid)));
+  const [infoOpen, setInfoOpen] = useState(false);
   // nach „Gerät besetzt → andere Übung“: zur Zeile mit der neuen Übung springen (erledigte Sätze bleiben bei der alten)
   const [jumpUid, setJumpUid] = useState<string | null>(null);
   useEffect(() => {
@@ -309,7 +311,13 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
               </button>
             </div>
           )}
-          <div className="mt-2 text-[22px] font-semibold leading-tight">{ex.name}</div>
+          <button onClick={() => setInfoOpen(true)} className="mt-2 flex w-full items-start gap-2 text-left" aria-label={`Ausführung: ${ex.name}`} data-testid="focus-howto">
+            <span className="min-w-0 flex-1 text-[22px] font-semibold leading-tight">{ex.name}</span>
+            <span className="mt-0.5 flex shrink-0 items-center gap-1 rounded-full bg-fg/10 px-2.5 py-1 text-[12px] font-semibold text-fg/80">
+              <BookOpen size={13} /> Ausführung
+            </span>
+          </button>
+          {infoOpen && <ExerciseInfoSheet ex={ex} onClose={() => setInfoOpen(false)} top />}
           <div className="mt-1 flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-fg/45">
               <button disabled={idx === 0} onClick={() => setIdx(idx - 1)} className="grid h-7 w-7 place-items-center rounded-full bg-fg/10 text-fg disabled:opacity-25" aria-label="Vorherige Übung">
