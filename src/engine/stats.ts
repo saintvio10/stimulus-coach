@@ -1,5 +1,6 @@
 import type { AppData, Exercise, Session } from '../lib/types';
 import { DAY, addDays, dateKey, e1rm, parseKey, startOfWeek, fmtNum } from '../lib/utils';
+import { intakeStats } from './meals';
 
 export interface PR {
   exerciseId: string;
@@ -267,34 +268,48 @@ export function calorieAdvice(data: AppData, today = dateKey()) {
   // Größe der Anpassung aus der Abweichung zur Korridormitte: 1 kg Körpermasse ≈ 7700 kcal (grobe Näherung), gerundet,
   // begrenzt auf 100–250 kcal pro Schritt – lieber in kleinen Schritten nachsteuern als pendeln
   const step = (devPct: number) => Math.round(Math.min(250, Math.max(100, ((Math.abs(devPct) / 100) * w * 7700) / 7)) / 50) * 50;
+  const clampStep = (kcal: number) => Math.round(Math.min(250, Math.max(100, Math.abs(kcal))) / 50) * 50;
   const mid = (lo + hi) / 2;
-  if (pct < lo - 0.05) {
+  const targetMid = (data.settings.targets.kcalMin + data.settings.targets.kcalMax) / 2;
+  // Tatsächliche Zufuhr im selben Zeitraum – nur vollständig erfasste Tage (ein einzelner Snack ist kein Ernährungstag)
+  const from = changed && sinceChange < 28 ? changed : addDays(today, -28);
+  const intake = intakeStats(data.nutrition ?? {}, from, addDays(today, -1));
+  const enough = intake.complete >= 7 && intake.avgKcal != null;
+  const trendTxt = `Trend ${tr.perWeek >= 0 ? '+' : ''}${fmtNum(tr.perWeek, 2)} kg/Woche (${fmtNum(pct, 2)} %, ${tr.n} Messungen über ${Math.round(tr.span)} Tage), Zielkorridor ${corridorTxt}.`;
+  const status0 = pct < lo - 0.05 ? 'low' : pct > hi + 0.05 ? 'high' : 'ok';
+  const base = { trend: tr, intake, basis: enough ? ('trend+intake' as const) : ('trend' as const) };
+  if (enough) {
+    const avg = intake.avgKcal!;
+    // Energiebilanz: Bedarf ≈ Zufuhr − Gewichtsänderung × 7700 kcal/kg
+    const tdee = Math.round((avg - (tr.perWeek * 7700) / 7) / 50) * 50;
+    const want = tdee + ((mid / 100) * w * 7700) / 7;
+    const gap = avg - targetMid;
+    const intakeTxt = `Ø-Zufuhr ${fmtNum(avg, 0)} kcal aus ${intake.complete} vollständig erfassten Tagen${intake.partial ? ` (${intake.partial} unvollständige nicht gezählt)` : ''} → geschätzter Bedarf ≈ ${fmtNum(tdee, 0)} kcal.`;
+    if (status0 === 'low' && gap < -150)
+      return { ...base, status: 'adherence' as const, title: 'Ziel wird nicht erreicht', text: `${trendTxt} ${intakeTxt} Du isst im Schnitt ${fmtNum(-gap, 0)} kcal unter deinem Ziel – erst das bestehende Ziel erreichen, eine Erhöhung würde nichts ändern.`, delta: 0 };
+    if (status0 === 'high' && gap > 150)
+      return { ...base, status: 'adherence' as const, title: 'Über dem Ziel gegessen', text: `${trendTxt} ${intakeTxt} Du isst im Schnitt ${fmtNum(gap, 0)} kcal über deinem Ziel – erst das bestehende Ziel einhalten, bevor es gesenkt wird.`, delta: 0 };
+    if (status0 === 'low') {
+      const d = clampStep(Math.max(0, want - targetMid));
+      return { ...base, status: 'low' as const, title: 'Zunahme zu langsam', text: `${trendTxt} ${intakeTxt} Für die Korridormitte bräuchtest du ≈ ${fmtNum(Math.round(want / 50) * 50, 0)} kcal. Empfehlung: +${d} kcal pro Tag, dann ${KCAL_MIN_DAYS} Tage beobachten.`, delta: d };
+    }
+    if (status0 === 'high') {
+      const d = clampStep(Math.max(0, targetMid - want));
+      return { ...base, status: 'high' as const, title: 'Zunahme recht schnell', text: `${trendTxt} ${intakeTxt} Darüber steigt vor allem der Fettanteil. Empfehlung: −${d} kcal pro Tag, dann ${KCAL_MIN_DAYS} Tage beobachten.`, delta: -d };
+    }
+    return { ...base, status: 'ok' as const, title: 'Im Zielkorridor', text: `${trendTxt} ${intakeTxt} Kalorien beibehalten.`, delta: 0 };
+  }
+  // Ernährungsdaten reichen nicht: nur Gewichtstrend, Unsicherheit offen benennen
+  const unsure = ` Unsicher: Ernährung nur an ${intake.complete} von ${intake.days} Tagen vollständig erfasst${intake.partial ? ` (${intake.partial} teilweise)` : ''} – ob du dein Ziel tatsächlich isst, ist unklar. Die Empfehlung stützt sich nur auf den Gewichtstrend; markiere vollständige Tage (mind. 7), dann fließt deine echte Zufuhr ein.`;
+  if (status0 === 'low') {
     const d = step(mid - pct);
-    return {
-      status: 'low' as const,
-      title: 'Zunahme zu langsam',
-      text: `Trend ${fmtNum(tr.perWeek, 2)} kg/Woche (${fmtNum(pct, 2)} %, aus ${tr.n} Messungen über ${Math.round(tr.span)} Tage). Zielkorridor für dein Trainingsniveau: ${corridorTxt}. Empfehlung: +${d} kcal pro Tag, dann ${KCAL_MIN_DAYS} Tage beobachten.`,
-      delta: d,
-      trend: tr,
-    };
+    return { ...base, status: 'low' as const, title: 'Zunahme zu langsam', text: `${trendTxt} Empfehlung: +${d} kcal pro Tag, dann ${KCAL_MIN_DAYS} Tage beobachten.${unsure}`, delta: d };
   }
-  if (pct > hi + 0.05) {
+  if (status0 === 'high') {
     const d = step(pct - mid);
-    return {
-      status: 'high' as const,
-      title: 'Zunahme recht schnell',
-      text: `Trend +${fmtNum(tr.perWeek, 2)} kg/Woche (${fmtNum(pct, 2)} %, aus ${tr.n} Messungen über ${Math.round(tr.span)} Tage). Zielkorridor: ${corridorTxt} – darüber steigt vor allem der Fettanteil. Empfehlung: −${d} kcal pro Tag, dann ${KCAL_MIN_DAYS} Tage beobachten.`,
-      delta: -d,
-      trend: tr,
-    };
+    return { ...base, status: 'high' as const, title: 'Zunahme recht schnell', text: `${trendTxt} Darüber steigt vor allem der Fettanteil. Empfehlung: −${d} kcal pro Tag, dann ${KCAL_MIN_DAYS} Tage beobachten.${unsure}`, delta: -d };
   }
-  return {
-    status: 'ok' as const,
-    title: 'Im Zielkorridor',
-    text: `Trend ${pct >= 0 ? '+' : ''}${fmtNum(tr.perWeek, 2)} kg/Woche (${fmtNum(pct, 2)} %) – passt zum Korridor ${corridorTxt}. Kalorien beibehalten.`,
-    delta: 0,
-    trend: tr,
-  };
+  return { ...base, status: 'ok' as const, title: 'Im Zielkorridor', text: `${trendTxt} Kalorien beibehalten.${intake.complete < 7 ? ' (Ernährungsdaten unvollständig – Bewertung nur aus dem Gewicht.)' : ''}`, delta: 0 };
 }
 
 /**

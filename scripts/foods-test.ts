@@ -1,5 +1,5 @@
 // Lebensmittel: Open-Food-Facts-Zuordnung, Portionen, eigene Datenbank, Zusammenführen; Foto-KI ohne Schlüssel
-import { entryFrom, fromOff, offByBarcode, offSearch, portion, searchMine, upsertFood } from '../src/lib/foods';
+import { _resetSearchState, entryFrom, fromOff, offByBarcode, offSearch, portion, searchMine, upsertFood } from '../src/lib/foods';
 import { analyzeFoodPhoto, FoodAiError } from '../src/lib/foodAi';
 import { mergeData, syncMerge } from '../src/lib/merge';
 import { defaultData } from './profile-fixture';
@@ -36,8 +36,9 @@ const ok = (c: boolean, m: string) => {
   const byCode = await offByBarcode('5000159461122', fake({ status: 1, product: { product_name: 'Snickers', nutriments: { 'energy-kcal_100g': 481, proteins_100g: 8.6 } } }));
   ok(byCode?.barcode === '5000159461122' && byCode.kcal100 === 481, 'Barcode-Abfrage liefert Produkt mit Barcode');
   ok((await offByBarcode('123', fake({ status: 0 }))) === null, 'unbekannter Barcode → null');
+  _resetSearchState();
   const found = await offSearch('skyr', fake({ products: [{ product_name: 'Skyr', nutriments: { 'energy-kcal_100g': 63, proteins_100g: 11 } }, { product_name: 'leer', nutriments: {} }] }));
-  ok(found.length === 1 && found[0].name === 'Skyr', 'Suche filtert Produkte ohne Kalorien');
+  ok(found.status === 'ok' && found.items.length === 1 && found.items[0].name === 'Skyr' && found.withoutKcal === 1, 'Suche filtert Produkte ohne Kalorien (und zählt sie)');
 
   // eigene Datenbank: gleicher Barcode → kein Duplikat, Nutzung zählt hoch
   const d = { foods: [] as FoodItem[] };

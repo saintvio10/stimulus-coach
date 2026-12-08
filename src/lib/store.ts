@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { produce } from 'immer';
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
-import { entryFrom, upsertFood } from './foods';
+import { entryFrom, recipeItem, upsertFood } from './foods';
 import type { Activity, AppData, Availability, BodyEntry, CheckIn, Exercise, FoodEntry, Session, SessionExercise, SetLog, Trip, FoodItem } from './types';
 import { DEFAULT_EXERCISES } from '../data/exercises';
 import { LEGACY_CUES, cueHash } from '../data/legacyCues';
@@ -284,6 +284,12 @@ interface Store extends AppData {
   logFood: (date: string, food: Omit<FoodItem, 'id' | 'uses' | 'lastUsed'> & { id?: string }, grams: number, source: FoodEntry['source'], meal?: FoodEntry['meal']) => void;
   /** Eintrag einer anderen Mahlzeit zuordnen */
   moveFood: (date: string, id: string, meal: NonNullable<FoodEntry['meal']>) => void;
+  /** Eintrag nachträglich ändern (Name, Menge, Nährwerte) */
+  updateFood: (date: string, id: string, patch: Partial<Omit<FoodEntry, 'id'>>) => void;
+  /** Tag als vollständig erfasst markieren (zählt dann für Durchschnitte) */
+  setDayComplete: (date: string, v: boolean) => void;
+  /** Rezept speichern/aktualisieren (Lebensmittel mit Zutaten) – gibt die ID zurück */
+  saveRecipe: (r: { id?: string; name: string; ingredients: NonNullable<FoodItem['recipe']>['ingredients']; totalG: number; servings: number }) => string;
   removeFoodItem: (id: string) => void;
   setFoodImage: (id: string, image: string | undefined) => void;
   removeFood: (date: string, id: string) => void;
@@ -693,6 +699,35 @@ export const useStore = create<Store>()(
             d.nutrition[date] ??= { entries: [], creatine: false };
             d.nutrition[date].entries.push({ ...entryFrom(f, grams, source), ...(meal ? { meal } : {}), id: uid() });
           }),
+        updateFood: (date, id, patch) =>
+          mutate((d) => {
+            const e = d.nutrition[date]?.entries.find((x) => x.id === id);
+            if (!e) return;
+            Object.assign(e, patch);
+            // ausdrücklich gelöschte Werte (undefined) entfernen statt als Schlüssel stehen zu lassen
+            for (const k of ['protein', 'carbs', 'fat', 'grams'] as const) if (k in patch && patch[k] == null) delete e[k];
+          }),
+        setDayComplete: (date, v) =>
+          mutate((d) => {
+            d.nutrition[date] ??= { entries: [], creatine: false };
+            d.nutrition[date].complete = v || undefined;
+          }),
+        saveRecipe: (r) => {
+          let out = '';
+          mutate((d) => {
+            const item = recipeItem(r);
+            d.foods ??= [];
+            const cur = r.id ? d.foods.find((f) => f.id === r.id) : undefined;
+            if (cur) {
+              Object.assign(cur, item);
+              out = cur.id;
+            } else {
+              out = uid();
+              d.foods.push({ ...item, id: out, uses: 0, lastUsed: Date.now() });
+            }
+          });
+          return out;
+        },
         moveFood: (date, id, meal) =>
           mutate((d) => {
             const e = d.nutrition[date]?.entries.find((x) => x.id === id);

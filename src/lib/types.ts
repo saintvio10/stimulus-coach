@@ -297,12 +297,13 @@ export interface FoodEntry {
   id: string;
   name: string;
   kcal: number;
-  protein: number;
-  /** optional: Menge, Kohlenhydrate, Fett und Herkunft (Barcode, Foto, Datenbank) */
+  /** Eiweiß, Kohlenhydrate, Fett in g – fehlt = unbekannt (nicht 0!); 0 = tatsächlich keins */
+  protein?: number;
+  /** optional: Menge, Kohlenhydrate, Fett und Herkunft (Barcode, Foto, Datenbank, Rezept) */
   grams?: number;
   carbs?: number;
   fat?: number;
-  source?: 'manual' | 'barcode' | 'photo' | 'db';
+  source?: 'manual' | 'barcode' | 'photo' | 'db' | 'recipe';
   /** Lebensmittel aus „Meine Lebensmittel“ */
   foodId?: string;
   /** Mahlzeit (ältere Einträge haben keine) */
@@ -326,7 +327,9 @@ export interface FoodItem {
   servingG?: number;
   /** Produktbild: Link von Open Food Facts oder eigenes Foto (kleines JPEG als data-URL) */
   image?: string;
-  source: 'off' | 'photo' | 'manual';
+  source: 'off' | 'photo' | 'manual' | 'recipe' | 'basic';
+  /** Rezept: Zutaten (Mengen und Nährwerte der jeweiligen Menge) und Anzahl Portionen; Gesamtgewicht = 100 g-Basis */
+  recipe?: { ingredients: { name: string; grams: number; kcal: number; protein?: number; carbs?: number; fat?: number }[]; totalG: number; servings: number };
   uses: number;
   lastUsed: number;
 }
@@ -335,6 +338,8 @@ export interface NutritionDay {
   entries: FoodEntry[];
   creatine: boolean;
   sleep?: number;
+  /** vom Nutzer bestätigt: an diesem Tag ist alles eingetragen – nur solche Tage zählen für Durchschnitte und Bedarfsschätzung */
+  complete?: boolean;
 }
 
 export interface Profile {
@@ -408,6 +413,8 @@ export interface Settings {
   /** letzte Änderungen am Kalorienziel (Mitte des Korridors), neueste zuletzt */
   kcalLog?: { date: string; from: number; to: number; reason: string; auto: boolean }[];
   targets: { kcalMin: number; kcalMax: number; protein: number; creatine: number; sleepMin: number; sleepMax: number };
+  /** Vorlieben/Ausschlüsse für Essensvorschläge (Stichwörter) */
+  foodPrefs?: { like: string[]; exclude: string[] };
   /** Aufteilung der Kalorien auf die Mahlzeiten (fehlt = ausgewogen) */
   mealSplit?: MealSplitId;
   supabase: { url: string; anonKey: string; autoSync: boolean };

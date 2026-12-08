@@ -3,7 +3,7 @@ import { Camera, ImagePlus, KeyRound, Loader2, Package, ScanBarcode, Search, Tra
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
 import type { FoodItem, MealId } from '../lib/types';
-import { fmtG, offByBarcode, offSearch, portion, searchMine } from '../lib/foods';
+import { fmtG, offByBarcode, offSearch, portion, searchBasics, searchMine, type OffSearchResult } from '../lib/foods';
 import { AI_USAGE_EVENT, fmtUsd, loadUsage, summarizeUsage } from '../lib/aiUsage';
 import { FoodAiError, analyzeFoodPhoto, getAiKey, setAiKey, shrinkPhoto, type FoodGuess } from '../lib/foodAi';
 import { cn, fmtNum } from '../lib/utils';
@@ -27,7 +27,7 @@ export function FoodThumb({ src, size = 40, className }: { src?: string; size?: 
   );
 }
 
-function PortionPicker({ food, day, source, onDone, meal }: { food: NewFood; day: string; source: 'barcode' | 'db'; onDone: () => void; meal?: MealId }) {
+export function PortionPicker({ food, day, source, onDone, meal }: { food: NewFood; day: string; source: 'barcode' | 'db' | 'recipe'; onDone: () => void; meal?: MealId }) {
   const s = useStore();
   const toast = useToast((t) => t.show);
   const [img, setImg] = useState(food.image);
@@ -304,95 +304,108 @@ export function FoodSearchSheet({ open, onClose, day, meal }: { open: boolean; o
   const s = useStore();
   const [q, setQ] = useState('');
   const [pick, setPick] = useState<{ food: NewFood; source: 'db' | 'barcode' } | null>(null);
-  const [online, setOnline] = useState<NewFood[]>([]);
+  const [res, setRes] = useState<(OffSearchResult & { q: string }) | null>(null);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState(false);
+  // lokal (eigene + Grundnahrungsmittel) sofort beim Tippen; Open Food Facts erst per Enter/Knopf
   const mine = useMemo(() => searchMine(s.foods, q).slice(0, 30), [s.foods, q]);
-  useEffect(() => {
-    if (!open || q.trim().length < 3) {
-      setOnline([]);
-      return;
+  const basics = useMemo(() => searchBasics(q).filter((b) => !mine.some((m) => m.name.toLowerCase() === b.name.toLowerCase())), [q, mine]);
+  const run = async () => {
+    const t = q.trim();
+    if (t.length < 2 || busy) return;
+    setBusy(true);
+    try {
+      setRes({ ...(await offSearch(t)), q: t });
+    } finally {
+      setBusy(false);
     }
-    let live = true;
-    const t = setTimeout(async () => {
-      setBusy(true);
-      setErr(false);
-      try {
-        const r = await offSearch(q.trim());
-        if (live) setOnline(r);
-      } catch {
-        if (live) setErr(true);
-      } finally {
-        if (live) setBusy(false);
-      }
-    }, 450);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [q, open]);
+  };
   const close = () => {
     setPick(null);
     setQ('');
+    setRes(null);
     onClose();
   };
+  const row = (f: NewFood, key: string, source: 'db' | 'barcode', del?: () => void) => (
+    <li key={key} className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2">
+      <FoodThumb src={f.image} size={36} />
+      <button className="min-w-0 flex-1 text-left" onClick={() => setPick({ food: f, source })}>
+        <span className="block truncate text-[13.5px] font-medium">
+          {f.name}
+          {f.brand ? <span className="text-muted"> · {f.brand}</span> : null}
+        </span>
+        <span className="tnum block text-[11.5px] text-muted">
+          {f.kcal100} kcal · {fmtNum(f.protein100)} g Eiweiß je 100 g{f.servingG ? ` · Portion ${fmtG(f.servingG)}` : ''}
+        </span>
+      </button>
+      {del && (
+        <button aria-label={`${f.name} löschen`} onClick={del} className="grid h-7 w-7 place-items-center rounded-full text-muted hover:text-fg">
+          <Trash2 size={13} />
+        </button>
+      )}
+    </li>
+  );
+  const stale = res && res.q !== q.trim();
   return (
     <Sheet open={open} onClose={close} title={pick ? 'Menge wählen' : 'Lebensmittel suchen'}>
       {pick ? (
         <PortionPicker food={pick.food} day={day} source={pick.source} onDone={close} meal={meal} />
       ) : (
         <div className="flex flex-col gap-3" data-testid="food-search">
-          <Input id="food-q" autoFocus placeholder="z. B. Snickers, Skyr, Haferflocken" value={q} onChange={(e) => setQ(e.target.value)} />
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run();
+            }}
+          >
+            <Input id="food-q" autoFocus enterKeyHint="search" placeholder="z. B. Skyr, Haferflocken, Snickers" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Button type="submit" variant="primary" disabled={q.trim().length < 2 || busy} aria-label="Online suchen">
+              {busy ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
+            </Button>
+          </form>
           {mine.length > 0 && (
             <div>
               <div className="label mb-1.5">Meine Lebensmittel</div>
-              <ul className="flex flex-col gap-1">
-                {mine.map((f) => (
-                  <li key={f.id} className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2">
-                    <FoodThumb src={f.image} size={36} />
-                    <button className="min-w-0 flex-1 text-left" onClick={() => setPick({ food: f, source: 'db' })}>
-                      <span className="block truncate text-[13.5px] font-medium">
-                        {f.name}
-                        {f.brand ? <span className="text-muted"> · {f.brand}</span> : null}
-                      </span>
-                      <span className="tnum block text-[11.5px] text-muted">
-                        {f.kcal100} kcal · {fmtNum(f.protein100)} g Eiweiß je 100 g{f.servingG ? ` · Portion ${fmtG(f.servingG)}` : ''}
-                      </span>
-                    </button>
-                    <button aria-label={`${f.name} löschen`} onClick={() => s.removeFoodItem(f.id)} className="grid h-7 w-7 place-items-center rounded-full text-muted hover:text-fg">
-                      <Trash2 size={13} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <ul className="flex flex-col gap-1">{mine.map((f) => row(f, f.id, 'db', () => s.removeFoodItem(f.id)))}</ul>
             </div>
           )}
-          {q.trim().length >= 3 && (
-            <div>
-              <div className="label mb-1.5 flex items-center gap-1.5">Open Food Facts {busy && <Loader2 size={12} className="animate-spin" />}</div>
-              {err && <p className="text-[12.5px] text-muted">Keine Verbindung – nur eigene Lebensmittel durchsuchbar.</p>}
-              {!busy && !err && !online.length && <p className="text-[12.5px] text-muted">Nichts gefunden.</p>}
-              <ul className="flex flex-col gap-1">
-                {online.map((f, i) => (
-                  <li key={(f.barcode ?? '') + i}>
-                    <button className="flex w-full items-center gap-2.5 rounded-xl bg-raised px-3 py-2 text-left" onClick={() => setPick({ food: f, source: 'barcode' })}>
-                      <FoodThumb src={f.image} size={36} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13.5px] font-medium">
-                          {f.name}
-                          {f.brand ? <span className="text-muted"> · {f.brand}</span> : null}
-                        </span>
-                        <span className="tnum block text-[11.5px] text-muted">
-                          {f.kcal100} kcal · {fmtNum(f.protein100)} g Eiweiß je 100 g
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+          {basics.length > 0 && (
+            <div data-testid="basic-results">
+              <div className="label mb-1.5">Grundnahrungsmittel (Richtwerte)</div>
+              <ul className="flex flex-col gap-1">{basics.map((f) => row(f, f.id, 'db'))}</ul>
             </div>
           )}
-          {!mine.length && q.trim().length < 3 && <p className="text-[12.5px] text-muted">Mindestens 3 Buchstaben für die Suche in Open Food Facts. Gescannte und eigene Lebensmittel erscheinen hier sofort.</p>}
+          {q.trim().length >= 2 && (
+            <div data-testid="off-results">
+              <div className="label mb-1.5 flex items-center gap-1.5">Open Food Facts (Markenprodukte)</div>
+              {!res || stale ? (
+                <p className="text-[12.5px] text-muted">{busy ? 'Suche läuft …' : 'Enter oder Lupe tippen, um online nach Markenprodukten zu suchen.'}</p>
+              ) : res.status === 'ok' ? (
+                <>
+                  <ul className="flex flex-col gap-1">{res.items.map((f, i) => row(f, (f.barcode ?? '') + i, 'barcode'))}</ul>
+                  <p className="mt-1 text-[11px] text-muted">
+                    {res.items.length} von {res.total} Treffern{res.withoutKcal ? ` · ${res.withoutKcal} ohne Kalorienangabe ausgeblendet` : ''}
+                    {res.cached ? ' · aus dem Zwischenspeicher' : ''}
+                  </p>
+                </>
+              ) : (
+                <p className="rounded-xl bg-raised px-3 py-2 text-[12.5px]" data-testid="off-status" data-status={res.status}>
+                  {res.status === 'empty'
+                    ? res.withoutKcal
+                      ? `${res.withoutKcal} Produkte gefunden, aber keins mit Kalorienangabe – Barcode scannen oder von Hand eintragen.`
+                      : 'Keine Treffer für diesen Begriff. Anders schreiben oder Barcode scannen.'
+                    : res.status === 'rate'
+                      ? `Open Food Facts erlaubt nur wenige Suchen pro Minute – bitte ${res.waitS} s warten und erneut suchen.`
+                      : res.status === 'offline'
+                        ? 'Keine Verbindung zu Open Food Facts – prüfe dein Internet. Eigene und Grundnahrungsmittel funktionieren offline.'
+                        : res.status === 'timeout'
+                          ? 'Open Food Facts antwortet gerade nicht (Zeitüberschreitung) – später erneut versuchen.'
+                          : `Open Food Facts meldet einen Fehler (HTTP ${'httpStatus' in res ? res.httpStatus : '?'}) – der Dienst ist evtl. überlastet. Später erneut versuchen.`}
+                </p>
+              )}
+            </div>
+          )}
+          {q.trim().length < 2 && <p className="text-[12.5px] text-muted">Eigene und Grundnahrungsmittel erscheinen beim Tippen. Markenprodukte: Begriff eingeben und Enter drücken – oder Barcode scannen.</p>}
         </div>
       )}
     </Sheet>

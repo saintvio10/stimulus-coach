@@ -1,4 +1,4 @@
-import type { FoodEntry, MealId, MealSplitId, NutritionDay, Settings } from '../lib/types';
+import type { FoodEntry, FoodItem, MealId, MealSplitId, NutritionDay, Settings } from '../lib/types';
 import { addDays } from '../lib/utils';
 
 /**
@@ -38,6 +38,9 @@ export const mealSplitOf = (s: Pick<Settings, 'mealSplit'>): MealSplitId => (s.m
 
 export interface DayTargets {
   kcal: number;
+  /** Zielkorridor – alles darin ist „im Zielbereich“ */
+  kcalMin: number;
+  kcalMax: number;
   protein: number;
   fat: number;
   carbs: number;
@@ -49,7 +52,7 @@ export function dayTargets(t: Settings['targets'], weight: number): DayTargets {
   const protein = t.protein;
   const fat = Math.round(Math.max(0.8 * weight, (0.27 * kcal) / 9));
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
-  return { kcal, protein, fat, carbs };
+  return { kcal, kcalMin: Math.round(Math.min(t.kcalMin, t.kcalMax)), kcalMax: Math.round(Math.max(t.kcalMin, t.kcalMax)), protein, fat, carbs };
 }
 
 export interface MealTarget {
@@ -82,8 +85,61 @@ export function groupByMeal(entries: FoodEntry[]): Record<MealId | 'other', Food
   return out;
 }
 
-export function sumEntries(entries: FoodEntry[]) {
-  return entries.reduce((a, e) => ({ kcal: a.kcal + e.kcal, protein: a.protein + e.protein, carbs: a.carbs + (e.carbs ?? 0), fat: a.fat + (e.fat ?? 0) }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+export interface EntrySum {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  count: number;
+  /** Anzahl Einträge, bei denen der Wert unbekannt ist (fehlt) – die Summe ist dann eine Untergrenze */
+  unknown: { protein: number; carbs: number; fat: number };
+}
+
+/** Summe; fehlende Werte zählen nicht als 0, sondern werden als unbekannt gezählt */
+export function sumEntries(entries: FoodEntry[]): EntrySum {
+  const out: EntrySum = { kcal: 0, protein: 0, carbs: 0, fat: 0, count: entries.length, unknown: { protein: 0, carbs: 0, fat: 0 } };
+  for (const e of entries) {
+    out.kcal += e.kcal;
+    for (const k of ['protein', 'carbs', 'fat'] as const) {
+      const v = e[k];
+      if (v == null || !Number.isFinite(v)) out.unknown[k]++;
+      else out[k] += v;
+    }
+  }
+  return out;
+}
+
+/** Ist ein Makro für diese Summe vollständig bekannt? */
+export const macroKnown = (s: EntrySum, k: 'protein' | 'carbs' | 'fat') => s.unknown[k] === 0;
+
+/**
+ * Tage mit Ernährungsdaten in einem Zeitraum: vollständig (vom Nutzer bestätigt), teilweise (Einträge, nicht bestätigt), leer.
+ * Durchschnitte nur aus vollständigen Tagen – ein einzelner Snack ist kein Ernährungstag.
+ */
+export function intakeStats(nutrition: Record<string, NutritionDay>, from: string, to: string) {
+  let complete = 0;
+  let partial = 0;
+  let days = 0;
+  let kcal = 0;
+  let protein = 0;
+  let proteinDays = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    days++;
+    const n = nutrition[d];
+    if (!n?.entries.length) continue;
+    if (!n.complete) {
+      partial++;
+      continue;
+    }
+    complete++;
+    const sm = sumEntries(n.entries);
+    kcal += sm.kcal;
+    if (macroKnown(sm, 'protein')) {
+      protein += sm.protein;
+      proteinDays++;
+    }
+  }
+  return { days, complete, partial, avgKcal: complete ? kcal / complete : null, avgProtein: proteinDays ? protein / proteinDays : null, proteinDays };
 }
 
 /**
@@ -115,20 +171,109 @@ export function frequentFoods(nutrition: Record<string, NutritionDay>, meal: Mea
 
 /** Standard-Vorschläge, solange es noch wenig eigene Einträge gibt */
 export const QUICK_FOODS: Omit<FoodEntry, 'id'>[] = [
-  { name: 'Proteinshake (30 g Whey)', kcal: 120, protein: 24 },
-  { name: 'Skyr 500 g', kcal: 315, protein: 55 },
-  { name: '3 Eier', kcal: 230, protein: 19 },
-  { name: 'Hähnchenbrust 200 g', kcal: 330, protein: 62 },
+  { name: 'Proteinshake (30 g Whey)', kcal: 120, protein: 24, carbs: 3, fat: 1.5, grams: 30 },
+  { name: 'Skyr 500 g', kcal: 315, protein: 55, carbs: 20, fat: 1, grams: 500 },
+  { name: '3 Eier', kcal: 230, protein: 19, carbs: 1, fat: 15, grams: 150 },
+  { name: 'Hähnchenbrust 200 g', kcal: 330, protein: 62, carbs: 0, fat: 7, grams: 200 },
 ];
 
-/** Vorschläge, um die Eiweißlücke zu schließen: eiweißdichte Lebensmittel, bevorzugt solche, die du oft isst */
-export function proteinIdeas(nutrition: Record<string, NutritionDay>, today: string, missing: number, kcalLeft: number) {
-  const cand = [...frequentFoods(nutrition, undefined, today, 40), ...QUICK_FOODS.map((q) => ({ ...q, count: 0 }))];
-  const seen = new Set<string>();
-  return cand
-    .filter((c) => c.protein >= 10 && c.protein / Math.max(1, c.kcal) >= 0.07 && !seen.has(c.name) && seen.add(c.name))
-    .map((c) => ({ ...c, score: (c.protein / c.kcal) * (1 + Math.min(c.count, 6) / 3) * (c.kcal <= Math.max(150, kcalLeft) ? 1 : 0.5) * (c.protein <= missing * 1.5 ? 1 : 0.8) }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3);
+export interface FoodPrefs {
+  /** Stichwörter, die bevorzugt werden (z. B. „skyr“, „hähnchen“) */
+  like: string[];
+  /** Stichwörter, die nie vorgeschlagen werden (z. B. „fisch“, „laktose“) */
+  exclude: string[];
 }
 
+export interface Suggestion extends Omit<FoodEntry, 'id' | 'meal'> {
+  count: number;
+  score: number;
+  why: string;
+}
+
+/**
+ * Essensvorschläge für den Rest des Tages: berücksichtigen verbleibende kcal UND Eiweiß gemeinsam, die Tageszeit
+ * (was du zu dieser Mahlzeit sonst isst), wie oft du etwas isst, Rezepte und deine Vorlieben/Ausschlüsse.
+ */
+export function mealSuggestions(o: {
+  nutrition: Record<string, NutritionDay>;
+  foods?: FoodItem[];
+  today: string;
+  now?: Date;
+  remaining: { kcal: number; protein: number };
+  prefs?: FoodPrefs;
+  limit?: number;
+}): Suggestion[] {
+  const { remaining } = o;
+  if (remaining.kcal < 80) return [];
+  const meal = mealByTime(o.now ?? new Date());
+  const norm = (x: string) => x.toLowerCase();
+  const excl = (o.prefs?.exclude ?? []).map(norm).filter(Boolean);
+  const like = (o.prefs?.like ?? []).map(norm).filter(Boolean);
+  // Gewohnheit: zu welcher Mahlzeit wird etwas meist gegessen?
+  const habit = new Map<string, Partial<Record<MealId, number>>>();
+  for (let i = 0; i <= 60; i++)
+    for (const e of o.nutrition[addDays(o.today, -i)]?.entries ?? []) {
+      if (!e.meal) continue;
+      const h = habit.get(norm(e.name)) ?? {};
+      h[e.meal] = (h[e.meal] ?? 0) + 1;
+      habit.set(norm(e.name), h);
+    }
+  const recipes = (o.foods ?? [])
+    .filter((f) => f.recipe && f.servingG)
+    .map((f) => {
+      const k = f.servingG! / 100;
+      return { name: `${f.name} · 1 Portion`, kcal: Math.round(f.kcal100 * k), protein: +(f.protein100 * k).toFixed(1), carbs: f.carbs100 != null ? +(f.carbs100 * k).toFixed(1) : undefined, fat: f.fat100 != null ? +(f.fat100 * k).toFixed(1) : undefined, grams: f.servingG, foodId: f.id, source: 'recipe' as const, count: f.uses };
+    });
+  const cand = [...frequentFoods(o.nutrition, meal, o.today, 40), ...recipes, ...QUICK_FOODS.map((q) => ({ ...q, count: 0 }))];
+  const seen = new Set<string>();
+  const ideal = Math.max(150, remaining.kcal * (meal === 'dinner' ? 0.8 : meal === 'snack' ? 0.3 : 0.5));
+  const out: Suggestion[] = [];
+  for (const c of cand) {
+    const key = norm(c.name);
+    if (seen.has(key) || c.kcal <= 0) continue;
+    seen.add(key);
+    if (excl.some((x) => key.includes(x))) continue;
+    if (c.kcal > remaining.kcal + 100) continue; // sprengt den Rest
+    const p = c.protein ?? 0;
+    const proteinShare = remaining.protein >= 10 ? Math.min(p, remaining.protein) / remaining.protein : 0.5;
+    const kcalFit = Math.max(0.2, 1 - Math.abs(c.kcal - ideal) / ideal);
+    const h = habit.get(key);
+    const total = h ? Object.values(h).reduce((a, b) => a + (b ?? 0), 0) : 0;
+    const timeFit = !h || !total ? 1 : (h[meal] ?? 0) / total >= 0.5 ? 1.5 : 0.6;
+    const freq = 1 + Math.min(c.count, 6) / 12;
+    const liked = like.some((x) => key.includes(x)) ? 2.5 : 1;
+    const score = (0.6 * proteinShare + 0.4 * kcalFit) * timeFit * freq * liked;
+    const why = [
+      remaining.protein >= 10 && c.protein != null ? `deckt ${Math.round(Math.min(p, remaining.protein))} von ${Math.round(remaining.protein)} g Eiweiß` : null,
+      `${c.kcal} von ${Math.round(remaining.kcal)} kcal`,
+      timeFit > 1 ? 'isst du oft um diese Zeit' : null,
+      liked > 1 ? 'Vorliebe' : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const { count, ...rest } = c as typeof c & { count: number };
+    out.push({ ...(rest as Omit<FoodEntry, 'id' | 'meal'>), count, score, why });
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, o.limit ?? 3);
+}
+
+/** Lage der gegessenen kcal zum Zielkorridor: darunter, im Zielbereich (inkl. Grenzen), darüber */
+export function kcalStatus(eaten: number, t: Pick<DayTargets, 'kcalMin' | 'kcalMax'>): { state: 'below' | 'in' | 'above'; toMin: number; toMax: number } {
+  const state = eaten < t.kcalMin ? 'below' : eaten > t.kcalMax ? 'above' : 'in';
+  return { state, toMin: t.kcalMin - eaten, toMax: t.kcalMax - eaten };
+}
+
+/** Zahl aus einem Eingabefeld; leer = unbekannt (undefined), „0“ bleibt 0 */
+export function optNum(x: string): number | undefined {
+  const t = x.trim().replace(',', '.');
+  if (!t) return undefined;
+  const v = Number(t);
+  return Number.isFinite(v) && v >= 0 ? v : undefined;
+}
+
+/** Menge ändern: alle bekannten Werte proportional mitrechnen, unbekannte bleiben unbekannt */
+export function scaleEntry<T extends { kcal: number; protein?: number; carbs?: number; fat?: number }>(e: T, fromG: number, toG: number): T {
+  const k = toG / fromG;
+  const r1 = (v?: number) => (v == null ? undefined : Math.round(v * k * 10) / 10);
+  return { ...e, kcal: Math.round(e.kcal * k), protein: r1(e.protein), carbs: r1(e.carbs), fat: r1(e.fat) };
+}

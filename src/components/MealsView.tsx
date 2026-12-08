@@ -1,23 +1,24 @@
 import { useState } from 'react';
-import { ArrowRight, Camera, Info, Minus, Pencil, Plus, ScanBarcode, Search, Trash2 } from 'lucide-react';
+import { ArrowRight, Camera, Check, ChefHat, Info, Minus, Pencil, Plus, ScanBarcode, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
-import type { AppData, FoodEntry, MealId, MealSplitId } from '../lib/types';
+import type { AppData, FoodEntry, FoodItem, MealId, MealSplitId } from '../lib/types';
+import { portion, searchBasics, searchMine } from '../lib/foods';
 import { applyCalorieChange, calorieAdvice, startingCalories } from '../engine/stats';
 import { cn, dateKey, fmtNum } from '../lib/utils';
 import { Button, Card, Field, Input, Ring, Sheet, Switch } from './ui';
-import { BarcodeSheet, FoodSearchSheet, FoodThumb, PhotoSheet } from './FoodAdd';
-import { MEALS, MEAL_SPLITS, QUICK_FOODS, dayTargets, frequentFoods, proteinIdeas, groupByMeal, mealByTime, mealSplitOf, mealTargets, proteinPerMealMin, sumEntries, type DayTargets, type MealTarget } from '../engine/meals';
+import { BarcodeSheet, FoodSearchSheet, FoodThumb, PhotoSheet, PortionPicker } from './FoodAdd';
+import { MEALS, MEAL_SPLITS, QUICK_FOODS, dayTargets, frequentFoods, groupByMeal, kcalStatus, mealByTime, mealSplitOf, mealSuggestions, mealTargets, optNum, proteinPerMealMin, scaleEntry, sumEntries, type DayTargets, type EntrySum, type MealTarget } from '../engine/meals';
 
 
 const fmtK = (x: number) => fmtNum(Math.round(x), 0);
 
 /* ───────────────────────── Tagesübersicht: Bogen + Makros ───────────────────────── */
 
-export function DaySummary({ eaten, t }: { eaten: ReturnType<typeof sumEntries>; t: DayTargets }) {
-  const left = t.kcal - eaten.kcal;
-  const v = Math.max(0, Math.min(1, eaten.kcal / Math.max(1, t.kcal)));
-  // Bogen über 240° (unten offen)
+export function DaySummary({ eaten, t }: { eaten: EntrySum; t: DayTargets }) {
+  const logged = eaten.count > 0;
+  const st = kcalStatus(eaten.kcal, t);
+  // Bogen über 240° (unten offen); voll = Obergrenze des Zielkorridors, der Korridor ist als grünes Band markiert
   const R = 80;
   const SW = 9;
   const SWEEP = 240;
@@ -28,38 +29,74 @@ export function DaySummary({ eaten, t }: { eaten: ReturnType<typeof sumEntries>;
     const [x2, y2] = pt(to);
     return `M ${x1} ${y1} A ${R} ${R} 0 ${to - from > 180 ? 1 : 0} 1 ${x2} ${y2}`;
   };
-  const end = start + SWEEP * v;
+  const full = Math.max(1, t.kcalMax);
+  const at = (k: number) => start + SWEEP * Math.max(0, Math.min(1, k / full));
+  const end = at(eaten.kcal);
   const [dx, dy] = pt(end);
-  const over = left < 0;
+  const color = st.state === 'above' ? 'rgb(var(--rec-orange))' : st.state === 'in' ? 'rgb(var(--rec-green))' : 'rgb(var(--accent))';
   const [goalOpen, setGoalOpen] = useState(false);
   return (
     <Card className="px-4 pb-5 pt-3" data-testid="day-summary">
       {goalOpen && <GoalSheet onClose={() => setGoalOpen(false)} />}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
-        <Stat value={fmtK(eaten.kcal)} label="Gegessen" />
+        <Stat value={logged ? fmtK(eaten.kcal) : '–'} label="Gegessen" />
         <div className="relative h-[150px] w-[176px]">
           <svg viewBox="0 0 200 175" className="h-full w-full" aria-hidden>
             <path d={arc(start, start + SWEEP)} fill="none" stroke="rgb(var(--line) / 0.12)" strokeWidth={SW} strokeLinecap="round" />
-            {v > 0.005 && <path d={arc(start, end)} fill="none" stroke={over ? 'rgb(var(--rec-orange))' : 'rgb(var(--accent))'} strokeWidth={SW} strokeLinecap="round" />}
-            <circle cx={dx} cy={dy} r={7} fill={over ? 'rgb(var(--rec-orange))' : 'rgb(var(--accent))'} />
+            {t.kcalMax > t.kcalMin && <path d={arc(at(t.kcalMin), at(t.kcalMax))} fill="none" stroke="rgb(var(--rec-green) / 0.28)" strokeWidth={SW} />}
+            {logged && end - start > 1 && <path d={arc(start, end)} fill="none" stroke={color} strokeWidth={SW} strokeLinecap="round" />}
+            {logged && <circle cx={dx} cy={dy} r={7} fill={color} />}
           </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center pb-3 text-center">
-            <div className="tnum text-[30px] font-bold leading-none tracking-tight">{fmtK(Math.abs(left))}</div>
-            <div className="mt-1 text-[13px] text-muted">{over ? 'zu viel' : 'Übrig'}</div>
+          <div className="absolute inset-0 flex flex-col items-center justify-center pb-3 text-center" data-testid="kcal-state" data-state={logged ? st.state : 'empty'}>
+            {!logged ? (
+              <>
+                <div className="tnum text-[30px] font-bold leading-none tracking-tight">{fmtK(t.kcal)}</div>
+                <div className="mt-1 text-[12px] text-muted">noch nichts eingetragen</div>
+              </>
+            ) : st.state === 'below' ? (
+              <>
+                <div className="tnum text-[30px] font-bold leading-none tracking-tight">{fmtK(t.kcal - eaten.kcal)}</div>
+                <div className="mt-1 text-[12px] text-muted">Übrig · Zielbereich ab {fmtK(t.kcalMin)}</div>
+              </>
+            ) : st.state === 'in' ? (
+              <>
+                <div className="text-[15px] font-bold leading-tight text-rec-green">Im Zielbereich</div>
+                <div className="tnum mt-1 max-w-[120px] text-[11.5px] leading-snug text-muted">{st.toMax > 0 ? `noch bis zu ${fmtK(st.toMax)} kcal` : 'Obergrenze erreicht'}</div>
+              </>
+            ) : (
+              <>
+                <div className="tnum text-[30px] font-bold leading-none tracking-tight text-rec-orange">+{fmtK(-st.toMax)}</div>
+                <div className="mt-1 text-[12px] text-muted">über dem Zielbereich</div>
+              </>
+            )}
           </div>
         </div>
         <button onClick={() => setGoalOpen(true)} className="flex flex-col items-center text-center" data-testid="goal-open" aria-label="Ziel anpassen">
-          <div className="tnum text-[20px] font-semibold">{fmtK(t.kcal)}</div>
+          <div className="tnum text-[17px] font-semibold leading-tight">
+            {t.kcalMax > t.kcalMin ? (
+              <>
+                {fmtK(t.kcalMin)}–<br />
+                {fmtK(t.kcalMax)}
+              </>
+            ) : (
+              fmtK(t.kcal)
+            )}
+          </div>
           <div className="flex items-center gap-1 text-[12.5px] text-muted">
             Ziel <Pencil size={11} />
           </div>
         </button>
       </div>
       <div className="mt-1 grid grid-cols-3 gap-4">
-        <Macro label="Kohlenhydrate" value={eaten.carbs} goal={t.carbs} />
-        <Macro label="Eiweiß" value={eaten.protein} goal={t.protein} />
-        <Macro label="Fett" value={eaten.fat} goal={t.fat} />
+        <Macro label="Kohlenhydrate" sum={eaten} k="carbs" goal={t.carbs} />
+        <Macro label="Eiweiß" sum={eaten} k="protein" goal={t.protein} />
+        <Macro label="Fett" sum={eaten} k="fat" goal={t.fat} />
       </div>
+      {logged && (eaten.unknown.carbs > 0 || eaten.unknown.fat > 0 || eaten.unknown.protein > 0) && (
+        <p className="mt-3 text-center text-[11px] text-muted" data-testid="macro-incomplete">
+          „≥“ / „?“ = unvollständig: bei {Math.max(eaten.unknown.carbs, eaten.unknown.fat, eaten.unknown.protein)} {Math.max(eaten.unknown.carbs, eaten.unknown.fat, eaten.unknown.protein) === 1 ? 'Eintrag' : 'Einträgen'} fehlen Werte – Eintrag antippen, um sie zu ergänzen.
+        </p>
+      )}
     </Card>
   );
 }
@@ -77,16 +114,20 @@ function Stat({ value, label, hint }: { value: string; label: string; hint?: str
   );
 }
 
-function Macro({ label, value, goal }: { label: string; value: number; goal: number }) {
+/** Makro: bekannte Summe; fehlen Werte, „≥ x g“ (Untergrenze) und gestreifter Balken; ohne bekannten Wert „?“ */
+function Macro({ label, sum, k, goal }: { label: string; sum: EntrySum; k: 'protein' | 'carbs' | 'fat'; goal: number }) {
+  const value = sum[k];
+  const unknown = sum.unknown[k];
+  const allUnknown = sum.count > 0 && unknown === sum.count;
   const v = goal > 0 ? Math.min(1, value / goal) : 0;
   return (
-    <div className="flex flex-col items-center gap-1.5 text-center">
+    <div className="flex flex-col items-center gap-1.5 text-center" data-testid={`macro-${k}`} data-unknown={unknown}>
       <div className="text-[12.5px] text-muted">{label}</div>
       <div className="relative h-1.5 w-full rounded-full bg-line/10">
-        <div className={cn('absolute inset-y-0 left-0 rounded-full', value > goal * 1.1 ? 'bg-rec-orange' : 'bg-accent')} style={{ width: `${v * 100}%` }} />
+        {!allUnknown && <div className={cn('absolute inset-y-0 left-0 rounded-full', value > goal * 1.1 ? 'bg-rec-orange' : 'bg-accent', unknown > 0 && 'opacity-60')} style={{ width: `${v * 100}%` }} />}
       </div>
       <div className="tnum text-[12.5px] font-semibold">
-        {fmtK(value)} / {fmtK(goal)} g
+        {sum.count === 0 ? '–' : allUnknown ? '?' : `${unknown > 0 ? '≥ ' : ''}${fmtK(value)}`} / {fmtK(goal)} g
       </div>
     </div>
   );
@@ -94,7 +135,7 @@ function Macro({ label, value, goal }: { label: string; value: number; goal: num
 
 /* ───────────────────────── Mahlzeiten-Liste ───────────────────────── */
 
-type Open = { kind: 'add' | 'detail' | 'photo' | 'barcode' | 'search'; meal: MealId | 'other' } | { kind: 'split' } | null;
+type Open = { kind: 'add' | 'detail' | 'photo' | 'barcode' | 'search' | 'recipe'; meal: MealId | 'other' } | { kind: 'split' } | null;
 
 export function MealList({ day, targets }: { day: string; targets: DayTargets }) {
   const s = useStore();
@@ -140,7 +181,7 @@ export function MealList({ day, targets }: { day: string; targets: DayTargets })
                       {fmtK(sum.kcal)} / {fmtK(t.kcal)} kcal
                     </div>
                     <div className={cn('tnum text-[11.5px]', t.protein && sum.protein >= t.protein * 0.9 ? 'text-rec-green' : 'text-muted')}>
-                      {fmtK(sum.protein)} / {t.protein} g Eiweiß
+                      {sum.count && sum.unknown.protein === sum.count ? '?' : `${sum.unknown.protein ? '≥ ' : ''}${fmtK(sum.protein)}`} / {t.protein} g Eiweiß
                     </div>
                   </div>
                 </button>
@@ -171,8 +212,10 @@ export function MealList({ day, targets }: { day: string; targets: DayTargets })
           )}
         </ul>
       </Card>
+      <DayCompleteToggle day={day} />
 
       {open?.kind === 'add' && open.meal !== 'other' && <MealAddSheet day={day} initial={open.meal} onClose={close} onPick={(kind, m) => setOpen({ kind, meal: m })} />}
+      {open?.kind === 'recipe' && <RecipeSheet day={day} meal={meal} onClose={close} />}
       {open?.kind === 'detail' && <MealDetailSheet day={day} meal={open.meal} target={open.meal === 'other' ? undefined : mt.find((x) => x.id === open.meal)} onClose={close} onAdd={() => open.meal !== 'other' && setOpen({ kind: 'add', meal: open.meal })} />}
       <PhotoSheet open={open?.kind === 'photo'} onClose={close} day={day} meal={meal} />
       {open?.kind === 'barcode' && <BarcodeSheet open onClose={close} day={day} meal={meal} />}
@@ -184,11 +227,11 @@ export function MealList({ day, targets }: { day: string; targets: DayTargets })
 
 const mealLabel = (m: MealId | 'other') => (m === 'other' ? 'Ohne Mahlzeit' : MEALS.find((x) => x.id === m)!.label);
 
-function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial: MealId; onClose: () => void; onPick: (k: 'photo' | 'barcode' | 'search', meal: MealId) => void }) {
+function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial: MealId; onClose: () => void; onPick: (k: 'photo' | 'barcode' | 'search' | 'recipe', meal: MealId) => void }) {
   const s = useStore();
   const toast = useToast((t) => t.show);
   const [meal, setMeal] = useState<MealId>(initial);
-  const [form, setForm] = useState({ name: '', kcal: '', protein: '' });
+  const [form, setForm] = useState({ name: '', kcal: '', protein: '', carbs: '', fat: '' });
   const freq = frequentFoods(s.nutrition, meal, dateKey());
   const imgOf = (id?: string) => (id ? s.foods?.find((f) => f.id === id)?.image : undefined);
   const list = freq.length >= 4 ? freq : [...freq, ...QUICK_FOODS.filter((q) => !freq.some((f) => f.name === q.name)).map((q) => ({ ...q, count: 0 }))].slice(0, 6);
@@ -212,15 +255,18 @@ function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial:
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-3 gap-2">
-          <Button variant="secondary" size="lg" className="px-2" onClick={() => onPick('photo', meal)}>
+        <div className="grid grid-cols-4 gap-1.5">
+          <Button variant="secondary" size="lg" className="flex-col gap-0.5 px-1 text-[12px]" onClick={() => onPick('photo', meal)}>
             <Camera size={17} className="shrink-0" /> Foto
           </Button>
-          <Button variant="secondary" size="lg" className="px-2" onClick={() => onPick('barcode', meal)}>
+          <Button variant="secondary" size="lg" className="flex-col gap-0.5 px-1 text-[12px]" onClick={() => onPick('barcode', meal)}>
             <ScanBarcode size={17} className="shrink-0" /> Barcode
           </Button>
-          <Button variant="secondary" size="lg" className="px-2" onClick={() => onPick('search', meal)}>
+          <Button variant="secondary" size="lg" className="flex-col gap-0.5 px-1 text-[12px]" onClick={() => onPick('search', meal)}>
             <Search size={17} className="shrink-0" /> Suchen
+          </Button>
+          <Button variant="secondary" size="lg" className="flex-col gap-0.5 px-1 text-[12px]" onClick={() => onPick('recipe', meal)}>
+            <ChefHat size={17} className="shrink-0" /> Rezepte
           </Button>
         </div>
         <div>
@@ -233,7 +279,7 @@ function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial:
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px]">{q.name}</div>
                     <div className="tnum text-[12px] text-muted">
-                      {q.kcal} kcal · {fmtNum(q.protein)} g Eiweiß{q.count > 1 ? ` · ${q.count}× gegessen` : ''}
+                      {q.kcal} kcal · {q.protein != null ? `${fmtNum(q.protein)} g` : '? g'} Eiweiß{q.count > 1 ? ` · ${q.count}× gegessen` : ''}
                     </div>
                   </div>
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-raised">
@@ -245,26 +291,40 @@ function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial:
           </ul>
         </div>
         <form
-          className="grid grid-cols-[1fr_4.5rem_4.5rem_auto] items-end gap-2"
+          className="flex flex-col gap-2"
+          data-testid="manual-form"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!form.name || !form.kcal) return toast('Name und Kalorien angeben');
-            add({ name: form.name, kcal: Number(form.kcal), protein: Number(form.protein || 0), source: 'manual' });
-            setForm({ name: '', kcal: '', protein: '' });
+            const kcal = optNum(form.kcal);
+            if (!form.name.trim() || kcal == null) return toast('Name und Kalorien angeben');
+            // leere Felder = unbekannt (nicht 0); eine eingetippte 0 bleibt 0
+            add({ name: form.name.trim(), kcal: Math.round(kcal), protein: optNum(form.protein), carbs: optNum(form.carbs), fat: optNum(form.fat), source: 'manual' });
+            setForm({ name: '', kcal: '', protein: '', carbs: '', fat: '' });
           }}
         >
-          <Field label="Von Hand">
-            <Input id="m-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="z. B. Müsli" />
-          </Field>
-          <Field label="kcal">
-            <Input id="m-kcal" inputMode="numeric" value={form.kcal} onChange={(e) => setForm({ ...form, kcal: e.target.value })} />
-          </Field>
-          <Field label="Eiweiß g">
-            <Input id="m-prot" inputMode="numeric" value={form.protein} onChange={(e) => setForm({ ...form, protein: e.target.value })} />
-          </Field>
-          <Button type="submit" variant="primary" size="icon" className="h-10 w-10" aria-label="Eintragen">
-            <Plus size={18} />
-          </Button>
+          <div className="grid grid-cols-[1fr_5rem] items-end gap-2">
+            <Field label="Von Hand">
+              <Input id="m-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="z. B. Müsli" />
+            </Field>
+            <Field label="kcal *">
+              <Input id="m-kcal" inputMode="decimal" value={form.kcal} onChange={(e) => setForm({ ...form, kcal: e.target.value })} />
+            </Field>
+          </div>
+          <div className="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2">
+            <Field label="Eiweiß g">
+              <Input id="m-prot" inputMode="decimal" placeholder="?" value={form.protein} onChange={(e) => setForm({ ...form, protein: e.target.value })} />
+            </Field>
+            <Field label="KH g">
+              <Input id="m-carbs" inputMode="decimal" placeholder="?" value={form.carbs} onChange={(e) => setForm({ ...form, carbs: e.target.value })} />
+            </Field>
+            <Field label="Fett g">
+              <Input id="m-fat" inputMode="decimal" placeholder="?" value={form.fat} onChange={(e) => setForm({ ...form, fat: e.target.value })} />
+            </Field>
+            <Button type="submit" variant="primary" size="icon" className="h-10 w-10" aria-label="Eintragen">
+              <Plus size={18} />
+            </Button>
+          </div>
+          <p className="text-[11px] text-muted">Leer lassen, wenn unbekannt – das zählt nicht als 0 g. Eine eingetippte 0 heißt „enthält keins“.</p>
         </form>
       </div>
     </Sheet>
@@ -278,26 +338,31 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
   const minP = proteinPerMealMin(s.profile.weight);
   const imgOf = (id?: string) => (id ? s.foods?.find((f) => f.id === id)?.image : undefined);
   const main = meal === 'breakfast' || meal === 'lunch' || meal === 'dinner';
+  const [edit, setEdit] = useState<FoodEntry | null>(null);
+  const shown = (k: 'protein' | 'carbs' | 'fat') => (!sum.count ? '–' : sum.unknown[k] === sum.count ? '?' : `${sum.unknown[k] ? '≥' : ''}${fmtK(sum[k])}`);
+  if (edit) return <EntryEditSheet day={day} entry={edit} onClose={() => setEdit(null)} />;
   return (
     <Sheet open onClose={onClose} title={mealLabel(meal)}>
       <div className="flex flex-col gap-3" data-testid="meal-detail">
         <div className="tnum grid grid-cols-4 gap-2 rounded-2xl bg-raised px-3 py-3 text-center">
-          {[
-            ['kcal', sum.kcal, target?.kcal],
-            ['Eiweiß', sum.protein, target?.protein],
-            ['KH', sum.carbs, undefined],
-            ['Fett', sum.fat, undefined],
-          ].map(([l, v, g]) => (
-            <div key={l as string}>
-              <div className="text-[16px] font-semibold">{fmtK(v as number)}</div>
+          {(
+            [
+              ['kcal', sum.count ? fmtK(sum.kcal) : '–', target?.kcal],
+              ['Eiweiß', shown('protein'), target?.protein],
+              ['KH', shown('carbs'), undefined],
+              ['Fett', shown('fat'), undefined],
+            ] as const
+          ).map(([l, v, g]) => (
+            <div key={l}>
+              <div className="text-[16px] font-semibold">{v}</div>
               <div className="text-[11px] text-muted">
-                {l as string}
-                {g != null ? ` / ${fmtK(g as number)}` : ''}
+                {l}
+                {g != null ? ` / ${fmtK(g)}` : ''}
               </div>
             </div>
           ))}
         </div>
-        {main && entries.length > 0 && sum.protein < minP && (
+        {main && entries.length > 0 && sum.unknown.protein === 0 && sum.protein < minP && (
           <p className="rounded-xl bg-rec-yellow/10 px-3 py-2 text-[12.5px]">
             Noch {fmtK(minP - sum.protein)} g Eiweiß bis {minP} g (0,4 g/kg) – ab da nutzt eine Mahlzeit den Muskelaufbau voll aus.
           </p>
@@ -306,20 +371,18 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
           {entries.map((e) => (
             <li key={e.id} className="flex items-center gap-2 py-2.5 text-[14px]">
               {imgOf(e.foodId) && <FoodThumb src={imgOf(e.foodId)} size={36} />}
-              <div className="min-w-0 flex-1">
+              <button className="min-w-0 flex-1 text-left" onClick={() => setEdit(e)} aria-label={`${e.name} bearbeiten`}>
                 <div className="truncate">
-                  {e.source === 'photo' ? '📷 ' : e.source === 'barcode' ? '▥ ' : ''}
+                  {e.source === 'photo' ? '📷 ' : e.source === 'barcode' ? '▥ ' : e.source === 'recipe' ? '🍲 ' : ''}
                   {e.name}
                 </div>
-                <div className="tnum text-[12px] text-muted">
-                  {e.kcal} kcal · {fmtNum(e.protein)} g Eiweiß
-                </div>
-              </div>
+                <div className="tnum text-[12px] text-muted">{macroLine(e)}</div>
+              </button>
               <select
                 aria-label="Mahlzeit ändern"
                 value={e.meal ?? ''}
                 onChange={(ev) => s.moveFood(day, e.id, ev.target.value as MealId)}
-                className="h-8 max-w-[7.5rem] rounded-lg border border-line/10 bg-raised px-1.5 text-[12px]"
+                className="h-8 max-w-[6.5rem] rounded-lg border border-line/10 bg-raised px-1.5 text-[12px]"
               >
                 {!e.meal && <option value="">Zuordnen …</option>}
                 {MEALS.map((m) => (
@@ -335,6 +398,7 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
           ))}
           {!entries.length && <li className="py-6 text-center text-[13px] text-muted">Noch nichts eingetragen.</li>}
         </ul>
+        {entries.length > 0 && <p className="text-[11px] text-muted">Eintrag antippen, um Name, Menge oder Nährwerte zu ändern. „?“ = unbekannt.</p>}
         {meal !== 'other' && (
           <Button variant="primary" size="lg" onClick={onAdd}>
             <Plus size={17} /> Hinzufügen
@@ -342,6 +406,106 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
         )}
       </div>
     </Sheet>
+  );
+}
+
+/** „412 kcal · 30 g E · ? KH · 12 g F“ – unbekannte Werte als „?“ */
+export function macroLine(e: Pick<FoodEntry, 'kcal' | 'protein' | 'carbs' | 'fat'>) {
+  const f = (v: number | undefined, l: string) => (v == null ? `? ${l}` : `${fmtNum(v)} g ${l}`);
+  return `${e.kcal} kcal · ${f(e.protein, 'E')} · ${f(e.carbs, 'KH')} · ${f(e.fat, 'F')}`;
+}
+
+const numStr = (v?: number) => (v == null ? '' : String(Math.round(v * 10) / 10).replace('.', ','));
+
+/** Eintrag bearbeiten: Name, Menge, Nährwerte. Menge ändern → alle bekannten Werte proportional mitrechnen. */
+export function EntryEditSheet({ day, entry, onClose }: { day: string; entry: FoodEntry; onClose: () => void }) {
+  const s = useStore();
+  const toast = useToast((t) => t.show);
+  const baseName = entry.grams ? entry.name.replace(/ · \d+ g$/, '') : entry.name;
+  const [f, setF] = useState({ name: baseName, grams: numStr(entry.grams), kcal: numStr(entry.kcal), protein: numStr(entry.protein), carbs: numStr(entry.carbs), fat: numStr(entry.fat) });
+  const setGrams = (g: string) => {
+    const old = optNum(f.grams);
+    const nu = optNum(g);
+    const kcal = optNum(f.kcal);
+    if (old && nu && kcal != null) {
+      const sc = scaleEntry({ kcal, protein: optNum(f.protein), carbs: optNum(f.carbs), fat: optNum(f.fat) }, old, nu);
+      setF({ ...f, grams: g, kcal: numStr(sc.kcal), protein: numStr(sc.protein), carbs: numStr(sc.carbs), fat: numStr(sc.fat) });
+    } else setF({ ...f, grams: g });
+  };
+  const save = () => {
+    const kcal = optNum(f.kcal);
+    if (!f.name.trim() || kcal == null) return toast('Name und Kalorien angeben');
+    const grams = optNum(f.grams);
+    s.updateFood(day, entry.id, {
+      name: grams && entry.grams ? `${f.name.trim()} · ${Math.round(grams)} g` : f.name.trim(),
+      grams: grams != null ? Math.round(grams) : undefined,
+      kcal: Math.round(kcal),
+      protein: optNum(f.protein),
+      carbs: optNum(f.carbs),
+      fat: optNum(f.fat),
+    });
+    toast('Eintrag geändert');
+    onClose();
+  };
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title="Eintrag bearbeiten"
+      footer={
+        <Button variant="primary" size="lg" className="w-full" onClick={save}>
+          Speichern
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-3" data-testid="entry-edit">
+        <Field label="Name">
+          <Input id="e-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        </Field>
+        <Field label={entry.grams ? 'Menge in g (rechnet die Nährwerte mit)' : 'Menge in g (optional)'}>
+          <Input id="e-grams" inputMode="decimal" placeholder="?" value={f.grams} onChange={(e) => setGrams(e.target.value)} />
+        </Field>
+        <div className="grid grid-cols-4 gap-2">
+          {(
+            [
+              ['kcal', 'kcal'],
+              ['protein', 'Eiweiß g'],
+              ['carbs', 'KH g'],
+              ['fat', 'Fett g'],
+            ] as const
+          ).map(([k, l]) => (
+            <Field key={k} label={l}>
+              <Input id={`e-${k}`} inputMode="decimal" placeholder="?" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+            </Field>
+          ))}
+        </div>
+        <p className="text-[11px] text-muted">Leer = unbekannt (zählt nicht als 0). Ohne bekannte Menge werden die Werte beim Ändern nicht umgerechnet.</p>
+      </div>
+    </Sheet>
+  );
+}
+
+/** „Tag vollständig erfasst“ – nur bestätigte Tage zählen für Durchschnitte und die Bedarfsschätzung */
+function DayCompleteToggle({ day }: { day: string }) {
+  const s = useStore();
+  const n = s.nutrition[day];
+  const done = !!n?.complete;
+  if (!n?.entries.length && !done) return null;
+  return (
+    <button
+      onClick={() => s.setDayComplete(day, !done)}
+      data-testid="day-complete"
+      aria-pressed={done}
+      className={cn('flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition', done ? 'border-rec-green/40 bg-rec-green/[0.08]' : 'border-line/10 bg-surface')}
+    >
+      <span className={cn('grid h-6 w-6 shrink-0 place-items-center rounded-full border', done ? 'border-rec-green bg-rec-green text-bg' : 'border-line/30')}>{done && <Check size={14} strokeWidth={3} />}</span>
+      <span className="min-w-0">
+        <span className="block text-[14px] font-semibold">{done ? 'Tag vollständig erfasst' : 'Alles eingetragen?'}</span>
+        <span className="block text-[11.5px] text-muted">
+          {done ? 'Zählt für Durchschnitte und die Kalorienempfehlung.' : 'Antippen, wenn der Tag komplett ist – sonst zählt er nicht in Durchschnitte.'}
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -460,7 +624,8 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
             ) : (
               <>
                 Aus deinem Gewichtsverlauf{tr ? ` (Ø ${fmtNum(tr.mean, 1)} kg, ${tr.perWeek >= 0 ? '+' : ''}${fmtNum(tr.perWeek, 2)} kg/Woche)` : ''}: {advice.title}.{' '}
-                {advice.delta !== 0 ? `${advice.delta > 0 ? '+' : '−'}${Math.abs(advice.delta)} kcal gegenüber jetzt.` : 'Dein Ziel passt.'}
+                {advice.delta !== 0 ? `${advice.delta > 0 ? '+' : '−'}${Math.abs(advice.delta)} kcal gegenüber jetzt.` : advice.status === 'adherence' ? 'Ziel bleibt – erst das Ziel einhalten.' : 'Dein Ziel passt.'}
+                <span className="mt-1 block text-[11.5px]">{advice.text}</span>
               </>
             )}{' '}
             Eiweiß: 1,8 g pro kg Körpergewicht.
@@ -532,7 +697,7 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
             })}
           </div>
           <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
-            Ab ~1,6 g/kg ist der Zusatznutzen fürs Muskelwachstum gering, bis 2,2 g/kg gibt es noch einen kleinen Vorteil (Morton et al. 2018).
+            Morton et al. 2018 (Meta-Analyse): Oberhalb von ~1,6 g/kg brachte mehr Eiweiß im Mittel keinen weiteren Muskelzuwachs. 2,2 g/kg ist die obere Grenze des 95-%-Konfidenzintervalls dieser Schwelle – also ein Sicherheitspuffer für Menschen, deren Bedarf höher liegt, kein belegter Zusatznutzen gegenüber 1,6 g/kg.
           </p>
         </div>
 
@@ -573,27 +738,40 @@ function Stepper({ value, step, min, max, unit, onChange }: { value: number; ste
 
 /* ───────────────────────── Eiweiß-Hinweis (ab dem Nachmittag) ───────────────────────── */
 
-export function ProteinNudge({ day, eaten, targets }: { day: string; eaten: ReturnType<typeof sumEntries>; targets: DayTargets }) {
+/** Vorschläge für den Rest des Tages – verbleibende kcal + Eiweiß, Tageszeit, Gewohnheit, Vorlieben/Ausschlüsse */
+export function SuggestionsCard({ day, eaten, targets }: { day: string; eaten: EntrySum; targets: DayTargets }) {
   const s = useStore();
   const toast = useToast((t) => t.show);
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const now = new Date();
-  const missing = Math.round(targets.protein - eaten.protein);
-  if (day !== dateKey() || now.getHours() < 16 || missing < 15) return null;
-  const ideas = proteinIdeas(s.nutrition, day, missing, targets.kcal - eaten.kcal);
+  if (day !== dateKey() || now.getHours() < 15 || !eaten.count) return null;
+  const kcalLeft = Math.round(targets.kcal - eaten.kcal);
+  const proteinKnown = eaten.unknown.protein === 0;
+  const proteinLeft = proteinKnown ? Math.max(0, Math.round(targets.protein - eaten.protein)) : 0;
+  if (kcalLeft < 150 && proteinLeft < 15) return null;
+  const ideas = mealSuggestions({ nutrition: s.nutrition, foods: s.foods, today: day, now, remaining: { kcal: Math.max(0, kcalLeft), protein: proteinLeft }, prefs: s.settings.foodPrefs });
   const meal = mealByTime(now) === 'dinner' ? 'dinner' : 'snack';
   return (
-    <Card className="border-accent/25" data-testid="protein-nudge">
-      <div className="text-[15px] font-semibold">Noch {missing} g Eiweiß offen</div>
-      <p className="mt-0.5 text-[12.5px] text-muted">
-        {now.getHours() >= 20 ? 'Eine eiweißreiche Mahlzeit vor dem Schlafen (z. B. Quark oder Skyr) hilft dem Muskelaufbau über Nacht.' : 'Mit einer dieser Portionen kommst du näher ran:'}
-      </p>
-      {ideas.length > 0 && (
+    <Card className="border-accent/25" data-testid="suggestions">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <div className="text-[15px] font-semibold">
+            {kcalLeft > 0 ? `Noch ${fmtK(kcalLeft)} kcal` : 'Kalorien erreicht'}
+            {proteinLeft >= 15 ? ` · ${proteinLeft} g Eiweiß offen` : ''}
+          </div>
+          {!proteinKnown && <div className="text-[11.5px] text-muted">Eiweiß unbekannt bei {eaten.unknown.protein} Einträgen – Vorschläge nur nach Kalorien.</div>}
+        </div>
+        <button onClick={() => setPrefsOpen(true)} className="flex shrink-0 items-center gap-1 text-[12px] text-accent" aria-label="Vorlieben">
+          <SlidersHorizontal size={13} /> Vorlieben
+        </button>
+      </div>
+      {ideas.length ? (
         <ul className="mt-2 flex flex-col gap-1.5">
           {ideas.map((q) => (
             <li key={q.name}>
               <button
                 onClick={() => {
-                  const { count: _c, score: _s, ...e } = q;
+                  const { count: _c, score: _s, why: _w, ...e } = q;
                   s.addFood(day, { ...e, meal });
                   toast(`${q.name} eingetragen`);
                 }}
@@ -601,17 +779,247 @@ export function ProteinNudge({ day, eaten, targets }: { day: string; eaten: Retu
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[13.5px] font-medium">{q.name}</div>
-                  <div className="tnum text-[11.5px] text-muted">
-                    +{fmtNum(q.protein)} g Eiweiß · {q.kcal} kcal
-                  </div>
+                  <div className="tnum text-[11.5px] text-muted">{q.why}</div>
                 </div>
                 <Plus size={16} className="shrink-0 text-muted" />
               </button>
             </li>
           ))}
         </ul>
+      ) : (
+        <p className="mt-1.5 text-[12.5px] text-muted">Nichts Passendes unter deinen Lebensmitteln – trag öfter Gegessenes ein oder lege ein Rezept an.</p>
       )}
+      {now.getHours() >= 20 && proteinLeft >= 15 && <p className="mt-2 text-[11.5px] text-muted">Vor dem Schlafen eignet sich eine eiweißreiche Mahlzeit (z. B. Quark) – sie unterstützt den Muskelaufbau über Nacht.</p>}
+      {prefsOpen && <PrefsSheet onClose={() => setPrefsOpen(false)} />}
     </Card>
+  );
+}
+
+function PrefsSheet({ onClose }: { onClose: () => void }) {
+  const s = useStore();
+  const p = s.settings.foodPrefs ?? { like: [], exclude: [] };
+  const [like, setLike] = useState(p.like.join(', '));
+  const [excl, setExcl] = useState(p.exclude.join(', '));
+  const split = (x: string) => x.split(/[,;\n]/).map((w) => w.trim().toLowerCase()).filter(Boolean);
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title="Vorlieben für Vorschläge"
+      footer={
+        <Button
+          variant="primary"
+          size="lg"
+          className="w-full"
+          onClick={() => {
+            s.mutate((d) => void (d.settings.foodPrefs = { like: split(like), exclude: split(excl) }));
+            onClose();
+          }}
+        >
+          Speichern
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-3" data-testid="prefs">
+        <Field label="Mag ich gern (wird bevorzugt)">
+          <Input id="pref-like" placeholder="z. B. skyr, hähnchen, reis" value={like} onChange={(e) => setLike(e.target.value)} />
+        </Field>
+        <Field label="Nie vorschlagen">
+          <Input id="pref-excl" placeholder="z. B. fisch, thunfisch, ei" value={excl} onChange={(e) => setExcl(e.target.value)} />
+        </Field>
+        <p className="text-[11.5px] text-muted">Stichwörter mit Komma trennen. Ein Vorschlag wird ausgeschlossen, sobald sein Name eines der Wörter enthält.</p>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ───────────────────────── Rezepte ───────────────────────── */
+
+type Ing = NonNullable<FoodItem['recipe']>['ingredients'][number];
+
+function RecipeSheet({ day, meal, onClose }: { day: string; meal?: MealId; onClose: () => void }) {
+  const s = useStore();
+  const recipes = (s.foods ?? []).filter((f) => f.recipe);
+  const [view, setView] = useState<{ kind: 'list' } | { kind: 'edit'; id?: string } | { kind: 'log'; food: FoodItem }>({ kind: 'list' });
+  if (view.kind === 'edit') return <RecipeEditor id={view.id} onClose={() => setView({ kind: 'list' })} />;
+  return (
+    <Sheet open onClose={onClose} title={view.kind === 'log' ? 'Portion wählen' : 'Rezepte'}>
+      {view.kind === 'log' ? (
+        <PortionPicker food={view.food} day={day} source="recipe" meal={meal} onDone={onClose} />
+      ) : (
+        <div className="flex flex-col gap-3" data-testid="recipes">
+          {recipes.length ? (
+            <ul className="flex flex-col gap-1.5">
+              {recipes.map((r) => (
+                <li key={r.id} className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2.5">
+                  <button className="min-w-0 flex-1 text-left" onClick={() => setView({ kind: 'log', food: r })}>
+                    <div className="truncate text-[14px] font-medium">🍲 {r.name}</div>
+                    <div className="tnum text-[11.5px] text-muted">
+                      {r.recipe!.servings} Portionen à {r.servingG} g · {Math.round((r.kcal100 * (r.servingG ?? 100)) / 100)} kcal · {fmtNum(Math.round((r.protein100 * (r.servingG ?? 100)) / 10) / 10)} g Eiweiß pro Portion
+                    </div>
+                  </button>
+                  <Button size="icon" variant="ghost" aria-label={`${r.name} bearbeiten`} onClick={() => setView({ kind: 'edit', id: r.id })}>
+                    <Pencil size={14} />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-[13px] text-muted">Noch keine Rezepte. Lege eins aus mehreren Zutaten an, z. B. deinen Meal-Prep-Topf, und trage später einzelne Portionen ein.</p>
+          )}
+          <Button variant="primary" size="lg" onClick={() => setView({ kind: 'edit' })}>
+            <Plus size={17} /> Neues Rezept
+          </Button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function RecipeEditor({ id, onClose }: { id?: string; onClose: () => void }) {
+  const s = useStore();
+  const toast = useToast((t) => t.show);
+  const cur = id ? s.foods?.find((f) => f.id === id) : undefined;
+  const [name, setName] = useState(cur?.name ?? '');
+  const [ings, setIngs] = useState<Ing[]>(cur?.recipe?.ingredients ?? []);
+  const [servings, setServings] = useState(String(cur?.recipe?.servings ?? 4));
+  const sumG = ings.reduce((a, i) => a + i.grams, 0);
+  const [total, setTotal] = useState(cur?.recipe ? String(cur.recipe.totalG) : '');
+  const [q, setQ] = useState('');
+  const [pick, setPick] = useState<FoodItem | null>(null);
+  const [g, setG] = useState('');
+  const [manual, setManual] = useState({ name: '', grams: '', kcal: '', protein: '', carbs: '', fat: '' });
+  const found = q.trim().length >= 2 ? [...searchMine((s.foods ?? []).filter((f) => !f.recipe), q), ...searchBasics(q)].slice(0, 8) : [];
+  const sum = sumEntries(ings.map((i, k) => ({ id: String(k), ...i })));
+  const totalG = optNum(total) ?? sumG;
+  const n = Math.max(1, Math.round(optNum(servings) ?? 1));
+  const addPicked = () => {
+    const grams = optNum(g);
+    if (!pick || !grams) return;
+    const p = portion(pick, grams);
+    setIngs([...ings, { name: pick.name, grams: Math.round(grams), kcal: p.kcal, protein: p.protein, carbs: p.carbs, fat: p.fat }]);
+    setPick(null);
+    setQ('');
+    setG('');
+  };
+  const addManual = () => {
+    const grams = optNum(manual.grams);
+    const kcal = optNum(manual.kcal);
+    if (!manual.name.trim() || !grams || kcal == null) return toast('Name, Menge und kcal der Zutat angeben');
+    setIngs([...ings, { name: manual.name.trim(), grams: Math.round(grams), kcal: Math.round(kcal), protein: optNum(manual.protein), carbs: optNum(manual.carbs), fat: optNum(manual.fat) }]);
+    setManual({ name: '', grams: '', kcal: '', protein: '', carbs: '', fat: '' });
+  };
+  const save = () => {
+    if (!name.trim() || !ings.length) return toast('Name und mindestens eine Zutat angeben');
+    s.saveRecipe({ id, name, ingredients: ings, totalG: totalG || sumG, servings: n });
+    toast(`Rezept „${name.trim()}“ gespeichert`);
+    onClose();
+  };
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={cur ? 'Rezept bearbeiten' : 'Neues Rezept'}
+      footer={
+        <Button variant="primary" size="lg" className="w-full" onClick={save} disabled={!name.trim() || !ings.length}>
+          Rezept speichern
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-3" data-testid="recipe-editor">
+        <Field label="Name">
+          <Input id="r-name" placeholder="z. B. Chili con Carne (Meal Prep)" value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <div>
+          <div className="label mb-1">Zutaten</div>
+          <ul className="flex flex-col divide-y divide-line/[0.06]" data-testid="recipe-ings">
+            {ings.map((i, k) => (
+              <li key={k} className="flex items-center gap-2 py-2 text-[13px]">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate">
+                    {i.name} · {i.grams} g
+                  </div>
+                  <div className="tnum text-[11.5px] text-muted">{macroLine(i)}</div>
+                </div>
+                <Button size="icon" variant="ghost" aria-label={`${i.name} entfernen`} onClick={() => setIngs(ings.filter((_, x) => x !== k))}>
+                  <Trash2 size={13} />
+                </Button>
+              </li>
+            ))}
+            {!ings.length && <li className="py-3 text-[12.5px] text-muted">Noch keine Zutaten.</li>}
+          </ul>
+        </div>
+        <div className="rounded-2xl bg-raised p-3">
+          <div className="mb-1.5 text-[12.5px] font-semibold">Zutat hinzufügen</div>
+          {pick ? (
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1 text-[13px]">
+                <div className="truncate font-medium">{pick.name}</div>
+                <div className="text-[11px] text-muted">
+                  {pick.kcal100} kcal · {fmtNum(pick.protein100)} g E je 100 g
+                </div>
+              </div>
+              <Field label="Menge g">
+                <Input id="r-g" inputMode="decimal" autoFocus className="w-20" value={g} onChange={(e) => setG(e.target.value)} />
+              </Field>
+              <Button variant="primary" size="icon" className="h-10 w-10" aria-label="Zutat übernehmen" onClick={addPicked}>
+                <Plus size={17} />
+              </Button>
+            </div>
+          ) : (
+            <>
+              <Input id="r-q" placeholder="Zutat suchen (eigene + Grundnahrungsmittel)" value={q} onChange={(e) => setQ(e.target.value)} />
+              {found.length > 0 && (
+                <ul className="mt-1.5 flex flex-col gap-1">
+                  {found.map((f) => (
+                    <li key={f.id}>
+                      <button className="w-full rounded-lg bg-bg/60 px-2.5 py-1.5 text-left text-[12.5px]" onClick={() => setPick(f)}>
+                        {f.name}
+                        {f.brand ? ` · ${f.brand}` : ''} <span className="text-muted">({f.kcal100} kcal/100 g)</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <details className="mt-2">
+                <summary className="cursor-pointer text-[12px] text-muted">Oder von Hand (Werte für die Menge)</summary>
+                <div className="mt-2 grid grid-cols-3 gap-1.5">
+                  <Input id="r-mn" placeholder="Name" className="col-span-2" value={manual.name} onChange={(e) => setManual({ ...manual, name: e.target.value })} />
+                  <Input id="r-mg" placeholder="g" inputMode="decimal" value={manual.grams} onChange={(e) => setManual({ ...manual, grams: e.target.value })} />
+                  <Input id="r-mk" placeholder="kcal" inputMode="decimal" value={manual.kcal} onChange={(e) => setManual({ ...manual, kcal: e.target.value })} />
+                  <Input id="r-mp" placeholder="Eiweiß ?" inputMode="decimal" value={manual.protein} onChange={(e) => setManual({ ...manual, protein: e.target.value })} />
+                  <Input id="r-mc" placeholder="KH ?" inputMode="decimal" value={manual.carbs} onChange={(e) => setManual({ ...manual, carbs: e.target.value })} />
+                  <Input id="r-mf" placeholder="Fett ?" inputMode="decimal" value={manual.fat} onChange={(e) => setManual({ ...manual, fat: e.target.value })} />
+                  <Button variant="secondary" className="col-span-2" onClick={addManual}>
+                    Zutat hinzufügen
+                  </Button>
+                </div>
+              </details>
+            </>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={`Gesamtgewicht fertig (g)`}>
+            <Input id="r-total" inputMode="decimal" placeholder={String(sumG || '')} value={total} onChange={(e) => setTotal(e.target.value)} />
+          </Field>
+          <Field label="Portionen">
+            <Input id="r-serv" inputMode="numeric" value={servings} onChange={(e) => setServings(e.target.value)} />
+          </Field>
+        </div>
+        <p className="text-[11px] text-muted">Gesamtgewicht leer = Summe der Zutaten ({sumG} g). Nach dem Kochen gewogen ist genauer (Wasser verdampft oder kommt dazu).</p>
+        {ings.length > 0 && (
+          <div className="tnum rounded-2xl bg-accent/10 px-3.5 py-3 text-[12.5px]" data-testid="recipe-portion">
+            <div className="font-semibold">
+              1 Portion ≈ {Math.round(totalG / n)} g · {Math.round(sum.kcal / n)} kcal
+            </div>
+            <div className="text-muted">
+              {sum.unknown.protein ? '≥ ' : ''}
+              {fmtNum(Math.round((sum.protein / n) * 10) / 10)} g Eiweiß · {sum.unknown.carbs ? '? ' : `${fmtNum(Math.round((sum.carbs / n) * 10) / 10)} g `}KH · {sum.unknown.fat ? '? ' : `${fmtNum(Math.round((sum.fat / n) * 10) / 10)} g `}Fett
+            </div>
+          </div>
+        )}
+      </div>
+    </Sheet>
   );
 }
 

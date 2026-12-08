@@ -332,7 +332,7 @@ export function syncMerge(local: AppData, remote: AppData, now = Date.now()): Ap
       const cur = d.nutrition[day] ?? { entries: [], creatine: false };
       const entries = [...cur.entries];
       for (const e of n.entries) if (alive(e.id) && !entries.some((x) => x.id === e.id)) entries.push(structuredClone(e));
-      d.nutrition[day] = { entries: entries.filter((e) => alive(e.id)), creatine: cur.creatine || n.creatine, sleep: n.sleep ?? cur.sleep };
+      d.nutrition[day] = { entries: entries.filter((e) => alive(e.id)), creatine: cur.creatine || n.creatine, sleep: n.sleep ?? cur.sleep, complete: n.complete ?? cur.complete };
     }
 
   // Check-ins & Verfügbarkeit: je Tag; bei Konflikt gewinnt der neuere Stand

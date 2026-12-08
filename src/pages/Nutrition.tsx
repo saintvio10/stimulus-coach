@@ -10,8 +10,8 @@ import type { AppData } from '../lib/types';
 import { addDays, cn, dateKey, fmtDate, fmtNum, relDayLabel } from '../lib/utils';
 import { ChartTooltip, axisProps } from './Progress';
 import { AiCostCard } from '../components/FoodAdd';
-import { DaySummary, MealList, ProteinNudge } from '../components/MealsView';
-import { dayTargets, sumEntries } from '../engine/meals';
+import { DaySummary, MealList, SuggestionsCard } from '../components/MealsView';
+import { dayTargets, intakeStats, sumEntries } from '../engine/meals';
 
 export default function NutritionPage() {
   const s = useStore();
@@ -23,18 +23,15 @@ export default function NutritionPage() {
   const targets = dayTargets(t, s.profile.weight);
   const advice = calorieAdvice(s as unknown as AppData);
   const start = startingCalories(s as unknown as AppData);
+  // nicht protokollierte Tage: kein Balken (nicht 0); unvollständige Tage blass
   const week = Array.from({ length: 14 }, (_, i) => addDays(dateKey(), -13 + i)).map((d) => {
     const x = s.nutrition[d];
-    return {
-      label: fmtDate(d),
-      kcal: x ? x.entries.reduce((a, e) => a + e.kcal, 0) : 0,
-      protein: x ? x.entries.reduce((a, e) => a + e.protein, 0) : 0,
-      logged: !!x?.entries.length,
-    };
+    const k = x?.entries.length ? sumEntries(x.entries).kcal : null;
+    return { label: fmtDate(d), complete: k != null && x?.complete ? k : null, partial: k != null && !x?.complete ? k : null };
   });
-  const logged = week.slice(-7).filter((w) => w.logged);
-  const avgK = logged.length ? logged.reduce((a, w) => a + w.kcal, 0) / logged.length : null;
-  const avgP = logged.length ? logged.reduce((a, w) => a + w.protein, 0) / logged.length : null;
+  const st7 = intakeStats(s.nutrition, addDays(dateKey(), -6), dateKey());
+  const avgK = st7.avgKcal;
+  const avgP = st7.avgProtein;
   const creatineDays = Array.from({ length: 7 }, (_, i) => s.nutrition[addDays(dateKey(), -i)]?.creatine).filter(Boolean).length;
   const sleep = n.sleep ?? s.checkIns[day]?.sleepHours;
   if (!s.settings.nutritionEnabled)
@@ -64,7 +61,7 @@ export default function NutritionPage() {
       </div>
 
       <DaySummary eaten={eaten} t={targets} />
-      <ProteinNudge day={day} eaten={eaten} targets={targets} />
+      <SuggestionsCard day={day} eaten={eaten} targets={targets} />
       <MealList day={day} targets={targets} />
 
       <Card className="grid grid-cols-2 gap-4">
@@ -93,7 +90,7 @@ export default function NutritionPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-4">
-          <Card className={cn(advice.status === 'low' && 'border-rec-yellow/25', advice.status === 'high' && 'border-rec-orange/25', advice.status === 'ok' && 'border-rec-green/25')}>
+          <Card className={cn((advice.status === 'low' || advice.status === 'adherence') && 'border-rec-yellow/25', advice.status === 'high' && 'border-rec-orange/25', advice.status === 'ok' && 'border-rec-green/25')}>
             <SectionTitle
               action={
                 <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', s.settings.kcalAuto === false ? 'bg-raised text-muted' : 'bg-accent/15 text-accent')}>
@@ -108,7 +105,7 @@ export default function NutritionPage() {
               <div
                 className={cn(
                   'grid h-10 w-10 shrink-0 place-items-center rounded-full',
-                  advice.status === 'low' ? 'bg-rec-yellow/15 text-rec-yellow' : advice.status === 'high' ? 'bg-rec-orange/15 text-rec-orange' : 'bg-rec-green/15 text-rec-green',
+                  advice.status === 'low' || advice.status === 'adherence' ? 'bg-rec-yellow/15 text-rec-yellow' : advice.status === 'high' ? 'bg-rec-orange/15 text-rec-orange' : 'bg-rec-green/15 text-rec-green',
                 )}
               >
                 {advice.status === 'low' ? <TrendingUp size={18} /> : advice.status === 'high' ? <TrendingDown size={18} /> : <Minus size={18} />}
@@ -157,11 +154,16 @@ export default function NutritionPage() {
           <Card className="grid grid-cols-3 gap-3">
             <div>
               <div className="label">Ø kcal 7 T</div>
-              <div className="tnum mt-1 text-[18px] font-semibold">{avgK ? fmtNum(avgK, 0) : '–'}</div>
+              <div className="tnum mt-1 text-[18px] font-semibold">{avgK != null ? fmtNum(avgK, 0) : '–'}</div>
+              <div className="text-[10.5px] text-muted" data-testid="avg-basis">
+                {st7.complete ? `aus ${st7.complete} vollständig erfassten ${st7.complete === 1 ? 'Tag' : 'Tagen'}` : 'kein Tag vollständig erfasst'}
+                {st7.partial ? ` · ${st7.partial} unvollständig nicht gezählt` : ''}
+              </div>
             </div>
             <div>
               <div className="label">Ø Protein</div>
-              <div className="tnum mt-1 text-[18px] font-semibold">{avgP ? `${fmtNum(avgP, 0)} g` : '–'}</div>
+              <div className="tnum mt-1 text-[18px] font-semibold">{avgP != null ? `${fmtNum(avgP, 0)} g` : '–'}</div>
+              <div className="text-[10.5px] text-muted">{st7.proteinDays ? `aus ${st7.proteinDays} ${st7.proteinDays === 1 ? 'Tag' : 'Tagen'}` : ''}</div>
             </div>
             <div>
               <div className="label">Kreatin</div>
@@ -181,11 +183,12 @@ export default function NutritionPage() {
               <YAxis {...axisProps} />
               <ReferenceArea y1={t.kcalMin} y2={t.kcalMax} fill="rgb(var(--rec-green))" fillOpacity={0.08} />
               <Tooltip content={<ChartTooltip unit=" kcal" />} cursor={{ fill: 'rgb(var(--line) / 0.04)' }} />
-              <Bar dataKey="kcal" name="Kalorien" fill="rgb(var(--accent))" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="complete" stackId="k" name="vollständig erfasst" fill="rgb(var(--accent))" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="partial" stackId="k" name="unvollständig" fill="rgb(var(--accent) / 0.3)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <p className="mt-2 text-[11px] text-muted">Grüner Bereich = Zielkorridor. Die Empfehlung basiert auf deinem Gewichtstrend der letzten 21 Tage (lineare Regression).</p>
+        <p className="mt-2 text-[11px] text-muted">Grüner Bereich = Zielkorridor. Kräftige Balken = Tag vollständig erfasst, blasse = unvollständig (zählt nicht in Durchschnitte), kein Balken = nichts eingetragen.</p>
       </Card>
 
       <AiCostCard />

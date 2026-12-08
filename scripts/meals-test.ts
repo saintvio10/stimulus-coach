@@ -1,5 +1,5 @@
 // Mahlzeiten: Tagesziele, Aufteilung, Eiweiß pro Mahlzeit, Zuordnung, Aktivitätsverbrauch
-import { MEAL_SPLITS, dayTargets, frequentFoods, proteinIdeas, groupByMeal, mealByTime, mealTargets, proteinPerMealMin, sumEntries } from '../src/engine/meals';
+import { MEAL_SPLITS, dayTargets, frequentFoods, mealSuggestions, groupByMeal, mealByTime, mealTargets, proteinPerMealMin, sumEntries } from '../src/engine/meals';
 import type { FoodEntry, MealSplitId, NutritionDay } from '../src/lib/types';
 
 let fails = 0;
@@ -51,9 +51,10 @@ ok(fb[0].name === 'Haferflocken mit Milch' && fb.length === 3 && fb[2].name === 
 ok(!('id' in fs[0]) && !('meal' in fs[0]), 'Vorschlag ohne alte ID/Mahlzeit – wird als neuer Eintrag gespeichert');
 
 // Eiweiß-Ideen: eiweißdicht, oft gegessen zuerst; Pizza (wenig Eiweiß je kcal) nie
-const ideas = proteinIdeas(nut, day(0), 40, 600);
-ok(ideas.length === 3 && ideas[0].name.startsWith('ESN') && !ideas.some((x) => x.name === 'Pizza' || x.name.startsWith('Haferflocken')), `Eiweiß-Ideen: ${ideas.map((x) => x.name).join(', ')}`);
-ok(proteinIdeas({}, day(0), 40, 600).length === 3, 'ohne eigene Einträge → Standard-Vorschläge (Skyr, Shake …)');
+
+const ideas = mealSuggestions({ nutrition: nut, today: day(0), now: at(16), remaining: { kcal: 600, protein: 40 } });
+ok(ideas.length === 3 && ideas[0].name.startsWith('ESN') && !ideas.some((x) => x.name === 'Pizza'), `Nachmittag, 600 kcal/40 g offen: ${ideas.map((x) => x.name).join(', ')}`);
+ok(mealSuggestions({ nutrition: {}, today: day(0), now: at(16), remaining: { kcal: 600, protein: 40 } }).length === 3, 'ohne eigene Einträge → Standard-Vorschläge (Skyr, Shake …)');
 
 console.log(fails ? `\n${fails} Fehler` : '\nalle ok');
 if (fails) (globalThis as { process?: { exit: (n: number) => void } }).process?.exit(1);
