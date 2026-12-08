@@ -112,3 +112,23 @@ export function frequentFoods(nutrition: Record<string, NutritionDay>, meal: Mea
       return { ...rest, count };
     });
 }
+
+/** Standard-Vorschläge, solange es noch wenig eigene Einträge gibt */
+export const QUICK_FOODS: Omit<FoodEntry, 'id'>[] = [
+  { name: 'Proteinshake (30 g Whey)', kcal: 120, protein: 24 },
+  { name: 'Skyr 500 g', kcal: 315, protein: 55 },
+  { name: '3 Eier', kcal: 230, protein: 19 },
+  { name: 'Hähnchenbrust 200 g', kcal: 330, protein: 62 },
+];
+
+/** Vorschläge, um die Eiweißlücke zu schließen: eiweißdichte Lebensmittel, bevorzugt solche, die du oft isst */
+export function proteinIdeas(nutrition: Record<string, NutritionDay>, today: string, missing: number, kcalLeft: number) {
+  const cand = [...frequentFoods(nutrition, undefined, today, 40), ...QUICK_FOODS.map((q) => ({ ...q, count: 0 }))];
+  const seen = new Set<string>();
+  return cand
+    .filter((c) => c.protein >= 10 && c.protein / Math.max(1, c.kcal) >= 0.07 && !seen.has(c.name) && seen.add(c.name))
+    .map((c) => ({ ...c, score: (c.protein / c.kcal) * (1 + Math.min(c.count, 6) / 3) * (c.kcal <= Math.max(150, kcalLeft) ? 1 : 0.5) * (c.protein <= missing * 1.5 ? 1 : 0.8) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
+}
+

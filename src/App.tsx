@@ -1,3 +1,4 @@
+import { useLocalizeFoodImages } from './lib/foodImages';
 import { CalendarDays, Dumbbell, Gauge, LayoutGrid, LineChart, UserRound, Utensils } from 'lucide-react';
 import { useStore } from './lib/store';
 import { useCompletion, useFocusNav, useRouter, useSearch, useToast, type Route } from './lib/hooks';
@@ -79,6 +80,7 @@ export default function App() {
   const setSearchOpen = useSearch((x) => x.set);
   const start = useStartScreen();
   useSupabaseAutoSync();
+  useLocalizeFoodImages();
   const theme = useTheme();
   useEffect(() => {
     if (hydrated && start.open === null) start.set(shouldAutoOpen(useStore.getState() as unknown as AppData));

@@ -9,7 +9,7 @@ import type { AppData } from '../lib/types';
 import { addDays, cn, dateKey, fmtDate, fmtNum, relDayLabel } from '../lib/utils';
 import { ChartTooltip, axisProps } from './Progress';
 import { AiCostCard } from '../components/FoodAdd';
-import { DaySummary, MealList } from '../components/MealsView';
+import { DaySummary, MealList, ProteinNudge } from '../components/MealsView';
 import { dayTargets, sumEntries } from '../engine/meals';
 
 export default function NutritionPage() {
@@ -62,6 +62,7 @@ export default function NutritionPage() {
       </div>
 
       <DaySummary eaten={eaten} t={targets} />
+      <ProteinNudge day={day} eaten={eaten} targets={targets} />
       <MealList day={day} targets={targets} />
 
       <Card className="grid grid-cols-2 gap-4">

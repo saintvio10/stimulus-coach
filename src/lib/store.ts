@@ -284,6 +284,7 @@ interface Store extends AppData {
   /** Eintrag einer anderen Mahlzeit zuordnen */
   moveFood: (date: string, id: string, meal: NonNullable<FoodEntry['meal']>) => void;
   removeFoodItem: (id: string) => void;
+  setFoodImage: (id: string, image: string | undefined) => void;
   removeFood: (date: string, id: string) => void;
   setCreatine: (date: string, v: boolean) => void;
   setSleep: (date: string, h: number | undefined) => void;
@@ -693,6 +694,11 @@ export const useStore = create<Store>()(
           mutate((d) => {
             const e = d.nutrition[date]?.entries.find((x) => x.id === id);
             if (e) e.meal = meal;
+          }),
+        setFoodImage: (id, image) =>
+          mutate((d) => {
+            const f = d.foods?.find((x) => x.id === id);
+            if (f) f.image = image;
           }),
         removeFoodItem: (id) =>
           mutate((d) => {

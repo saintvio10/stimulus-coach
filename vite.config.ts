@@ -31,7 +31,24 @@ export default defineConfig(({ mode }) => {
                 { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
               ],
             },
-            workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], maximumFileSizeToCacheInBytes: 5_000_000 },
+            workbox: {
+              globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+              maximumFileSizeToCacheInBytes: 5_000_000,
+              runtimeCaching: [
+                // Produktbilder von Open Food Facts: einmal gesehen → offline verfügbar
+                {
+                  urlPattern: /^https:\/\/images\.openfoodfacts\.(org|net)\//,
+                  handler: 'CacheFirst',
+                  options: { cacheName: 'off-images', expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } },
+                },
+                // Produktdaten: erst Netz, ohne Netz die letzte Antwort (Barcode/Suche offline wiederholbar)
+                {
+                  urlPattern: /^https:\/\/world\.openfoodfacts\.org\/(api|cgi)\//,
+                  handler: 'NetworkFirst',
+                  options: { cacheName: 'off-api', networkTimeoutSeconds: 6, expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },
+                },
+              ],
+            },
           }),
     ],
     build: single ? { outDir: 'dist-single', assetsInlineLimit: 100_000_000, cssCodeSplit: false } : { outDir: 'dist' },

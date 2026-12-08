@@ -1,19 +1,14 @@
 import { useState } from 'react';
-import { ArrowRight, Camera, Info, Plus, ScanBarcode, Search, Trash2 } from 'lucide-react';
+import { ArrowRight, Camera, Info, Minus, Pencil, Plus, ScanBarcode, Search, Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
-import type { FoodEntry, MealId, MealSplitId } from '../lib/types';
+import type { AppData, FoodEntry, MealId, MealSplitId } from '../lib/types';
+import { calorieAdvice } from '../engine/stats';
 import { cn, dateKey, fmtNum } from '../lib/utils';
 import { Button, Card, Field, Input, Ring, Sheet } from './ui';
 import { BarcodeSheet, FoodSearchSheet, FoodThumb, PhotoSheet } from './FoodAdd';
-import { MEALS, MEAL_SPLITS, frequentFoods, groupByMeal, mealByTime, mealSplitOf, mealTargets, proteinPerMealMin, sumEntries, type DayTargets, type MealTarget } from '../engine/meals';
+import { MEALS, MEAL_SPLITS, QUICK_FOODS, dayTargets, frequentFoods, proteinIdeas, groupByMeal, mealByTime, mealSplitOf, mealTargets, proteinPerMealMin, sumEntries, type DayTargets, type MealTarget } from '../engine/meals';
 
-const QUICK: Omit<FoodEntry, 'id'>[] = [
-  { name: 'Proteinshake (30 g Whey)', kcal: 120, protein: 24 },
-  { name: 'Skyr 500 g', kcal: 315, protein: 55 },
-  { name: '3 Eier', kcal: 230, protein: 19 },
-  { name: 'Hähnchenbrust 200 g', kcal: 330, protein: 62 },
-];
 
 const fmtK = (x: number) => fmtNum(Math.round(x), 0);
 
@@ -36,8 +31,10 @@ export function DaySummary({ eaten, t }: { eaten: ReturnType<typeof sumEntries>;
   const end = start + SWEEP * v;
   const [dx, dy] = pt(end);
   const over = left < 0;
+  const [goalOpen, setGoalOpen] = useState(false);
   return (
     <Card className="px-4 pb-5 pt-3" data-testid="day-summary">
+      {goalOpen && <GoalSheet onClose={() => setGoalOpen(false)} />}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
         <Stat value={fmtK(eaten.kcal)} label="Gegessen" />
         <div className="relative h-[150px] w-[176px]">
@@ -51,7 +48,12 @@ export function DaySummary({ eaten, t }: { eaten: ReturnType<typeof sumEntries>;
             <div className="mt-1 text-[13px] text-muted">{over ? 'zu viel' : 'Übrig'}</div>
           </div>
         </div>
-        <Stat value={fmtK(t.kcal)} label="Ziel" />
+        <button onClick={() => setGoalOpen(true)} className="flex flex-col items-center text-center" data-testid="goal-open" aria-label="Ziel anpassen">
+          <div className="tnum text-[20px] font-semibold">{fmtK(t.kcal)}</div>
+          <div className="flex items-center gap-1 text-[12.5px] text-muted">
+            Ziel <Pencil size={11} />
+          </div>
+        </button>
       </div>
       <div className="mt-1 grid grid-cols-3 gap-4">
         <Macro label="Kohlenhydrate" value={eaten.carbs} goal={t.carbs} />
@@ -189,7 +191,7 @@ function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial:
   const [form, setForm] = useState({ name: '', kcal: '', protein: '' });
   const freq = frequentFoods(s.nutrition, meal, dateKey());
   const imgOf = (id?: string) => (id ? s.foods?.find((f) => f.id === id)?.image : undefined);
-  const list = freq.length >= 4 ? freq : [...freq, ...QUICK.filter((q) => !freq.some((f) => f.name === q.name)).map((q) => ({ ...q, count: 0 }))].slice(0, 6);
+  const list = freq.length >= 4 ? freq : [...freq, ...QUICK_FOODS.filter((q) => !freq.some((f) => f.name === q.name)).map((q) => ({ ...q, count: 0 }))].slice(0, 6);
   const add = (e: Omit<FoodEntry, 'id'>) => {
     s.addFood(day, { ...e, meal });
     toast(`${e.name} → ${mealLabel(meal)}`);
@@ -400,3 +402,179 @@ function SplitSheet({ targets, onClose }: { targets: DayTargets; onClose: () => 
   );
 }
 
+
+/* ───────────────────────── Ziel anpassen (mit Empfehlung aus dem Gewichtsverlauf) ───────────────────────── */
+
+function GoalSheet({ onClose }: { onClose: () => void }) {
+  const s = useStore();
+  const toast = useToast((t) => t.show);
+  const tg = s.settings.targets;
+  const w = s.profile.weight;
+  const width = Math.max(0, tg.kcalMax - tg.kcalMin);
+  const mid = Math.round((tg.kcalMin + tg.kcalMax) / 2);
+  const [kcal, setKcal] = useState(mid);
+  const [protein, setProtein] = useState(tg.protein);
+  const advice = calorieAdvice(s as unknown as AppData);
+  const rec = advice.delta !== 0 ? Math.round((mid + advice.delta) / 10) * 10 : null;
+  const derived = dayTargets({ ...tg, kcalMin: kcal - width / 2, kcalMax: kcal + width / 2, protein }, w);
+  const changed = kcal !== mid || protein !== tg.protein;
+  const save = () => {
+    s.mutate((d) => {
+      if (kcal !== mid) {
+        d.settings.targets.kcalMin = Math.round(kcal - width / 2);
+        d.settings.targets.kcalMax = Math.round(kcal + width / 2);
+        d.settings.kcalChangedOn = dateKey();
+      }
+      d.settings.targets.protein = protein;
+    });
+    toast('Ziel gespeichert');
+    onClose();
+  };
+  const tr = advice.trend;
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title="Tagesziel"
+      footer={
+        <Button variant="primary" size="lg" className="w-full" disabled={!changed} onClick={save}>
+          Speichern
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4" data-testid="goal-sheet">
+        <div>
+          <div className="label mb-1.5">Kalorien pro Tag</div>
+          <Stepper value={kcal} step={50} min={1200} max={6000} unit="kcal" onChange={setKcal} />
+          {width > 0 && (
+            <p className="tnum mt-1 text-center text-[11.5px] text-muted">
+              Zielkorridor {fmtK(kcal - width / 2)}–{fmtK(kcal + width / 2)} kcal
+            </p>
+          )}
+        </div>
+
+        <div
+          className={cn(
+            'rounded-2xl border px-3.5 py-3',
+            advice.status === 'low' ? 'border-rec-yellow/30 bg-rec-yellow/5' : advice.status === 'high' ? 'border-rec-orange/30 bg-rec-orange/5' : advice.status === 'ok' ? 'border-rec-green/30 bg-rec-green/5' : 'border-line/10 bg-raised',
+          )}
+          data-testid="goal-advice"
+        >
+          <div className="text-[13.5px] font-semibold">Empfehlung aus deinem Gewicht: {advice.title}</div>
+          {tr && (
+            <div className="tnum mt-0.5 text-[12px] text-muted">
+              Ø {fmtNum(tr.mean, 1)} kg · {tr.perWeek >= 0 ? '+' : ''}
+              {fmtNum(tr.perWeek, 2)} kg/Woche
+            </div>
+          )}
+          <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{advice.text}</p>
+          {rec != null && (
+            <Button variant="secondary" className="mt-2 w-full" onClick={() => setKcal(rec)} disabled={kcal === rec}>
+              {fmtK(rec)} kcal übernehmen ({advice.delta > 0 ? '+' : '−'}
+              {Math.abs(advice.delta)})
+            </Button>
+          )}
+          {advice.status === 'unknown' && !tr && (
+            <p className="tnum mt-1.5 text-[12px] text-muted">
+              Grobe Orientierung ohne Gewichtsverlauf: Erhalt ≈ 31–35 kcal/kg = {fmtK(w * 31)}–{fmtK(w * 35)} kcal, für Muskelaufbau +5–10 % darauf.
+            </p>
+          )}
+        </div>
+
+        <div>
+          <div className="label mb-1.5">Eiweiß pro Tag</div>
+          <Stepper value={protein} step={5} min={40} max={400} unit="g" onChange={setProtein} />
+          <div className="mt-2 grid grid-cols-4 gap-1.5">
+            {[1.6, 1.8, 2.0, 2.2].map((k) => {
+              const g = Math.round((k * w) / 5) * 5;
+              return (
+                <button key={k} onClick={() => setProtein(g)} className={cn('rounded-xl py-1.5 text-center text-[12px]', protein === g ? 'bg-fg text-bg' : 'bg-raised text-muted')}>
+                  <div className="font-semibold">{k.toFixed(1).replace('.', ',')} g/kg</div>
+                  <div className="tnum">{g} g</div>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
+            Ab ~1,6 g/kg ist der Zusatznutzen fürs Muskelwachstum gering, bis 2,2 g/kg gibt es noch einen kleinen Vorteil (Morton et al. 2018). 1,8–2,0 g/kg ist ein guter Mittelweg.
+          </p>
+        </div>
+
+        <div className="tnum rounded-2xl bg-raised px-3.5 py-3 text-[12.5px]">
+          <div className="mb-0.5 font-semibold">Daraus ergibt sich</div>
+          {derived.protein} g Eiweiß · {derived.carbs} g Kohlenhydrate · {derived.fat} g Fett
+          <div className="mt-0.5 text-[11.5px] text-muted">Fett ~27 % der Kalorien (mind. 0,8 g/kg), Kohlenhydrate der Rest.</div>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+function Stepper({ value, step, min, max, unit, onChange }: { value: number; step: number; min: number; max: number; unit: string; onChange: (v: number) => void }) {
+  const set = (v: number) => onChange(Math.max(min, Math.min(max, v)));
+  return (
+    <div className="flex items-center gap-2">
+      <Button size="icon" variant="secondary" className="h-11 w-11" onClick={() => set(value - step)} aria-label={`${step} ${unit} weniger`}>
+        <Minus size={18} />
+      </Button>
+      <div className="relative flex-1">
+        <input
+          inputMode="numeric"
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, '')) || 0)}
+          onBlur={() => set(value)}
+          aria-label={unit === 'kcal' ? 'Kalorien' : 'Eiweiß in Gramm'}
+          className="tnum h-11 w-full rounded-xl border border-line/10 bg-raised text-center text-[20px] font-semibold"
+        />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-muted">{unit}</span>
+      </div>
+      <Button size="icon" variant="secondary" className="h-11 w-11" onClick={() => set(value + step)} aria-label={`${step} ${unit} mehr`}>
+        <Plus size={18} />
+      </Button>
+    </div>
+  );
+}
+
+/* ───────────────────────── Eiweiß-Hinweis (ab dem Nachmittag) ───────────────────────── */
+
+export function ProteinNudge({ day, eaten, targets }: { day: string; eaten: ReturnType<typeof sumEntries>; targets: DayTargets }) {
+  const s = useStore();
+  const toast = useToast((t) => t.show);
+  const now = new Date();
+  const missing = Math.round(targets.protein - eaten.protein);
+  if (day !== dateKey() || now.getHours() < 16 || missing < 15) return null;
+  const ideas = proteinIdeas(s.nutrition, day, missing, targets.kcal - eaten.kcal);
+  const meal = mealByTime(now) === 'dinner' ? 'dinner' : 'snack';
+  return (
+    <Card className="border-accent/25" data-testid="protein-nudge">
+      <div className="text-[15px] font-semibold">Noch {missing} g Eiweiß offen</div>
+      <p className="mt-0.5 text-[12.5px] text-muted">
+        {now.getHours() >= 20 ? 'Eine eiweißreiche Mahlzeit vor dem Schlafen (z. B. Quark oder Skyr) hilft dem Muskelaufbau über Nacht.' : 'Mit einer dieser Portionen kommst du näher ran:'}
+      </p>
+      {ideas.length > 0 && (
+        <ul className="mt-2 flex flex-col gap-1.5">
+          {ideas.map((q) => (
+            <li key={q.name}>
+              <button
+                onClick={() => {
+                  const { count: _c, score: _s, ...e } = q;
+                  s.addFood(day, { ...e, meal });
+                  toast(`${q.name} eingetragen`);
+                }}
+                className="flex w-full items-center gap-3 rounded-xl bg-raised px-3 py-2 text-left"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13.5px] font-medium">{q.name}</div>
+                  <div className="tnum text-[11.5px] text-muted">
+                    +{fmtNum(q.protein)} g Eiweiß · {q.kcal} kcal
+                  </div>
+                </div>
+                <Plus size={16} className="shrink-0 text-muted" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
