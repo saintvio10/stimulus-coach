@@ -10,6 +10,7 @@ import type { AppData } from '../lib/types';
 import { addDays, cn, dateKey, fmtDate, fmtNum, relDayLabel } from '../lib/utils';
 import { ChartTooltip, axisProps } from './Progress';
 import { AiCostCard } from '../components/FoodAdd';
+import { StickyBar } from '../components/StickyBar';
 import { DaySummary, MealList, SuggestionsCard } from '../components/MealsView';
 import { dayTargets, intakeStats, sumEntries } from '../engine/meals';
 
@@ -50,6 +51,7 @@ export default function NutritionPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Ernährung" sub="Tagebuch (optional)" />
+      <StickyBar className="py-1" testId="day-bar">
       <div className="flex items-center justify-between">
         <Button size="icon" variant="ghost" onClick={() => setDay(addDays(day, -1))} aria-label="Vorheriger Tag">
           <ChevronLeft size={18} />
@@ -59,6 +61,7 @@ export default function NutritionPage() {
           <ChevronRight size={18} />
         </Button>
       </div>
+      </StickyBar>
 
       <DaySummary eaten={eaten} t={targets} />
       <SuggestionsCard day={day} eaten={eaten} targets={targets} />

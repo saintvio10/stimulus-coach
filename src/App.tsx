@@ -1,5 +1,6 @@
 import { useLocalizeFoodImages } from './lib/foodImages';
-import { useScrollHide, useScrollHideListener } from './lib/scrollHide';
+import { SLIDE, useScrollHide, useScrollHideListener } from './lib/scrollHide';
+import { StickyBar } from './components/StickyBar';
 import { CalendarDays, Dumbbell, Gauge, LayoutGrid, LineChart, UserRound, Utensils } from 'lucide-react';
 import { useStore } from './lib/store';
 import { useCompletion, useFocusNav, useRouter, useSearch, useToast, type Route } from './lib/hooks';
@@ -179,7 +180,8 @@ export default function App() {
       <div className="lg:pl-64">
       <main className="safe-t mx-auto max-w-5xl pb-[calc(96px+env(safe-area-inset-bottom,0px))] pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))] pt-4 sm:pt-6 lg:px-10 lg:pb-16">
         {subRoutes.length > 1 && (
-          <div className="scroll-x -mx-4 mb-3 flex gap-1.5 px-4 pt-1 sm:mx-0 sm:px-0" role="tablist" aria-label={group.label} data-testid="subtabs">
+          <StickyBar className="mb-3 py-1.5" testId="subtabs-bar">
+          <div className="scroll-x -mx-4 flex gap-1.5 px-4 sm:mx-0 sm:px-0" role="tablist" aria-label={group.label} data-testid="subtabs">
             {subRoutes.map((r) => (
               <button
                 key={r.id}
@@ -192,6 +194,7 @@ export default function App() {
               </button>
             ))}
           </div>
+          </StickyBar>
         )}
         <div key={route} className="animate-fade-up">
           <Page />
@@ -204,9 +207,10 @@ export default function App() {
         data-testid="bottom-nav"
         data-hidden={barsHidden && !focusNav ? 'true' : 'false'}
         className={cn(
-          'pointer-events-none fixed inset-x-0 bottom-0 flex justify-center pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))] transition-transform duration-300 ease-out lg:hidden',
+          'pointer-events-none fixed inset-x-0 bottom-0 flex justify-center pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))] lg:hidden',
+          SLIDE,
           focusNav ? 'z-[75] animate-fade-up' : 'z-30',
-          barsHidden && !focusNav && 'translate-y-[calc(100%+12px)]',
+          barsHidden && !focusNav && 'translate-y-[calc(100%+16px)] scale-95 opacity-0',
         )}
       >
         <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-line/10 bg-surface/80 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl">

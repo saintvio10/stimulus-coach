@@ -45,3 +45,6 @@ export function useScrollHideListener() {
     };
   }, []);
 }
+
+/** weiche Kurve für alle ein-/ausgleitenden Leisten (schnell los, sanft auslaufen) */
+export const SLIDE = 'transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform';

@@ -40,7 +40,7 @@ import { FocusPlayer } from '../components/FocusPlayer';
 import { SwipeRow } from '../components/SwipeRow';
 import { ExerciseHistory } from '../components/ExerciseHistory';
 import { TimeLeftButton } from '../components/TimeLeft';
-import { useScrollHide } from '../lib/scrollHide';
+import { SLIDE, useScrollHide } from '../lib/scrollHide';
 import { LiveAdjustBanner } from '../components/LiveAdjustBanner';
 import { timeEstimator } from '../engine/timing';
 import { beatInfo, exerciseVerdict, setFeedback } from '../engine/verdict';
@@ -154,8 +154,9 @@ function Workout({ session }: { session: Session }) {
     <div className="flex flex-col gap-3">
       <div
         className={cn(
-          'sticky top-0 z-20 -mx-4 border-b border-line/[0.06] bg-bg/90 px-4 pb-3 pt-[calc(env(safe-area-inset-top,0px)+8px)] backdrop-blur-xl transition-transform duration-300 ease-out sm:-mx-0 sm:rounded-b-2xl sm:px-1',
-          headHidden && '-translate-y-[calc(100%+4px)]',
+          'sticky top-0 z-20 -mx-4 border-b border-line/[0.06] bg-bg/90 px-4 pb-3 pt-[calc(env(safe-area-inset-top,0px)+8px)] backdrop-blur-xl sm:-mx-0 sm:rounded-b-2xl sm:px-1',
+          SLIDE,
+          headHidden && 'pointer-events-none -translate-y-[calc(100%+8px)] opacity-0',
         )}
         data-testid="training-head"
         data-hidden={headHidden ? 'true' : 'false'}
