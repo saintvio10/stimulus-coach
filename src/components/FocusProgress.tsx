@@ -74,8 +74,8 @@ export function FocusProgress({
   const vToday = volOf(doneToday);
   const vLast = volOf(lastSame);
   const diff = n && vLast ? ((vToday - vLast) / vLast) * 100 : null;
-  const bestToday = doneToday.length ? Math.max(...doneToday.map((x) => e1rm(x.w, x.r, x.rir))) : 0;
-  const bestLast = last ? Math.max(...last.sets.map((x) => e1rm(x.w, x.r, x.rir))) : 0;
+  const bestToday = doneToday.length ? Math.max(...doneToday.map((x) => e1rm(x.w, x.r))) : 0;
+  const bestLast = last ? Math.max(...last.sets.map((x) => e1rm(x.w, x.r))) : 0;
 
   // Verlauf: Volumen (kg × Wdh.) je Einheit, heute (bisher) hervorgehoben
   const bars = [...hist.map((h) => ({ label: h.date.slice(8, 10) + '.' + h.date.slice(5, 7) + '.', v: volOf(h.sets), sets: h.sets.length, today: false })), { label: 'heute', v: vToday, sets: n, today: true }];

@@ -214,8 +214,9 @@ export function chosenMinutes(data: { planOptions: { todayMinutes: { date: strin
   return po.dayMinutes?.[date] ?? null;
 }
 
-export function minutesFor(data: { planOptions: { todayMinutes: { date: string; minutes: number } | null; dayMinutes?: Record<string, number> }; settings: { defaultMinutes: number; autoMinutes?: boolean } }, date: string): number {
-  return chosenMinutes(data, date) ?? (data.settings.autoMinutes === true ? AUTO_MINUTES : data.settings.defaultMinutes);
+export function minutesFor(data: { planOptions: { todayMinutes: { date: string; minutes: number } | null; dayMinutes?: Record<string, number> }; settings: { defaultMinutes: number; autoMinutes?: boolean; maxMinutes?: number } }, date: string): number {
+  // automatisch: alles Sinnvolle – aber höchstens bis zur persönlichen Obergrenze (eine für den Tag fest gewählte Zeit geht vor)
+  return chosenMinutes(data, date) ?? (data.settings.autoMinutes === true ? Math.min(AUTO_MINUTES, data.settings.maxMinutes || AUTO_MINUTES) : data.settings.defaultMinutes);
 }
 
 /** Dauer lesbar: 45 min · 1 h · 1 h 26 min */

@@ -4,6 +4,7 @@ import { useStore } from '../lib/store';
 import type { AppData, MuscleId } from '../lib/types';
 import { MUSCLE } from '../lib/muscles';
 import { cn, fmtDate, fmtNum, scrollToTopOf } from '../lib/utils';
+import { weightTrendVerdict } from '../engine/stats';
 import { GROWTH_COLOR, GROWTH_LABEL, LEVEL_LABEL, muscleGrowth, type GrowthStatus, type MuscleGrowth } from '../engine/growth';
 import { Card, SectionTitle } from './ui';
 import { FigureFrame, MuscleFigure } from './MuscleFigure';
@@ -21,13 +22,17 @@ function TempoBar({ x }: { x: MuscleGrowth }) {
   );
 }
 
-function LeanTempo({ lean }: { lean: { kg: number; max: number; level: keyof typeof LEVEL_LABEL } }) {
+function LeanTempo({ lean, historyDays }: { lean: { kg: number; max: number; level: keyof typeof LEVEL_LABEL }; historyDays: number }) {
+  const prelim = historyDays < 28;
   const pct = lean.max ? Math.min(100, (lean.kg / lean.max) * 100) : 0;
   return (
     <div className="rounded-2xl bg-raised px-3.5 py-3">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-[13px] font-medium">Aufbau-Tempo gesamt</span>
         <span className="tnum text-[13px] font-semibold text-rec-green">~{fmtNum(lean.kg, 2)} kg Muskel/Monat</span>
+      </div>
+      <div className="mt-0.5 text-[11px] text-muted" data-testid="lean-note">
+        Modellschätzung{prelim ? ` · vorläufig (erst ${Math.max(1, Math.round(historyDays))} Tage Trainingsdaten)` : ''} – keine Messung, eine grobe Richtung.
       </div>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-fg/10">
         <div className="h-full rounded-full bg-[linear-gradient(90deg,rgb(var(--rec-yellow)),rgb(var(--rec-green)))]" style={{ width: `${Math.max(3, pct)}%` }} />
@@ -57,7 +62,6 @@ export function GrowthCard() {
   const keeping = by(['maintain', 'stall']);
   const losing = by(['decline', 'low']);
   const list = [...g.muscles].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
-  const wt = g.weight;
   return (
     <Card id="growth" className="flex flex-col gap-3">
       <SectionTitle>Aufbau oder Erhalt?</SectionTitle>
@@ -86,7 +90,7 @@ export function GrowthCard() {
           </div>
         )}
       </div>
-      <LeanTempo lean={g.lean} />
+      <LeanTempo lean={g.lean} historyDays={(() => { const f = s.sessions.filter((x) => x.status === 'done').map((x) => x.startedAt); return f.length ? (Date.now() - Math.min(...f)) / 864e5 : 0; })()} />
       <FigureFrame>
         <MuscleFigure fills={fills} selected={open ?? undefined} onSelect={(m) => toggle(open === m ? null : m)} onEmpty={() => setOpen(null)} className="w-full" />
       </FigureFrame>
@@ -147,9 +151,7 @@ export function GrowthCard() {
       </ul>
       <p className="rounded-xl bg-raised px-3 py-2 text-[12px] text-muted">
         <span className="font-medium text-fg">Körpergewicht: </span>
-        {wt
-          ? `${wt.pctPerWeek >= 0 ? '+' : ''}${fmtNum(wt.pctPerWeek, 2)} % pro Woche – ${g.deficit ? 'im Defizit wird Aufbau gebremst, Kraft und Muskeln eher gehalten.' : wt.pctPerWeek < 0.05 ? 'etwa gleichbleibend: Aufbau ist möglich, aber langsamer als mit leichtem Überschuss.' : 'leichter Überschuss – gute Voraussetzung für Aufbau.'}`
-          : 'Trag dein Gewicht regelmäßig ein (≥ 3 Messungen über 10 Tage) – dann fließt der Trend mit ein.'}
+        {weightTrendVerdict(s as unknown as AppData).text}
       </p>
       <p className="text-[11px] leading-relaxed text-muted">
         Schätzung, keine Messung: Muskelwachstum sieht man direkt nur per Ultraschall/MRT. Die App kombiniert Wochenvolumen (Erhalt braucht ~⅓ des Aufbauvolumens), deinen Kraftverlauf aus vergleichbaren Einheiten und den Gewichtstrend. Muskel antippen für Details.

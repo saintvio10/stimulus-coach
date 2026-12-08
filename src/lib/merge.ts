@@ -1,4 +1,19 @@
-import type { AppData, Session } from './types';
+import type { AppData, BodyEntry, Session, SetLog } from './types';
+
+/** Abweichung zwischen vorhandenem und importiertem Stand desselben Satzes bzw. derselben Messung */
+export interface MergeConflict {
+  kind: 'set' | 'body';
+  /** z. B. „7.12. · Dip-Maschine · Satz 1“ */
+  label: string;
+  local: string;
+  incoming: string;
+  /** welcher Stand gewählt wurde: per Änderungszeitpunkt, per Entscheidung – oder noch offen ('ask') */
+  pick: 'local' | 'incoming' | 'ask';
+  /** per Änderungszeitpunkt eindeutig entschieden */
+  auto: boolean;
+}
+/** Umgang mit Abweichungen ohne Änderungszeitpunkt (ältere Backups) */
+export type ConflictPolicy = 'ask' | 'incoming' | 'local';
 
 export interface MergeReport {
   totalSessions: number;
@@ -10,6 +25,27 @@ export interface MergeReport {
   checkIns: number;
   nutritionDays: number;
   exercises: number;
+  conflicts: MergeConflict[];
+}
+
+const SET_KEYS = ['weight', 'reps', 'rir', 'failure', 'repsL', 'repsR'] as const;
+const setDiffers = (a: SetLog, b: SetLog) => SET_KEYS.some((k) => (a[k] ?? null) !== (b[k] ?? null));
+const setTxt = (x: SetLog) =>
+  `${x.weight != null && x.weight > 0 ? `${String(x.weight).replace('.', ',')} kg × ` : ''}${x.repsL != null && x.repsR != null && x.repsL !== x.repsR ? `L ${x.repsL} / R ${x.repsR}` : x.reps ?? '–'}${x.failure ? ' · MV' : x.rir != null ? ` · RIR ${x.rir}` : ''}`;
+const BODY_KEYS = ['weight', 'arm', 'chest', 'waist'] as const;
+const bodyDiffers = (a: BodyEntry, b: BodyEntry) => BODY_KEYS.some((k) => b[k] != null && (a[k] ?? null) !== b[k]);
+const bodyTxt = (x: BodyEntry) =>
+  BODY_KEYS.filter((k) => x[k] != null)
+    .map((k) => `${k === 'weight' ? '' : k === 'arm' ? 'Arm ' : k === 'chest' ? 'Brust ' : 'Taille '}${String(x[k]).replace('.', ',')} ${k === 'weight' ? 'kg' : 'cm'}`)
+    .join(' · ') || '–';
+const shortDate = (k: string) => `${Number(k.slice(8))}.${Number(k.slice(5, 7))}.`;
+
+/** Welcher Stand gilt? Mit Änderungszeitpunkten der neuere; ohne entscheidet die Vorgabe (oder es bleibt offen). */
+function decide(lt: number | undefined, it: number | undefined, policy: ConflictPolicy): { pick: MergeConflict['pick']; auto: boolean } {
+  if (lt != null && it != null && lt !== it) return { pick: it > lt ? 'incoming' : 'local', auto: true };
+  if (it != null && lt == null) return { pick: 'incoming', auto: true };
+  if (lt != null && it == null) return { pick: 'local', auto: true };
+  return { pick: policy, auto: false };
 }
 
 const doneSets = (s: Session) => s.exercises.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0);
@@ -19,7 +55,7 @@ const doneSets = (s: Session) => s.exercises.reduce((a, e) => a + e.sets.filter(
  * Lokale Einstellungen, Profil und gelernte Werte bleiben erhalten; Trainings, Körperdaten,
  * Check-ins, Ernährung und eigene Übungen werden ergänzt – nichts wird gelöscht.
  */
-export function mergeData(local: AppData, incoming: AppData): { data: AppData; report: MergeReport } {
+export function mergeData(local: AppData, incoming: AppData, policy: ConflictPolicy = 'ask'): { data: AppData; report: MergeReport } {
   const d: AppData = structuredClone(local);
   const report: MergeReport = {
     totalSessions: incoming.sessions?.length ?? 0,
@@ -31,7 +67,9 @@ export function mergeData(local: AppData, incoming: AppData): { data: AppData; r
     checkIns: 0,
     nutritionDays: 0,
     exercises: 0,
+    conflicts: [],
   };
+  const exName = new Map([...(local.exercises ?? []), ...(incoming.exercises ?? [])].map((e) => [e.id, e.name]));
 
   // Eigene Übungen ergänzen, damit importierte Trainings zuordenbar bleiben
   for (const ex of incoming.exercises ?? []) {
@@ -64,11 +102,52 @@ export function mergeData(local: AppData, incoming: AppData): { data: AppData; r
 
     if (sameId >= 0) {
       const cur = d.sessions[sameId];
-      const better = (cur.status === 'active' && s.status === 'done') || doneSets(s) > doneSets(cur);
-      if (better) {
+      if (cur.status === 'active' && s.status === 'done') {
         d.sessions[sameId] = s;
         report.updated++;
-      } else report.skipped++;
+        continue;
+      }
+      // Satz für Satz: neue Sätze/Übungen ergänzen, geänderte Werte (Korrekturen) erkennen – gleiche Satzanzahl verbirgt nichts
+      let changed = false;
+      for (const ie of s.exercises) {
+        const ce = cur.exercises.find((e) => e.uid === ie.uid);
+        const incDone = ie.sets.filter((x) => x.done);
+        if (!ce) {
+          if (incDone.length) {
+            cur.exercises.push(structuredClone({ ...ie, sets: cur.status === 'done' ? incDone : ie.sets }));
+            changed = true;
+          }
+          continue;
+        }
+        incDone.forEach((is) => {
+          const i = ce.sets.findIndex((x) => x.id === is.id);
+          if (i < 0) {
+            ce.sets.push(structuredClone(is));
+            changed = true;
+            return;
+          }
+          const cs = ce.sets[i];
+          if (!cs.done) {
+            ce.sets[i] = structuredClone(is);
+            changed = true;
+            return;
+          }
+          if (!setDiffers(cs, is)) return;
+          const { pick, auto } = decide(cs.editedAt, is.editedAt, policy);
+          report.conflicts.push({ kind: 'set', label: `${shortDate(cur.date)} · ${exName.get(ce.exerciseId) ?? ce.exerciseId} · Satz ${ce.sets.filter((x) => x.done).indexOf(cs) + 1}`, local: setTxt(cs), incoming: setTxt(is), pick, auto });
+          if (pick === 'incoming') {
+            ce.sets[i] = structuredClone(is);
+            changed = true;
+          }
+        });
+      }
+      if (s.rpe != null && s.rpe !== cur.rpe && (cur.rpe == null || (s.rpeAt ?? 0) > (cur.rpeAt ?? 0))) {
+        cur.rpe = s.rpe;
+        cur.rpeAt = s.rpeAt;
+        changed = true;
+      }
+      if (changed) report.updated++;
+      else report.skipped++;
     } else if (sameTime >= 0) {
       report.skipped++;
     } else {
@@ -79,12 +158,24 @@ export function mergeData(local: AppData, incoming: AppData): { data: AppData; r
   d.sessions.sort((a, b) => a.startedAt - b.startedAt);
 
   for (const b of incoming.body ?? []) {
-    if (!d.body.some((x) => x.id === b.id || x.date === b.date)) {
+    const cur = d.body.find((x) => x.id === b.id) ?? d.body.find((x) => x.date === b.date);
+    if (!cur) {
       d.body.push(b);
+      report.body++;
+      continue;
+    }
+    if (!bodyDiffers(cur, b)) continue;
+    const { pick, auto } = decide(cur.editedAt, b.editedAt, policy);
+    report.conflicts.push({ kind: 'body', label: `${shortDate(cur.date)} · Körperdaten`, local: bodyTxt(cur), incoming: bodyTxt(b), pick, auto });
+    if (pick === 'incoming') {
+      for (const k of BODY_KEYS) if (b[k] != null) cur[k] = b[k];
+      cur.editedAt = b.editedAt ?? Date.now();
       report.body++;
     }
   }
   d.body.sort((a, b) => (a.date < b.date ? -1 : 1));
+  const latestW = [...d.body].reverse().find((b) => b.weight)?.weight;
+  if (latestW) d.profile.weight = latestW;
 
   for (const [k, v] of Object.entries(incoming.checkIns ?? {}))
     if (!d.checkIns[k]) {

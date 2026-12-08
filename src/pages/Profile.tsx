@@ -106,6 +106,18 @@ export default function ProfilePage() {
                 ))}
               </Select>
             </Field>
+            {st.autoMinutes === true && (
+              <Field label="Höchstens (bei „Empfohlen“)" hint="Die automatische Planung wählt Übungen und Sätze innerhalb dieser Zeit. Eine für einen Tag fest gewählte Zeit geht vor.">
+                <Select id="s-maxmin" value={String(st.maxMinutes ?? 0)} onChange={(e) => setS({ maxMinutes: +e.target.value || undefined })}>
+                  <option value="0">Keine Grenze</option>
+                  {[60, 75, 90, 105, 120, 150].map((m) => (
+                    <option key={m} value={m}>
+                      {fmtMin(m)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
             <Field label="Übungsreihenfolge">
               <Select id="s-order" value={st.orderMode} onChange={(e) => setS({ orderMode: e.target.value as typeof st.orderMode })}>
                 <option value="priority">Prioritätsmuskeln zuerst</option>
@@ -364,6 +376,8 @@ function DataCard({ onReset }: { onReset: () => void }) {
   const [paste, setPaste] = useState('');
   const [pending, setPending] = useState<AppData | null>(null);
   const [replaceConfirm, setReplaceConfirm] = useState(false);
+  // Abweichungen ohne Änderungszeitpunkt (ältere Backups): ausdrücklich entscheiden
+  const [policy, setPolicy] = useState<'incoming' | 'local' | null>(null);
   const json = () => JSON.stringify({ app: 'stimulus', exportedAt: new Date().toISOString(), data: exportData() });
   const filename = () => `stimulus-backup-${dateKey()}.json`;
 
@@ -376,15 +390,17 @@ function DataCard({ onReset }: { onReset: () => void }) {
   };
   const doMerge = () => {
     if (!pending) return;
-    const local = exportData();
-    const { data, report } = mergeData(local, migrate(pending));
+    // Beispieldaten aktiv → vorher vollständig entfernen, damit sich echte und Beispiel-Trainings nicht mischen
+    const local = hasDemo(exportData() as AppData) ? clearDemo(exportData()) : exportData();
+    const { data, report } = mergeData(local, migrate(pending), policy ?? 'local');
     s.replaceAll(data);
+    setPolicy(null);
     s.runAdaptation();
     setPending(null);
     setPaste('');
     setShowJson(false);
     toast(
-      `Zusammengeführt: ${report.added} neue Trainings${report.updated ? `, ${report.updated} aktualisiert` : ''}${report.activeImported === 'active' ? ', laufendes Training übernommen' : report.activeImported === 'closed' ? ', importiertes Training abgeschlossen' : ''}`,
+      `Zusammengeführt: ${report.added} neue Trainings${report.updated ? `, ${report.updated} aktualisiert` : ''}${report.conflicts.filter((c) => c.pick === 'incoming').length ? `, ${report.conflicts.filter((c) => c.pick === 'incoming').length} Korrekturen übernommen` : ''}${report.activeImported === 'active' ? ', laufendes Training übernommen' : report.activeImported === 'closed' ? ', importiertes Training abgeschlossen' : ''}`,
     );
   };
   const doReplace = () => {
@@ -405,7 +421,9 @@ function DataCard({ onReset }: { onReset: () => void }) {
         const ids = new Set(s.sessions.map((x) => x.id));
         const newOnes = pending.sessions.filter((x) => !ids.has(x.id)).length;
         const act = pending.sessions.find((x) => x.status === 'active');
-        return { total: pending.sessions.length, newOnes, act };
+        const base = hasDemo(exportData() as AppData) ? clearDemo(exportData()) : exportData();
+        const { report } = mergeData(base, migrate(structuredClone(pending)), 'ask');
+        return { total: pending.sessions.length, newOnes, act, conflicts: report.conflicts };
       })()
     : null;
   const demo = hasDemo(s as unknown as AppData);
@@ -520,11 +538,14 @@ function DataCard({ onReset }: { onReset: () => void }) {
 
       <Sheet
         open={!!pending}
-        onClose={() => setPending(null)}
+        onClose={() => {
+          setPending(null);
+          setPolicy(null);
+        }}
         title="Backup importieren"
         footer={
           <div className="flex flex-col gap-2">
-            <Button variant="primary" size="lg" onClick={doMerge}>
+            <Button variant="primary" size="lg" onClick={doMerge} disabled={!!preview?.conflicts.some((c) => !c.auto) && !policy}>
               Zusammenführen (empfohlen)
             </Button>
             <Button variant="ghost" onClick={() => setReplaceConfirm(true)}>
@@ -551,8 +572,44 @@ function DataCard({ onReset }: { onReset: () => void }) {
                 und du kannst direkt weitermachen{s.sessions.some((x) => x.status === 'active') ? ' – da hier schon eines läuft, wird es als abgeschlossen gespeichert' : ''}.
               </p>
             )}
+            {demo && (
+              <p className="rounded-xl bg-accent/10 px-3 py-2 text-[13px]" data-testid="merge-demo">
+                Beispieldaten sind aktiv – sie werden beim Zusammenführen entfernt, damit Statistik, Rekorde und Planung nur deine echten Trainings nutzen.
+              </p>
+            )}
+            {preview.conflicts.length > 0 && (
+              <div className="flex flex-col gap-2 rounded-2xl bg-rec-yellow/10 p-3 ring-1 ring-rec-yellow/30" data-testid="merge-conflicts">
+                <div className="text-[13.5px] font-semibold">
+                  {preview.conflicts.length} {preview.conflicts.length === 1 ? 'Abweichung' : 'Abweichungen'} zu deinen Daten
+                </div>
+                <ul className="flex max-h-48 flex-col gap-1.5 overflow-y-auto text-[12.5px]">
+                  {preview.conflicts.map((c, i) => (
+                    <li key={i} className="rounded-xl bg-surface px-2.5 py-1.5">
+                      <div className="font-medium">{c.label}</div>
+                      <div className="tnum text-muted">
+                        hier: <span className="text-fg">{c.local}</span> · Backup: <span className="text-fg">{c.incoming}</span>
+                        {c.auto && <span> · {c.pick === 'incoming' ? 'Backup ist neuer' : 'hier ist neuer'}</span>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {preview.conflicts.some((c) => !c.auto) && (
+                  <>
+                    <p className="text-[12px] text-muted">Bei {preview.conflicts.filter((c) => !c.auto).length} Abweichungen ist nicht erkennbar, welcher Stand neuer ist (älteres Backup). Was soll gelten?</p>
+                    <Segmented
+                      value={policy ?? ''}
+                      onChange={(v) => setPolicy(v as 'incoming' | 'local')}
+                      options={[
+                        { value: 'incoming', label: 'Werte aus Backup' },
+                        { value: 'local', label: 'Meine Werte behalten' },
+                      ]}
+                    />
+                  </>
+                )}
+              </div>
+            )}
             <p className="text-[13px] text-muted">
-              <b className="text-fg">Zusammenführen</b> ergänzt Trainings, Körperdaten, Check-ins und Ernährung aus dem Backup. Nichts Vorhandenes wird gelöscht, Doppelte werden erkannt; Profil und
+              <b className="text-fg">Zusammenführen</b> ergänzt Trainings, Körperdaten, Check-ins und Ernährung aus dem Backup und erkennt korrigierte Sätze und Messungen. Nichts Vorhandenes wird gelöscht, Doppelte werden erkannt; Profil und
               Einstellungen dieser App bleiben. <b className="text-fg">Alles ersetzen</b> überschreibt alle Daten hier mit dem Backup.
             </p>
           </div>

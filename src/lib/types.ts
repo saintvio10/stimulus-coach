@@ -107,6 +107,8 @@ export interface SetLog {
   repsR?: number | null;
   /** Zeitpunkt des Abhakens (für Pausen-Statistik) */
   doneAt?: number;
+  /** letzte Änderung (Abhaken oder nachträgliche Korrektur) – entscheidet beim Import, welcher Stand neuer ist */
+  editedAt?: number;
 }
 
 export type AdviceType = 'new' | 'increase' | 'extend' | 'hold' | 'decrease' | 'deload';
@@ -260,6 +262,8 @@ export interface BodyEntry {
   chest?: number;
   waist?: number;
   demo?: boolean;
+  /** letzte Änderung – entscheidet beim Import, welcher Stand neuer ist */
+  editedAt?: number;
 }
 
 export interface Activity {
@@ -335,6 +339,8 @@ export interface Settings {
   stableOrder?: boolean;
   /** Dauer automatisch: jede Einheit bekommt die empfohlene Zeit (alles Sinnvolle), außer ein Tag ist fest eingestellt */
   autoMinutes?: boolean;
+  /** Obergrenze für die automatische Dauer (min) – „Empfohlen“ plant höchstens so lang; fehlt = keine Grenze */
+  maxMinutes?: number;
   /** Darstellung: dunkel (Standard), hell oder wie das System */
   theme?: 'dark' | 'light' | 'system';
   notifications: boolean;
@@ -382,6 +388,8 @@ export interface AppData {
   /** Löschmarkierungen für den Geräte-Sync (ID → Zeitpunkt) */
   deleted?: Record<string, number>;
   updatedAt: number;
+  /** Stand vor dem Laden der Beispieldaten – „Beispieldaten entfernen“ stellt ihn wieder her */
+  demoBackup?: { timeFactor?: number; timeSamples?: number; volumeAdjust?: AppData['volumeAdjust']; nutritionDays: string[] };
 }
 
 export interface VolumeAdjust {

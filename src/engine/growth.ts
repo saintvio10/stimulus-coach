@@ -5,7 +5,8 @@ import { eventsFromSessions } from './fatigue';
 import { exposures, workingWeight } from './progression';
 import { readinessScore } from './readiness';
 import { personalTarget } from './planner';
-import { weightTrend } from './stats';
+import { trendReliable, weightTrend } from './stats';
+import { confirmedRir } from './style';
 
 /**
  * „Baue ich gerade Muskeln auf – und wo?“
@@ -110,7 +111,8 @@ export function strengthTrend(data: AppData, m: MuscleId, now = Date.now(), days
       prevRange = range;
       const atW = e.sets.filter((x) => (x.weight ?? 0) === w);
       const reps = atW.map((x) => (x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0));
-      const ys = atW.map((x, i) => e1rm(w, reps[i], x.rir)).filter((y) => y > 0);
+      // Kraftschätzung inkl. nur bestätigter Reserve (unbestätigte Vorauswahl erzeugt keine Zusatzleistung)
+      const ys = atW.map((x, i) => e1rm(w, reps[i], confirmedRir(x, e.targetRir))).filter((y) => y > 0);
       if (ys.length) seg.push({ x: e.t / DAY, y: ys.reduce((a, b) => a + b, 0) / ys.length, w, r: reps.reduce((a, b) => a + b, 0) / reps.length, date: e.date });
     }
     if (seg.length < 3 || seg[seg.length - 1].x - seg[0].x < 10) continue;
@@ -144,7 +146,9 @@ export function muscleGrowth(
   // Bei kurzer Historie nicht über 3 Wochen mitteln (sonst zählen leere Wochen vor Trackingbeginn mit)
   const weeks = firstDone ? Math.min(3, Math.max(1, (now - firstDone) / (7 * DAY))) : 3;
   const spw = Math.min(3, Math.max(1, Math.round(new Set(done3.map((s) => s.date)).size / weeks)));
-  const wt = weightTrend(data, 21, dateKey(now));
+  const wtRaw = weightTrend(data, 28, dateKey(now));
+  // gleiche Datenqualität wie überall: erst ab 6 Messungen über 14 Tage fließt der Trend ein (sonst neutral)
+  const wt = trendReliable(wtRaw) ? wtRaw : null;
   const deficit = !!wt && wt.pctPerWeek <= -0.3;
   const exp = data.profile.experience ?? 'advanced';
   const kcalF = deficit ? 0.5 : !wt ? 0.85 : wt.pctPerWeek < 0.05 ? 0.75 : 1;

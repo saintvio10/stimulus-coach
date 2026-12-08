@@ -184,8 +184,9 @@ export function setFeedback(
   const parts = [`${r} Wdh.`, `Ziel ${goal}`];
   if (sameW && lr != null) parts.push(`letztes Mal ${lr}${r !== lr ? ` (${r > lr ? '+' : ''}${r - lr})` : ''}`);
   else if (l) {
-    const a = e1rm(l.weight ?? 0, lr ?? 0, l.rir);
-    const b = e1rm(done.w, r, done.rir);
+    // Leistung aus geschafften Wdh. (wie Rekorde und Verlauf)
+    const a = e1rm(l.weight ?? 0, lr ?? 0);
+    const b = e1rm(done.w, r);
     if (a > 0) parts.push(`Kraft ${b >= a ? '+' : ''}${fmtNum(((b - a) / a) * 100, 1)} %`);
   }
   let tone: SetFeedback['tone'];

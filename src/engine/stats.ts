@@ -78,7 +78,8 @@ export function exerciseSeries(exerciseId: string, sessions: Session[]): Exercis
       out.push({
         date: s.date,
         t: parseKey(s.date).getTime(),
-        e1rm: +Math.max(...done.map((x) => e1rm(x.weight!, x.reps!, x.rir))).toFixed(1),
+        // Leistung aus geschafften Wdh. (wie bei den Rekorden) – keine Reserve-Zuschläge
+        e1rm: +Math.max(...done.map((x) => e1rm(x.weight!, x.reps!))).toFixed(1),
         topWeight,
         bestReps: Math.max(...done.filter((x) => x.weight === topWeight).map((x) => x.reps!)),
         totalReps: done.reduce((a, x) => a + x.reps!, 0),
@@ -294,4 +295,37 @@ export function calorieAdvice(data: AppData, today = dateKey()) {
     delta: 0,
     trend: tr,
   };
+}
+
+/**
+ * Eine gemeinsame Bewertung des Gewichtstrends für alle Ansichten (Aufbau-Karte, Kalorien, Rückblick):
+ * Datenqualität (vorläufig unter 6 Messungen / 14 Tagen) und Lage zum persönlichen Zielkorridor.
+ */
+/** Trend belastbar genug für Aussagen (Aufbau-Bewertung): ≥ 4 Messungen über ≥ 14 Tage. Kalorienänderungen verlangen strenger 6 Messungen. */
+export const TREND_MIN_POINTS = 4;
+export function trendReliable(tr: { n: number; span: number } | null): boolean {
+  return !!tr && tr.n >= TREND_MIN_POINTS && tr.span >= KCAL_MIN_DAYS;
+}
+
+export function weightTrendVerdict(data: AppData, today = dateKey()) {
+  const tr = weightTrend(data, 28, today);
+  const [lo, hi] = gainCorridor(data.profile.experience);
+  if (!tr) return { trend: null, prelim: true, zone: 'none' as const, text: `Trag dein Gewicht regelmäßig ein (am besten morgens) – ab ${TREND_MIN_POINTS} Messungen über ${KCAL_MIN_DAYS} Tage bewertet die App den Trend.` };
+  const prelim = !trendReliable(tr);
+  const pct = tr.pctPerWeek;
+  const zone = pct <= -0.3 ? ('deficit' as const) : pct < 0.05 ? ('flat' as const) : pct < lo - 0.05 ? ('slow' as const) : pct > hi + 0.05 ? ('fast' as const) : ('corridor' as const);
+  const head = `${pct >= 0 ? '+' : ''}${fmtNum(pct, 2)} % pro Woche`;
+  const corr = `${fmtNum(lo, 2)}–${fmtNum(hi, 2)} %`;
+  const text = prelim
+    ? `${head} – vorläufig (${tr.n} Messungen über ${Math.round(tr.span)} Tage). Für eine Bewertung braucht es ≥ ${TREND_MIN_POINTS} Messungen über ≥ ${KCAL_MIN_DAYS} Tage; Wasser und Salz lassen einzelne Werte um ±1 kg schwanken.`
+    : zone === 'deficit'
+      ? `${head} – im Defizit wird Aufbau gebremst, Kraft und Muskeln eher gehalten.`
+      : zone === 'flat'
+        ? `${head} – etwa gleichbleibend: Aufbau ist möglich, aber langsamer als mit leichtem Überschuss.`
+        : zone === 'slow'
+          ? `${head} – leichte Zunahme, unter deinem Zielkorridor (${corr}).`
+          : zone === 'fast'
+            ? `${head} – schneller als dein Zielkorridor (${corr}): eher zu viel Überschuss, darüber steigt vor allem der Fettanteil.`
+            : `${head} – im Zielkorridor (${corr}): gute Voraussetzung für Aufbau.`;
+  return { trend: tr, prelim, zone, text };
 }

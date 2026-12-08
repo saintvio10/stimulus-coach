@@ -386,6 +386,7 @@ export const useStore = create<Store>()(
             if (patch.done === true && !st.done) st.doneAt = Date.now();
             if (patch.done === false) st.doneAt = undefined;
             Object.assign(st, patch);
+            if (st.done) st.editedAt = Date.now();
           }),
         setWeightFrom: (sid, xu, setId, weight) =>
           mutSession(sid, (s) => {
@@ -394,6 +395,7 @@ export const useStore = create<Store>()(
             const i = se.sets.findIndex((x) => x.id === setId);
             if (i < 0) return;
             se.sets[i].weight = weight;
+            if (se.sets[i].done) se.sets[i].editedAt = Date.now();
             for (let k = i + 1; k < se.sets.length; k++) if (!se.sets[k].done) se.sets[k].weight = weight;
           }),
         addSet: (sid, xu) =>
@@ -604,8 +606,8 @@ export const useStore = create<Store>()(
         addBody: (e) =>
           mutate((d) => {
             const existing = d.body.find((b) => b.date === e.date);
-            if (existing) Object.assign(existing, Object.fromEntries(Object.entries(e).filter(([, v]) => v != null && v !== '')));
-            else d.body.push({ ...e, id: uid() });
+            if (existing) Object.assign(existing, Object.fromEntries(Object.entries(e).filter(([, v]) => v != null && v !== '')), { editedAt: Date.now() });
+            else d.body.push({ ...e, id: uid(), editedAt: Date.now() });
             d.body.sort((a, b) => (a.date < b.date ? -1 : 1));
             const latest = [...d.body].reverse().find((b) => b.weight);
             if (latest?.weight) d.profile.weight = latest.weight;

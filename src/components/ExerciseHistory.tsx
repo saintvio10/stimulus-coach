@@ -19,7 +19,7 @@ export function ExerciseHistory({ ex, sessions, excludeSessionId }: { ex: Exerci
         out.push({
           date: s.date,
           sets,
-          e1: Math.max(...sets.map((x) => e1rm(x.w, x.r, x.rir))),
+          e1: Math.max(...sets.map((x) => e1rm(x.w, x.r))),
           avgRir: rirs.length ? rirs.reduce((a, b) => a + b, 0) / rirs.length : null,
           excluded: !!se.excluded,
           reason: se.declineReason,
@@ -33,7 +33,7 @@ export function ExerciseHistory({ ex, sessions, excludeSessionId }: { ex: Exerci
   const chart = useMemo(() => {
     const pts = rows.filter((r) => !r.excluded).slice().reverse();
     return pts.map((r, i) => {
-      const best = r.sets.reduce((a, x) => (e1rm(x.w, x.r, x.rir) > e1rm(a.w, a.r, a.rir) ? x : a), r.sets[0]);
+      const best = r.sets.reduce((a, x) => (e1rm(x.w, x.r) > e1rm(a.w, a.r) ? x : a), r.sets[0]);
       return { label: fmtShortDay(r.date), value: r.e1, detail: `${fmtNum(best.w)} kg × ${best.r}`, pr: i > 0 && r.e1 > Math.max(...pts.slice(0, i).map((x) => x.e1)) * 1.005 };
     });
   }, [rows]);

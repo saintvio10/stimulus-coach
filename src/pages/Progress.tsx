@@ -96,7 +96,7 @@ export default function ProgressPage() {
                 <Legend content={<LegendDots />} />
                 <Area type="stepAfter" dataKey="topWeight" fill="url(#f-topw)" {...fadeArea} />
                 <Area type="monotone" dataKey="e1rm" fill="url(#f-e1rm)" {...fadeArea} />
-                <Line type="monotone" dataKey="e1rm" name="e1RM" stroke={C1} strokeWidth={2} dot={{ r: 2.5, fill: C1 }} />
+                <Line type="monotone" dataKey="e1rm" name="e1RM (geschaffte Wdh.)" stroke={C1} strokeWidth={2} dot={{ r: 2.5, fill: C1 }} />
                 <Line type="stepAfter" dataKey="topWeight" name="Arbeitsgewicht" stroke={C2} strokeWidth={1.8} dot={false} />
               </ComposedChart>
             </ChartBox>
@@ -278,7 +278,7 @@ export default function ProgressPage() {
         ) : (
           <Empty title="Noch keine Rekorde" />
         )}
-        <p className="mt-3 text-[11px] text-muted">e1RM = geschätztes Ein-Wiederholungs-Maximum (Epley-Formel, Wiederholungen + RIR). Nur eine Schätzung, kein getestetes Maximum.</p>
+        <p className="mt-3 text-[11px] text-muted">e1RM = geschätztes Ein-Wiederholungs-Maximum aus den geschafften Wiederholungen (Epley-Formel, ohne Reserve-Zuschlag) – dieselbe Rechnung wie bei Rekorden und Vergleichen. Nur eine Schätzung, kein getestetes Maximum.</p>
       </Card>
     </div>
   );

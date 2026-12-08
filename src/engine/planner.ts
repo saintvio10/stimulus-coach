@@ -1490,7 +1490,7 @@ export function recommendMinutes(data: AppData, date: string, now = Date.now()):
     const p = buildPlan(d, now).sessions.find((x) => x.date === date && !x.rest);
     return p ? { est: p.estMinutes, sets: p.exercises.reduce((a, e) => a + e.sets, 0) } : null;
   };
-  const max = at(240);
+  const max = at(data.settings.maxMinutes || 240);
   if (!max || !max.sets) return null;
   const full = Math.max(30, Math.ceil(max.est / 15) * 15);
   let core = full;

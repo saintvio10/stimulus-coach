@@ -1,6 +1,7 @@
 import { MUSCLE, MUSCLE_IDS, type RecoveryColor } from '../lib/muscles';
 import type { CheckIn, Exercise, MuscleId, Session } from '../lib/types';
 import { DAY, HOUR, clamp, dateKey } from '../lib/utils';
+import { confirmedRir } from './style';
 
 /** Ein Trainingsreiz für einen Muskel (aus einem oder mehreren Sätzen) */
 export interface StimulusEvent {
@@ -47,8 +48,10 @@ export function eventsFromSessions(sessions: Session[], exercises: Exercise[]): 
       if (!ex) continue;
       for (const set of se.sets) {
         if (!set.done) continue;
-        const eff = setEffectiveness(set.rir);
-        const fw = setFatigueWeight(set.rir, set.failure);
+        // nur bestätigte Angaben (nicht angetippte Vorauswahl = unbekannt → neutrale Annahme)
+        const cr = confirmedRir(set, se.targetRir);
+        const eff = setEffectiveness(cr);
+        const fw = setFatigueWeight(cr, cr === 0 && set.failure);
         for (const [m, c] of Object.entries(ex.muscles) as [MuscleId, number][]) {
           if (!c) continue;
           out.push({

@@ -44,6 +44,8 @@ export function generateDemo(data: AppData, weeks = 6): AppData {
   const d: AppData = structuredClone(data);
   d.sessions = d.sessions.filter((s) => !s.demo);
   d.body = d.body.filter((b) => !b.demo);
+  // persönlichen Stand merken – „Beispieldaten entfernen“ stellt ihn vollständig wieder her
+  d.demoBackup ??= { timeFactor: d.settings.timeFactor, timeSamples: d.settings.timeSamples, volumeAdjust: structuredClone(d.volumeAdjust), nutritionDays: [] };
   const today = dateKey(Date.now());
   const start = addDays(today, -weeks * 7);
   const exMap = new Map(d.exercises.map((e) => [e.id, e]));
@@ -114,7 +116,9 @@ export function generateDemo(data: AppData, weeks = 6): AppData {
       }),
     };
     d.sessions.push(session);
-    // Ernährung & Check-in (Beispiele)
+    // Ernährung (Beispiele) – nur an Tagen ohne eigene Einträge
+    if (d.nutrition[day] && !d.demoBackup.nutritionDays.includes(day)) continue;
+    if (!d.demoBackup.nutritionDays.includes(day)) d.demoBackup.nutritionDays.push(day);
     d.nutrition[day] = {
       creatine: rand() > 0.15,
       sleep: +(6.5 + rand() * 2).toFixed(1),
@@ -147,6 +151,18 @@ export function clearDemo(data: AppData): AppData {
   const d: AppData = structuredClone(data);
   d.sessions = d.sessions.filter((s) => !s.demo);
   d.body = d.body.filter((b) => !b.demo);
+  const bk = d.demoBackup;
+  if (bk) {
+    for (const k of bk.nutritionDays) delete d.nutrition[k];
+    d.settings.timeFactor = bk.timeFactor ?? 1;
+    d.settings.timeSamples = bk.timeSamples ?? 0;
+    if (bk.volumeAdjust) d.volumeAdjust = bk.volumeAdjust;
+    delete d.demoBackup;
+  } else if (!d.sessions.length) {
+    // ältere Beispieldaten ohne Sicherung: gelerntes Tempo stammt nur aus Beispielen
+    d.settings.timeFactor = 1;
+    d.settings.timeSamples = 0;
+  }
   return d;
 }
 
