@@ -646,7 +646,7 @@ function ExerciseCard({
           </div>
             <div className="tnum rounded-xl bg-raised px-3 py-2 text-[12.5px] leading-snug">
               <span className="font-semibold">Ziel heute: </span>
-              {rec != null && rec > 0 ? `${fmtNum(se.sets.find((x) => !x.done)?.weight ?? rec)} kg${loadHint(ex) ? ` ${loadHint(ex)}` : ''}` : ex.equipment === 'bodyweight' ? 'Körpergewicht' : 'Gewicht wählen'} × {se.sets.find((x) => !x.done)?.reps ?? advice.repTarget}+ Wdh. pro Satz ·
+              {rec != null && rec > 0 ? `${fmtNum(se.sets.find((x) => !x.done)?.weight ?? rec)} kg${loadHint(ex) ? ` ${loadHint(ex)}` : ''}` : ex.equipment === 'bodyweight' ? 'Körpergewicht' : 'Gewicht wählen'} × {se.sets.find((x) => !x.done)?.reps ?? advice.repTarget}+ Wdh. im 1. Satz ·
               {` ${se.targetRir} Wdh. Reserve`}
               {ex.unilateral ? ' · je Seite' : ''}
               {advice.increaseRule && (

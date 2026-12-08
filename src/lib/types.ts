@@ -139,6 +139,8 @@ export interface ProgressionAdvice {
   from?: { sessionId: string; uid: string };
   /** „Wann erhöhen?“ – aus derselben Regel wie Zielbereich und Text */
   increaseRule?: string;
+  /** geschätzte aktuelle Leistungsfähigkeit (e1RM inkl. Reserve, robust über die letzten Einheiten) – für Satzziele */
+  capacity?: number;
 }
 
 export interface SessionExercise {

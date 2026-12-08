@@ -1,5 +1,6 @@
 import type { CheckIn, Exercise, Session, SessionExercise, Settings } from '../lib/types';
-import { adviseExercise, exposures } from './progression';
+import { adviseExercise, exposures, repGoal } from './progression';
+import { robustCapacity } from './capacity';
 import { e1rm, fmtNum } from '../lib/utils';
 import { setPR } from './prs';
 
@@ -179,7 +180,8 @@ export function setFeedback(
   const l = last?.sets[k];
   const lr = l ? repsOf(l) : null;
   const sameW = !!l && (l.weight ?? 0) === done.w;
-  const goal = sameW && lr != null ? Math.min(Math.max(lr + 1, se.repMin), Math.max(se.repMax, lr)) : Math.max(se.repMin, repTarget - k);
+  const capacity = robustCapacity(exposures(ex.id, prior).map((h) => ({ date: h.date, sets: h.sets, targetRir: h.targetRir })), { repMin: se.repMin, repMax: se.repMax }).C || undefined;
+  const goal = repGoal({ k, w: done.w, repMin: se.repMin, repMax: se.repMax, targetRir: se.targetRir, today: se.sets, last: l && lr != null ? { w: l.weight ?? 0, r: lr, rir: l.failure ? 0 : l.rir } : null, capacity, repTarget });
   const r = done.reps;
   const parts = [`${r} Wdh.`, `Ziel ${goal}`];
   if (sameW && lr != null) parts.push(`letztes Mal ${lr}${r !== lr ? ` (${r > lr ? '+' : ''}${r - lr})` : ''}`);

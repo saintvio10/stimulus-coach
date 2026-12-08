@@ -3,6 +3,7 @@ import type { CheckIn, Exercise, ProgressionAdvice, Session, SetLog, Settings } 
 import { e1rm, fmtNum, fmtShortDay, nextWeight, prevWeight, weightSteps } from '../lib/utils';
 import { DEFAULT_EXERCISES } from '../data/exercises';
 import { confirmedRir } from './style';
+import { assumedRir, capacityFor, expectedSetReps, exposureCapacity, heaviestFor, ladder, predictReps, robustCapacity, setCapacity, setDrop } from './capacity';
 
 export interface Exposure {
   date: string;
@@ -75,16 +76,12 @@ export function maxedOut(ex: Exercise, sessions: Session[], settings: Settings):
 }
 
 export function adviseExercise(...args: Parameters<typeof adviseExerciseCore>): ProgressionAdvice {
-  const [ex, , ctx, , , targetRir] = args;
+  const [ex, , , , , targetRir] = args;
   const a = adviseExerciseCore(...args);
   const tr = targetRir ?? ex.targetRir;
   const top = a.repMax ?? ex.repMax;
   if (ex.equipment === 'bodyweight' && !(a.weight ?? 0)) a.increaseRule = `Schwerer machen (Variante oder Zusatzgewicht), sobald alle Sätze ${top} Wdh. bei höchstens ${tr + 1} RIR erreichen.`;
-  else {
-    const base = a.type === 'increase' || a.type === 'decrease' || a.type === 'deload' ? a.weight : a.lastWeight ?? a.weight;
-    const nxt = base ? nextWeight(base, ex, ctx.settings) : null;
-    a.increaseRule = nxt && base && nxt > base ? `Auf ${fmtNum(nxt)} kg erhöhen, sobald alle Sätze ${top} Wdh. bei höchstens ${tr + 1} RIR erreichen – oder der 1. Satz ${top + 2}+ und der Schnitt ${top - 1}+ Wdh.${(nxt - base) / base > 0.12 ? ` (Sprung +${Math.round(((nxt - base) / base) * 100)} % – deshalb Bereich bis ${top}).` : ''}` : `Erhöhen, sobald alle Sätze ${top} Wdh. bei höchstens ${tr + 1} RIR erreichen – oder der 1. Satz ${top + 2}+ und der Schnitt ${top - 1}+ Wdh.`;
-  }
+  else if (!a.increaseRule) a.increaseRule = `Erstes Training: Gewicht wählen, mit dem du ca. ${a.repTarget} Wdh. bei ${tr} RIR schaffst – ab dann rechnet die App mit deiner tatsächlichen Leistung.`;
   return a;
 }
 
@@ -149,10 +146,9 @@ function adviseExerciseCore(
   }
   const next = nextWeight(w, ex, ctx.settings);
   const jump = w > 0 ? (next - w) / w : 0;
-  const bigJump = jump > 0.12;
-  // Lernen aus deinem Feedback:
-  // „zu schwer“ → erst Wiederholungen festigen (+1 Wdh. über dem oberen Ende), „zu leicht“ → 1 Wdh. früher steigern,
-  // zweimal Steigerung abgelehnt → die App wartet eine Wiederholung länger.
+  // Lernen aus deinem Feedback – verändert, WIE SICHER die nächste Stufe sitzen muss, nicht den Wiederholungsbereich:
+  // „zu schwer“ → nächste Stufe erst, wenn dort ~1 Wdh. mehr Puffer bleibt; „zu leicht“ → 1 Wdh. weniger Puffer;
+  // zweimal Steigerung abgelehnt → 1 Wdh. mehr Puffer.
   const fb = last.feedback;
   const declined = hist.slice(0, 3).filter((h) => h.decision === 'declined').length;
   let adj = 0;
@@ -169,28 +165,11 @@ function adviseExerciseCore(
     adj += 1;
     learn.push(`du die Steigerung ${declined}× abgelehnt hast`);
   }
-  const topReps = (bigJump ? repMax + 2 : repMax) + adj;
-  // Modellregel: Bei RIR ~1 in jedem Satz fallen die Wdh. von Satz zu Satz – „alle Sätze am oberen Ende“ wird dann kaum erreicht,
-  // obwohl das Gewicht zu leicht ist. Daher auch steigern, wenn der 1. Satz ≥ oberes Ende + 2 und der Schnitt ≥ oberes Ende − 1 ist.
-  const avgReps = reps.length ? reps.reduce((x, y) => x + y, 0) / reps.length : 0;
-  const repDropReady = reps.length >= 2 && reps[0] >= topReps + 2 && avgReps >= topReps - 1;
-  const rirOk = avgRir == null || avgRir <= targetRir + 1 || fb === 'easy';
-  const tooEasy = fb !== 'hard' && ((avgRir != null && avgRir >= targetRir + 3) || (fb === 'easy' && reps.every((r) => r >= repMin)));
   const learnTxt = learn.length ? ` (Angepasst, weil ${learn.join(' und ')}.)` : '';
   if (new Set(last.sets.map((s) => s.weight)).size > 1) res.lastDetail = last.sets.map((s) => `${fmtNum(s.weight ?? 0)} × ${s.reps}`).join(' · ');
-  // Der angezeigte Zielbereich muss zur Steigerungsregel passen
-  res.repMax = Math.max(repMax, topReps);
-  if (topReps > repMax) {
-    const why: string[] = [];
-    if (bigJump) why.push(`die nächste Gewichtsstufe (${fmtNum(next)} kg) wäre +${Math.round(jump * 100)} % – erst mehr Wdh. aufbauen`);
-    if (learn.length) why.push(learn.join(' und '));
-    res.rangeNote = `Zielbereich ${repMin}–${res.repMax} statt ${repMin}–${repMax}: ${why.join('; ')}.`;
-  }
   // Gemischte Gewichte: schwerere Sätze getrennt bewerten
   const heavier = last.sets.filter((s) => (s.weight ?? 0) > w);
   const heavyMax = heavier.length ? Math.max(...heavier.map((s) => s.weight ?? 0)) : 0;
-  const heavyReps = heavier.filter((s) => s.weight === heavyMax).map((s) => s.reps ?? 0);
-  const heavyNote = heavier.length && heavyReps.some((r) => r < repMin) ? ` ${fmtNum(heavyMax)} kg war mit ${heavyReps.join('/')} Wdh. für ${repMin}–${res.repMax} zu schwer.` : '';
   // Kontext für Unterschreitungen: Anstrengung, Pausen, Tagesform
   const lowEffort = avgRir != null && avgRir >= targetRir + 2;
   const times = last.sets.map((s) => s.doneAt).filter((x): x is number => x != null).sort((a, b) => a - b);
@@ -199,8 +178,6 @@ function adviseExerciseCore(
   const shortRest = medGap != null && medGap < ex.restSec * 0.6;
   const rd = readinessScore(ctx.checkIns[last.date]);
   const badDay = rd != null && rd < 45;
-  const lighterOk = last.sets.filter((s) => (s.weight ?? 0) < w && (s.reps ?? 0) >= repMin).map((s) => s.weight ?? 0);
-  const lighter = lighterOk.length ? Math.max(...lighterOk) : null;
 
   // Vorübergehende Reduktion / schwacher Tag (schweres Aufwärmen, Live-Anpassung nach unten, Tagesform, schwacher Check-in)
   // ist keine neue Basis – sonst entsteht eine „Sperrklinke“ nach unten. Empfehlung dann aus der letzten normalen Einheit.
@@ -213,72 +190,132 @@ function adviseExerciseCore(
     alt.lastDetail = res.lastDetail;
     return alt;
   }
-  // „Unter dem Ziel“ = Schnitt unter dem unteren Ende oder mehr als die Hälfte der Sätze darunter –
-  // ein einzelner letzter Satz darunter ist normaler Wiederholungsabfall (Modellregel)
+
+  // ── Leistungsmodell (siehe capacity.ts): was schaffst du aktuell, und wo landest du mit welchem Gewicht?
+  // Basis ist der beste Satz der letzten Einheit (inkl. Reserve) – bei gemischten Gewichten zählt also auch ein schwererer
+  // Satz –, gestützt durch die beiden vorherigen normalen Einheiten (ein einzelner schwächerer Tag senkt nichts).
+  const capHist = [last, ...hist.slice(1).filter((h) => !weakDay(h))].map((h) => ({ date: h.date, sets: h.sets, targetRir: h.targetRir }));
+  const cap = robustCapacity(capHist, { repMin, repMax });
+  // „Zu leicht“ ohne bestätigten RIR: die Reserve war größer als angenommen → ~1 Wdh. mehr Leistung ansetzen
+  const easyBonus = fb === 'easy' && avgRir == null ? w / 30 : 0;
+  const C = cap.C + easyBonus;
+  // Für STEIGERUNGEN zählt nur die letzte Einheit selbst – die Stütze aus früheren Einheiten schützt nur vor unnötigem Senken
+  const Cup = cap.last + easyBonus;
+  res.capacity = C;
+  // Puffer: Mit der nächsten Stufe soll der 1. Satz voraussichtlich mind. 1 Wdh. über dem unteren Ende liegen, damit auch
+  // die Folgesätze (normaler Abfall) im Bereich bleiben. Feedback verschiebt den Puffer (0–3).
+  // Puffer 0 = klassische doppelte Progression: steigern, sobald die nächste Stufe im 1. Satz voraussichtlich das untere Ende
+  // erreicht. Feedback/Ablehnungen machen die Steigerung vorsichtiger (+1 je Signal), „zu leicht“ nicht noch früher (min. 0).
+  const buffer = Math.max(0, Math.min(2, adj));
+  const predW = predictReps(C, w, targetRir);
+  const predUp = predictReps(Cup, w, targetRir);
+  const predNext = next > w ? predictReps(Cup, next, targetRir) : predUp;
+  // Ab wie vielen Wdh. im 1. Satz bei w reicht es für die nächste Stufe (1. Satz dort ≥ unteres Ende + Puffer)?
+  const need = (buf: number) => (next > w ? Math.ceil(predictReps(capacityFor(next, repMin + buf, targetRir), w, targetRir) - 1e-9) : repMax);
+  const needBase = need(0);
+  // Bereich nur erweitern, wenn die nächste Stufe so groß ist, dass selbst das obere Ende nicht reicht – und nur so weit wie nötig.
+  // Feedback verschiebt den Zeitpunkt der Steigerung, aber nie über dieses obere Ende hinaus.
+  const displayMax = next > w && needBase > repMax ? Math.min(30, needBase) : repMax;
+  // Feedback/Ablehnung: Schwelle bis zu 2 Wdh. später – der angezeigte Bereich bleibt, der Text nennt den Grund
+  const needAtW = Math.min(need(buffer), displayMax + 2);
+  const minFirst = Math.max(repMin, Math.floor(predictReps(capacityFor(w, needAtW, targetRir), next, targetRir)));
+  res.repMax = displayMax;
+  if (displayMax > repMax)
+    res.rangeNote = `Zielbereich ${repMin}–${displayMax} statt ${repMin}–${repMax}: Die nächste Stufe (${fmtNum(next)} kg) ist +${Math.round(jump * 100)} % schwerer. Damit du danach noch im Bereich landest, zuerst bis ~${displayMax} Wdh. aufbauen – nah am Versagen wirken auch höhere Wdh.-Zahlen ähnlich gut.`;
+  const ladderW = ladder(w, ex, ctx.settings);
+  // Schon einmal schwerer im Bereich trainiert (letzte 2 normalen Einheiten)? Dann darf die Empfehlung direkt dorthin.
+  const doneHeavier = capHist
+    .slice(0, 2)
+    .flatMap((h) => h.sets.filter((x) => (x.weight ?? 0) > w && (x.reps ?? 0) >= repMin && assumedRir(x, h.targetRir) <= h.targetRir + 1))
+    .map((x) => x.weight ?? 0);
+  const provenHeavy = doneHeavier.length ? Math.max(...doneHeavier) : 0;
+  const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(x)));
+  const rirTxt = avgRir != null ? ` mit Ø ${fmtNum(avgRir)} RIR` : '';
+  const carriedTxt = cap.carried ? ' (Basis auch die Einheit davor – ein einzelner schwächerer Tag zählt nicht als Rückschritt)' : '';
+  // unterhalb des Bereichs = Schnitt unter dem unteren Ende oder mehr als die Hälfte der Sätze darunter
   function belowRange(rs: number[]) {
     if (!rs.length) return false;
     return rs.reduce((x, y) => x + y, 0) / rs.length < repMin || rs.filter((r) => r < repMin).length > rs.length / 2;
   }
-  if (fb === 'hard' && belowRange(reps) && w > 0) {
-    const lower = prevWeight(w, ex, ctx.settings);
+  const lighterFor = (minReps: number) => heaviestFor(C, ladderW.filter((x) => x < w), minReps, targetRir) ?? prevWeight(w, ex, ctx.settings);
+
+  if (fb === 'hard' && predW < repMin + 1 && w > 0) {
+    // zu schwer bewertet UND selbst frisch kaum im Bereich
+    const lower = lighterFor(repMin + 1);
     res.type = 'decrease';
     res.weight = lower;
-    res.repTarget = repMin + 2;
-    res.text = `Letztes Mal zu schwer und unter ${repMin} Wdh. → heute ${fmtNum(lower)} kg und sauber im Bereich aufbauen.`;
-  } else if (atW.length >= 1 && (reps.every((r) => r >= topReps) || repDropReady) && rirOk && next > w) {
-    res.type = 'increase';
-    res.weight = next;
-    res.repTarget = repMin + (bigJump ? 0 : 1);
-    res.text = `${reps.every((r) => r >= topReps) ? 'Alle Sätze' : `1. Satz ${reps[0]} Wdh., Schnitt ${fmtNum(avgReps, 1)} –`} bei ${fmtNum(w)} kg am oberen Ende (${reps.join('/')} Wdh.)${avgRir != null ? ` mit Ø ${fmtNum(avgRir)} RIR` : ''} → nächste Stufe ${fmtNum(next)} kg, Ziel ${res.repTarget}+ Wdh.${learnTxt}`;
-  } else if (atW.length >= 1 && reps.every((r) => r >= topReps) && next <= w && w > 0) {
+    res.repTarget = clamp(predictReps(C, lower, targetRir), repMin, displayMax);
+    res.text = `Letztes Mal zu schwer (${reps.join('/')} Wdh. bei ${fmtNum(w)} kg) → heute ${fmtNum(lower)} kg, Ziel ~${res.repTarget} Wdh. im 1. Satz.`;
+  } else if (next <= w && w > 0 && reps[0] >= repMax) {
     res.type = 'extend';
     res.repTarget = Math.min(30, Math.max(...reps));
     const up = ex.upgradeTo ? DEFAULT_EXERCISES.find((x) => x.id === ex.upgradeTo) : undefined;
     res.text = ex.homeLoad === 'bottles'
-      ? `Mit ${fmtNum(w)} kg pro Hand (Flasche) liegen alle Sätze am oberen Ende (${reps.join('/')}) – schwerer geht mit den Flaschen nicht.${up ? ` Nächster Schritt: „${up.name}“ mit deiner Hantel – beim nächsten Heimtraining plant die App diese Variante ein (eigener Verlauf).` : ' Schwerer machen ohne Gewicht: 3 s ablassen, oben 1–2 s halten, 1½-Wiederholungen – bis ~30 Wdh. nah am Versagen bleibt der Reiz wirksam.'}`
-      : `${fmtNum(w)} kg ist das schwerste verfügbare Gewicht und alle Sätze liegen am oberen Ende (${reps.join('/')}). Schwerer machen ohne Gewicht: 3 s ablassen, 1–2 s Pause in der Dehnung, 1½-Wiederholungen oder eine schwerere Variante – bis ~30 Wdh. nah am Versagen bleibt der Reiz wirksam.`;
-  } else if (reps.every((r) => r >= repMax) && rirOk && bigJump) {
-    res.type = 'extend';
-    res.repTarget = Math.min(topReps, Math.max(...reps) + 1);
-    res.text = `Oberes Ende erreicht, aber die nächste Stufe (${fmtNum(next)} kg) wäre +${Math.round(jump * 100)} %. Erst auf ${topReps} Wdh. steigern (Wiederholungs-Erweiterung), dann Gewicht erhöhen.`;
-  } else if (tooEasy && next > w) {
+      ? `Mit ${fmtNum(w)} kg pro Hand (Flasche) liegen die Sätze am oberen Ende (${reps.join('/')}) – schwerer geht mit den Flaschen nicht.${up ? ` Nächster Schritt: „${up.name}“ mit deiner Hantel – beim nächsten Heimtraining plant die App diese Variante ein (eigener Verlauf).` : ' Schwerer machen ohne Gewicht: 3 s ablassen, oben 1–2 s halten, 1½-Wiederholungen – bis ~30 Wdh. nah am Versagen bleibt der Reiz wirksam.'}`
+      : `${fmtNum(w)} kg ist das schwerste verfügbare Gewicht und die Sätze liegen am oberen Ende (${reps.join('/')}). Schwerer machen ohne Gewicht: 3 s ablassen, 1–2 s Pause in der Dehnung, 1½-Wiederholungen oder eine schwerere Variante – bis ~30 Wdh. nah am Versagen bleibt der Reiz wirksam.`;
+  } else if (next > w && predUp >= needAtW - 1e-9) {
+    // Steigern: die nächste Stufe passt voraussichtlich in den Bereich. Normalerweise eine Stufe; mehr nur, wenn du das
+    // schwerere Gewicht zuletzt schon im Bereich geschafft hast.
+    const fits = heaviestFor(Cup, ladderW.filter((x) => x > w), minFirst, targetRir) ?? next;
+    const to = Math.max(next, Math.min(fits, Math.max(next, provenHeavy)));
     res.type = 'increase';
-    res.weight = next;
-    res.repTarget = repMin + 1;
-    res.text = fb === 'easy' ? `Du hast ${fmtNum(w)} kg zuletzt als zu leicht bewertet → heute ${fmtNum(next)} kg.` : `Letztes Mal Ø ${fmtNum(avgRir!)} RIR – deutlich leichter als Ziel-RIR ${targetRir}. Gewicht auf ${fmtNum(next)} kg erhöhen.`;
-  } else if (belowRange(reps)) {
-    const prevBelow = hist[1] && workingWeight(hist[1].sets) === w && belowRange(hist[1].sets.filter((s) => s.weight === w).map((s) => s.reps ?? 0));
-    const avg = reps.reduce((x, y) => x + y, 0) / reps.length;
-    const deficit = repMin - avg;
-    const lower = lighter ?? prevWeight(w, ex, ctx.settings);
+    res.weight = to;
+    res.repTarget = clamp(predictReps(Cup, to, targetRir), repMin, displayMax);
+    res.text = `${to > next ? `Du hast ${fmtNum(provenHeavy)} kg zuletzt schon im Bereich geschafft` : `1. Satz ${reps[0]} Wdh. bei ${fmtNum(w)} kg${rirTxt}`} → ${fmtNum(to)} kg, voraussichtlich ~${res.repTarget} Wdh. im 1. Satz bei ${targetRir} RIR. Nicht alle Sätze müssen dafür am oberen Ende gewesen sein – ein normaler Abfall in den Folgesätzen ist eingeplant.${carriedTxt}${learnTxt}`;
+  } else if (next > w && reps[0] >= repMax && displayMax > repMax) {
+    // oberes Ende erreicht, aber die nächste Stufe ist (noch) zu groß → Wiederholungen weiter steigern
+    res.type = 'extend';
+    res.repTarget = clamp(Math.max(predW, reps[0]) + 1, repMin, displayMax);
+    res.text = `Oberes Ende erreicht (${reps.join('/')}), aber ${fmtNum(next)} kg wären +${Math.round(jump * 100)} % – damit lägst du voraussichtlich nur bei ~${Math.max(0, Math.round(predNext))} Wdh. Erst bis ~${needAtW} Wdh. im 1. Satz steigern, dann Gewicht erhöhen.${learnTxt}`;
+  } else if (predW < repMin - 1 && w > 0) {
+    // auch bei voller Erholung voraussichtlich unter dem Bereich (robuste Leistung, nicht nur die letzte Einheit)
+    const lower = lighterFor(repMin + 1);
+    const prevBelow = hist[1] && !weakDay(hist[1]) && workingWeight(hist[1].sets) === w && predictReps(exposureCapacity(hist[1].sets, hist[1].targetRir, { repMin, repMax }), w, hist[1].targetRir) < repMin - 1;
     const ctxNotes: string[] = [];
     if (shortRest) ctxNotes.push(`Pausen waren kurz (Ø ${Math.round(medGap! / 60 * 10) / 10} min statt ${Math.round(ex.restSec / 6) / 10} min)`);
     if (badDay) ctxNotes.push('Tagesform war schwach (Check-in)');
     if (lowEffort) ctxNotes.push(`Sätze endeten weit vor dem Versagen (Ø ${fmtNum(avgRir!)} RIR)`);
+    const heavyReps = heavier.filter((x) => x.weight === heavyMax).map((x) => x.reps ?? 0);
+    const heavyNote = heavier.length ? (heavyReps.some((x) => x < repMin) ? ` ${fmtNum(heavyMax)} kg war mit ${heavyReps.join('/')} Wdh. für ${repMin}–${repMax} zu schwer.` : ` (${fmtNum(heavyMax)} kg-Sätze sind eingerechnet.)`) : '';
     if (prevBelow && lower < w) {
-      // wiederholte Unterschreitung → klare Anpassung
       res.type = 'decrease';
       res.weight = lower;
-      res.repTarget = repMin + 1;
-      res.text = `Deutliche Empfehlung: ${fmtNum(lower)} kg. Zweimal in Folge unter ${repMin} Wdh. bei ${fmtNum(w)} kg – mit weniger Gewicht wieder sauber im Bereich ${repMin}–${res.repMax} aufbauen.${heavyNote} Anderes Gerät oder Eingabefehler? Dann ablehnen und Grund angeben.`;
-    } else if (deficit >= 3 && !lowEffort && !badDay && lower < w) {
-      // einzelne deutlich schwache Einheit → vorsichtige Empfehlung, ablehnbar
+      res.repTarget = clamp(predictReps(C, lower, targetRir), repMin, displayMax);
+      res.text = `Deutliche Empfehlung: ${fmtNum(lower)} kg. Zweimal in Folge reichte die Leistung bei ${fmtNum(w)} kg nicht für ${repMin}+ Wdh. – mit ${fmtNum(lower)} kg voraussichtlich ~${res.repTarget} Wdh.${heavyNote} Anderes Gerät oder Eingabefehler? Dann ablehnen und Grund angeben.`;
+    } else if (!lowEffort && !badDay && lower < w) {
       res.type = 'decrease';
       res.cautious = true;
       res.weight = lower;
-      res.repTarget = repMin;
-      res.text = `Vorsichtige Empfehlung: ${fmtNum(lower)} kg. Bei ${fmtNum(w)} kg zuletzt ${reps.join('/')} Wdh. – deutlich unter ${repMin}.${heavyNote}${ctxNotes.length ? ` Mögliche Ursache: ${ctxNotes.join(', ')}.` : ''} War es nur ein schwacher Tag, kannst du auch bei ${fmtNum(w)} kg bleiben.`;
+      res.repTarget = clamp(predictReps(C, lower, targetRir), repMin, displayMax);
+      res.text = `Vorsichtige Empfehlung: ${fmtNum(lower)} kg. Bei ${fmtNum(w)} kg zuletzt ${reps.join('/')} Wdh. – voraussichtlich auch frisch unter ${repMin}.${heavyNote}${ctxNotes.length ? ` Mögliche Ursache: ${ctxNotes.join(', ')}.` : ''} War es nur ein schwacher Tag, kannst du auch bei ${fmtNum(w)} kg bleiben.`;
     } else {
       res.type = 'hold';
       res.repTarget = repMin;
-      res.text = `Gewicht halten (${fmtNum(w)} kg), Ziel mindestens ${repMin} Wdh. pro Satz (zuletzt ${reps.join('/')}).${heavyNote}${ctxNotes.length ? ` Hinweis: ${ctxNotes.join(', ')} – darum noch keine Gewichtsreduktion.` : ''}`;
+      res.text = `Gewicht halten (${fmtNum(w)} kg), Ziel mindestens ${repMin} Wdh. im 1. Satz (zuletzt ${reps.join('/')}).${ctxNotes.length ? ` Hinweis: ${ctxNotes.join(', ')} – darum noch keine Gewichtsreduktion.` : ''}`;
     }
   } else {
+    // Doppelte Progression: Gewicht halten, Wdh. steigern (Wdh.-Progression ist ein vollwertiger Reiz, Plotkin 2022)
     res.type = 'hold';
-    const target = Math.min(repMax, Math.min(...reps) + 1);
-    res.repTarget = target;
-    res.text = `Doppelte Progression: ${fmtNum(w)} kg halten und Wdh. steigern (letztes Mal ${reps.join('/')}). Ziel: ${target}+ pro Satz, bis alle Sätze ${topReps} erreichen.${learnTxt}`;
+    res.repTarget = clamp(predW + 1, repMin, displayMax);
+    const belowNote = belowRange(reps) ? ` Sätze unter ${repMin} nach schwereren oder vorherigen Sätzen sind normale Ermüdung – entscheidend ist, dass du frisch im Bereich liegst.` : '';
+    res.text = `Doppelte Progression: ${fmtNum(w)} kg halten und Wdh. steigern (letztes Mal ${res.lastDetail ?? reps.join('/')}). Ziel heute ~${res.repTarget} im 1. Satz${next > w ? `; ab ~${needAtW} Wdh. im 1. Satz geht es auf ${fmtNum(next)} kg` : ''}.${belowNote}${carriedTxt}${learnTxt}`;
   }
+  // Bereich und Regel beziehen sich auf das EMPFOHLENE Gewicht (nach Steigerung/Senkung die neue Stufe)
+  const bw = res.weight != null && res.weight > 0 ? res.weight : w;
+  const nb = nextWeight(bw, ex, ctx.settings);
+  const needB = (buf: number) => (nb > bw ? Math.ceil(predictReps(capacityFor(nb, repMin + buf, targetRir), bw, targetRir) - 1e-9) : repMax);
+  const maxB = nb > bw && needB(0) > repMax ? Math.min(30, needB(0)) : repMax;
+  const ruleNeed = Math.min(needB(buffer), maxB + 2);
+  const ruleMin = Math.max(repMin, Math.floor(predictReps(capacityFor(bw, ruleNeed, targetRir), nb, targetRir)));
+  if (bw !== w) {
+    res.repMax = maxB;
+    res.rangeNote = maxB > repMax ? `Zielbereich ${repMin}–${maxB} statt ${repMin}–${repMax}: Die nächste Stufe (${fmtNum(nb)} kg) ist +${Math.round(((nb - bw) / bw) * 100)} % schwerer. Damit du danach noch im Bereich landest, zuerst bis ~${maxB} Wdh. aufbauen – nah am Versagen wirken auch höhere Wdh.-Zahlen ähnlich gut.` : undefined;
+    if (res.repTarget > maxB) res.repTarget = maxB;
+  }
+  res.increaseRule =
+    nb > bw
+      ? `Auf ${fmtNum(nb)} kg erhöhen, sobald der 1. Satz bei ${fmtNum(bw)} kg ~${ruleNeed} Wdh. mit ${targetRir} RIR schafft – dann landest du mit ${fmtNum(nb)} kg voraussichtlich bei ${ruleMin}+ Wdh. Die Folgesätze müssen nicht am oberen Ende sein.${res.repMax! > repMax ? ` (Sprung +${Math.round(((nb - bw) / bw) * 100)} % – deshalb Bereich bis ${res.repMax}.)` : ''}`
+      : `Schwerstes verfügbares Gewicht – weiter über Wdh., Tempo oder eine schwerere Variante steigern.`;
 
   // Stagnations- und Leistungsabfall-Erkennung über e1RM
   // Stagnation nie aus einem einzelnen schwachen Tag ableiten: solche Einheiten zählen nicht
@@ -324,4 +361,44 @@ function adviseExerciseCore(
     }
   }
   return res;
+}
+
+/**
+ * Wiederholungsziel für Satz k – passt sich an das an, was heute tatsächlich geschafft wurde (Modellregel):
+ * 1. Gibt es heute schon einen erledigten Satz davor: aus dessen Leistung (inkl. Reserve) für das Gewicht dieses Satzes,
+ *    minus normalem Abfall (~8 %, mind. 1 Wdh.). Ein starker 1. Satz hebt die Ziele, ein schwacher senkt sie.
+ * 2. Sonst gleiches Gewicht wie letztes Mal im selben Satz: so viele Wdh. wie damals, +1 – angepasst an die damalige
+ *    Reserve (damals bis zum Versagen bei heute Ziel 1 RIR → gleiche Wdh. statt +1), damit Ziel und Ziel-RIR zusammenpassen.
+ * 3. Sonst aus der geschätzten Leistung (Empfehlung) für dieses Gewicht, minus Abfall je Folgesatz.
+ */
+export function repGoal(o: {
+  k: number;
+  w: number | null;
+  repMin: number;
+  repMax: number;
+  targetRir: number;
+  /** heutige Sätze dieser Übung (in Reihenfolge) */
+  today: SetLog[];
+  /** derselbe Satz letztes Mal */
+  last?: { w: number; r: number; rir?: number | null } | null;
+  capacity?: number;
+  repTarget?: number;
+}): number {
+  const { k, w, repMin, repMax, targetRir: tr } = o;
+  const prev = [...o.today.slice(0, k)].reverse().find((x) => x.done && (x.reps ?? 0) > 0 && (x.weight ?? 0) > 0);
+  if (prev && w && w > 0) {
+    const pred = predictReps(setCapacity(prev, tr), w, tr);
+    const g = Math.round(pred - setDrop(pred));
+    return Math.max(1, Math.min(g, Math.max(repMax, prev.reps ?? 0)));
+  }
+  if (o.last && w != null && o.last.w === w) {
+    const reserve = o.last.rir ?? tr;
+    const g = o.last.r + Math.max(0, Math.min(3, reserve - tr + 1));
+    return Math.max(1, Math.min(g, Math.max(repMax, o.last.r)));
+  }
+  if (o.capacity && w && w > 0) {
+    const first = predictReps(o.capacity, w, tr) + 1;
+    return Math.max(1, Math.min(repMax, Math.round(expectedSetReps(first, k))));
+  }
+  return Math.max(repMin, (o.repTarget ?? Math.round((repMin + repMax) / 2)) - k);
 }

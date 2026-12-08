@@ -47,7 +47,9 @@ if (!existsSync(file)) {
       ok(s.estMinutes <= s.minutes + 3, `${label}: ${s.date} zu lang`);
       for (const e of s.exercises) {
         ok(e.repMax === (e.advice.repMax ?? e.repMax), `${label}: ${e.exerciseId} Bereich ≠ Regel`);
-        ok(!e.advice.increaseRule || e.advice.increaseRule.includes(`${e.repMax} Wdh.`), `${label}: ${e.exerciseId} Erhöhungsregel ≠ Zielbereich (${e.advice.increaseRule})`);
+        // Steigerungsschwelle (1. Satz) muss zum angezeigten Bereich passen: höchstens obere Grenze (+2 bei Feedback/Ablehnung)
+        const need = /~(\d+) Wdh\./.exec(e.advice.increaseRule ?? '')?.[1];
+        ok(!e.advice.increaseRule || (need ? Number(need) <= e.repMax + 2 : /Erstes Training|Schwerstes|sobald alle Sätze/.test(e.advice.increaseRule)), `${label}: ${e.exerciseId} Erhöhungsregel ≠ Zielbereich (${e.advice.increaseRule})`);
       }
     }
     return p;

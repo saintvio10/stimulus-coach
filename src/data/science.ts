@@ -84,7 +84,7 @@ export const TOPICS: Topic[] = [
     finding:
       'In einer Studie mit trainierten Männern (8 Wochen, Ganzkörpertraining mit Grundübungen) brachten 3 Minuten Pause mehr Muskel- und Kraftzuwachs als 1 Minute (Schoenfeld 2016). Eine Bayes-Meta-Analyse über 9 Studien fand einen kleinen Vorteil für Pausen über 60 s; über ~90 s waren Unterschiede nicht mehr sicher erkennbar, die Schätzungen für Arme und Beine tendierten aber weiter zu längeren Pausen (Singer 2024). Der wahrscheinliche Mechanismus: Mit längerer Pause schafft man in den Folgesätzen mehr Wiederholungen – das Trainingsvolumen zählt (Longo 2022).',
     practice: 'Mehrgelenksübungen ca. 3 min, Isolationsübungen ca. 2 min, kleine, wenig ermüdende Muskeln (seitliche/hintere Schulter, Waden, Bauch) ca. 90 s. Faustregel: so lange, bis du im nächsten Satz annähernd dieselben Wiederholungen schaffst.',
-    app: 'Mehrgelenk 180 s, Isolation 120 s, kleine Muskeln 90 s. Autoreguliert: +30 s, wenn die Wiederholungen ≥ 3 unter dem ersten Satz liegen – gewichtsbereinigt (nach einer Gewichtserhöhung sind weniger Wdh. erwartet und kein Zeichen von Ermüdung); +30 s nach UNGEPLANTEM Versagen (Satz härter als geplant – Versagen erhöht die akute Ermüdung der Folgesätze). Geplantes Versagen (Ziel MV, versagensorientierter Stil) verlängert nicht automatisch; dort zählt der tatsächliche Wiederholungsabfall. Aus deinem Verlauf (≥ 3 Einheiten mit gemessenen Pausen) lernt die App deine Pause: fallen die Wdh. trotz eingehaltener Pause in 2 der letzten 3 Einheiten um ≥ 3 vom 1. Satz ab, +30 bis +45 s; pausierst du regelmäßig kürzer und hältst die Wdh., übernimmt sie deinen Rhythmus – nie unter 2 min (Mehrgelenk) bzw. 75 s (Isolation). Beim Wechsel zur nächsten Übung mindestens 2 min (bzw. die Pause der nächsten Übung, z. B. 3 min vor einer Presse). Nur im Zeitmodus (≤ 50 min) werden Antagonisten als Supersatz gepaart. Die Zeitplanung rechnet mit diesen Pausen.',
+    app: 'Mehrgelenk 180 s, Isolation 120 s, kleine Muskeln 90 s. Autoreguliert: +30 s, wenn die Wiederholungen ≥ 3 unter dem ersten Satz liegen – gewichtsbereinigt (nach einer Gewichtserhöhung sind weniger Wdh. erwartet und kein Zeichen von Ermüdung); +30 s nach UNGEPLANTEM Versagen (Satz härter als geplant – Versagen erhöht die akute Ermüdung der Folgesätze). Geplantes Versagen (Ziel MV, versagensorientierter Stil) verlängert nicht automatisch; dort zählt der tatsächliche Wiederholungsabfall. Aus deinem Verlauf (≥ 3 Einheiten mit gemessenen Pausen) lernt die App deine Pause: fallen die Wdh. trotz eingehaltener Pause in 2 der letzten 3 Einheiten um ≥ 3 vom 1. Satz ab, +30 bis +45 s; pausierst du regelmäßig kürzer und hältst die Wdh., übernimmt sie deinen Rhythmus – nie unter 2 min (Mehrgelenk) bzw. 75 s (Isolation). Ohne Gym: mind. 90 s (Isolation) bzw. 2 min (Mehrgelenk) – Pausen unter 60 s kosten laut Meta-Analyse eher Wachstum (Singer 2024). Beim Wechsel zur nächsten Übung mindestens 2 min (bzw. die Pause der nächsten Übung, z. B. 3 min vor einer Presse). Nur im Zeitmodus (≤ 50 min) werden Antagonisten als Supersatz gepaart. Die Zeitplanung rechnet mit diesen Pausen.',
     refs: [
       { label: 'Schoenfeld et al. (2016), J Strength Cond Res – 3 min vs. 1 min Pause bei Trainierten', url: 'https://pubmed.ncbi.nlm.nih.gov/26605807/' },
       { label: 'Singer et al. (2024), Front Sports Act Living – „Give it a rest“, Bayes-Meta-Analyse', url: 'https://www.frontiersin.org/articles/10.3389/fspor.2024.1429789/full' },
@@ -154,15 +154,34 @@ export const TOPICS: Topic[] = [
     refs: [{ label: 'Nunes et al. (2021), Eur J Sport Sci – Exercise Order Review & Meta-Analyse', url: 'https://pubmed.ncbi.nlm.nih.gov/32077380/' }],
   },
   {
+    id: 'reps',
+    title: 'Wiederholungsbereich & Last',
+    evidence: 'gut belegt',
+    finding:
+      'Muskelaufbau ist über einen breiten Lastbereich ähnlich, solange die Sätze nah ans Muskelversagen gehen – grob von ~5 bis ~30 Wdh. (Meta-Analysen Schoenfeld 2017, Lopez 2021). Wie viele Wdh. bei einem bestimmten Anteil der Maximalkraft möglich sind, hängt stark von der Übung ab (z. B. Beinpresse deutlich mehr als Bankdrücken) und schwankt zwischen Personen (Nuzzo 2024).',
+    practice:
+      'Der Wiederholungsbereich einer Übung ist ein praktischer Korridor, kein biologisches Optimum: schwere freie Grundübungen eher 6–10, Maschinen/Kabel 8–15, kleine Muskeln mit kleinen Gewichten (Seitheben, Waden, Bauch) eher 10–20. Breit genug, damit der nächste Gewichtssprung noch hineinpasst; hohe Wdh. nur, wenn die Technik sauber bleibt.',
+    app: 'Standardbereiche: Mehrgelenk an Maschinen 6–10/8–12, Isolation 8–12/10–15, Seitheben und hintere Schulter 12–20, ohne Gym breitere Bereiche (feste Lasten). Der Bereich wird nur erweitert, wenn der nächste verfügbare Gewichtssprung so groß ist, dass selbst das obere Ende nicht reicht – und nur so weit wie nötig (z. B. Kurzhantel 4 → 5 kg = +25 % → 12–23 statt 12–20), immer mit Begründung. Feedback („zu schwer“) erweitert den Bereich nicht mehr.',
+    refs: [
+      { label: 'Schoenfeld et al. (2017), J Strength Cond Res – niedrige vs. hohe Lasten, Meta-Analyse', url: pm('Schoenfeld 2017 strength and hypertrophy adaptations between low- vs high-load resistance training meta-analysis') },
+      { label: 'Lopez et al. (2021), Med Sci Sports Exerc – Last und Hypertrophie, Netzwerk-Meta-Analyse', url: pm('Lopez 2021 resistance training load effects on muscle hypertrophy and strength gain network meta-analysis') },
+      { label: 'Nuzzo et al. (2024), Sports Medicine – Wdh. je %1RM, Meta-Regression (Übung als Hauptfaktor)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10933212/' },
+    ],
+  },
+  {
     id: 'progression',
     title: 'Progressive Overload & doppelte Progression',
     evidence: 'moderat belegt',
     finding:
-      'Fortlaufende Steigerung von Last oder Wiederholungen ist Grundlage langfristiger Anpassung. Eine randomisierte Studie mit 43 Trainierten fand ähnliche Hypertrophie, egal ob die Last oder die Wiederholungen gesteigert wurden; Kraft profitierte minimal mehr von Laststeigerung.',
+      'Fortlaufende Steigerung von Last oder Wiederholungen ist Grundlage langfristiger Anpassung. Eine randomisierte Studie mit 43 Trainierten fand ähnliche Hypertrophie, egal ob die Last oder die Wiederholungen gesteigert wurden; Kraft profitierte minimal mehr von Laststeigerung (Plotkin 2022). Die Tagesleistung schwankt normal um einige Prozent (Maximalkraft-Tests: typischer Variationskoeffizient ~4 %, Grgic 2020).',
     practice:
-      'Doppelte Progression: Gewicht halten, bis alle Sätze das obere Ende des Wiederholungsbereichs bei Ziel-RIR erreichen, dann zur nächsten verfügbaren Stufe wechseln.',
-    app: 'Steigerung, sobald alle Arbeitssätze ≥ obere Grenze bei Ø RIR ≤ Ziel+1. Ist der nächste Sprung > 12 % (z. B. 8 → 10 kg Kurzhantel), wird erst bis obere Grenze +2 gesteigert. Zweimal unter der unteren Grenze → eine Stufe zurück. Gewichtsstufen je Gerät/Kurzhantel sind einstellbar.',
-    refs: [{ label: 'Plotkin et al. (2022), PeerJ – Last- vs. Wiederholungs-Progression, 43 Trainierte: beide wirksam', url: 'https://peerj.com/articles/14142' }],
+      'Doppelte Progression: Gewicht halten und Wiederholungen steigern; zur nächsten Stufe wechseln, wenn du dort voraussichtlich noch im Bereich landest. Ein normaler Wiederholungsabfall in den Folgesätzen ist kein Grund, mit der Steigerung zu warten. Einzelne schwächere Tage nicht als Rückschritt werten.',
+    app: 'Die App schätzt deine aktuelle Leistung aus dem besten Satz der letzten Einheit (Gewicht × (1 + (Wdh. + RIR)/30); unbestätigter RIR = Ziel-RIR; Sätze weit außerhalb des Bereichs zählen nur ohne Alternative). Gesteigert wird, sobald der 1. Satz mit der nächsten Stufe voraussichtlich das untere Ende des Bereichs erreicht – nicht erst, wenn alle Sätze oben sind. Meist eine Stufe; mehr nur, wenn du das schwerere Gewicht zuletzt schon im Bereich geschafft hast. „Zu schwer“/zweimal abgelehnt verschiebt die Steigerung um je ~1 Wdh. (max. 2), „zu leicht“ rechnet mit mehr Reserve. Gesenkt wird nur, wenn du voraussichtlich auch frisch unter dem Bereich bleibst – dabei stützen die beiden Einheiten davor (97 % ihrer Leistung, innerhalb von 6 Wochen) den Wert, damit ein einzelner schwacher Tag nichts senkt; Steigerungen hängen dagegen nur an der letzten Einheit. Satzziele: nach dem 1. Satz aus deiner heutigen Leistung (Abfall ~8 % je Satz, mind. 1 Wdh.), sonst „letztes Mal + 1“, angepasst an die damalige Reserve (damals Versagen, heute Ziel 1 RIR → gleiche Wdh.). Die 30er-Formel und die 8 % sind Modellannahmen, keine Studienwerte.',
+    refs: [
+      { label: 'Plotkin et al. (2022), PeerJ – Last- vs. Wiederholungs-Progression, 43 Trainierte: beide wirksam', url: 'https://peerj.com/articles/14142' },
+      { label: 'Grgic et al. (2020), Sports Med Open – Test-Retest-Reliabilität 1RM (Median-CV 4,2 %)', url: 'https://pubmed.ncbi.nlm.nih.gov/32681399/' },
+      { label: 'Nuzzo et al. (2024), Sports Medicine – Wdh. je %1RM übungsabhängig', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10933212/' },
+    ],
   },
   {
     id: 'stagnation',

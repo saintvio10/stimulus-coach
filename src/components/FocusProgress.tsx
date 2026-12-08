@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Exercise, ProgressionAdvice, Session, SessionExercise } from '../lib/types';
-import { exposures } from '../engine/progression';
+import { exposures, repGoal } from '../engine/progression';
 import { cn, e1rm, fmtNum, fmtShortDay } from '../lib/utils';
 
 interface SetGoal {
@@ -18,14 +18,13 @@ interface SetGoal {
  * innerhalb deines Zielbereichs). Neues/anderes Gewicht → Richtwert aus der Empfehlung, pro Folgesatz ~1 Wdh. weniger
  * (normale Ermüdung), nie unter dem unteren Ende des Bereichs. Modellregel – entscheidend bleibt: im Zielbereich, nah am Versagen.
  */
-export function setGoals(se: SessionExercise, advice: ProgressionAdvice | null, last: { w: number; r: number }[] | null): SetGoal[] {
+export function setGoals(se: SessionExercise, advice: ProgressionAdvice | null, last: { w: number; r: number; rir?: number | null }[] | null): SetGoal[] {
   const curIdx = se.sets.findIndex((x) => !x.done);
   return se.sets.map((x, k) => {
     const w = x.weight ?? null;
     const l = last?.[k] ?? null;
-    let goal: number;
-    if (l && w != null && l.w === w) goal = Math.min(Math.max(l.r + 1, se.repMin), Math.max(se.repMax, l.r));
-    else goal = Math.max(se.repMin, (advice?.repTarget ?? Math.round((se.repMin + se.repMax) / 2)) - k);
+    // erledigte Sätze behalten ihr damaliges Ziel (ohne den eigenen Satz einzurechnen); offene passen sich an die heutige Leistung an
+    const goal = repGoal({ k, w, repMin: se.repMin, repMax: se.repMax, targetRir: se.targetRir, today: se.sets, last: l, capacity: advice?.capacity, repTarget: advice?.repTarget });
     const r = x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps;
     return { k, w, goal, last: l, today: x.done && r != null ? { w: x.weight ?? 0, r, rir: x.failure ? 0 : x.rir } : null, current: k === curIdx };
   });
