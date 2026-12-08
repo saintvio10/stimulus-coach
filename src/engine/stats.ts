@@ -329,3 +329,26 @@ export function weightTrendVerdict(data: AppData, today = dateKey()) {
             : `${head} – im Zielkorridor (${corr}): gute Voraussetzung für Aufbau.`;
   return { trend: tr, prelim, zone, text };
 }
+
+/**
+ * Startempfehlung für Kalorien, solange der Gewichtsverlauf noch nicht reicht.
+ * Grundumsatz nach Mifflin-St Jeor (mit Geschlecht, Größe, Alter), sonst grob ~21 kcal/kg;
+ * mal Aktivitätsfaktor aus den Trainingseinheiten der letzten 4 Wochen (1,45 + 0,05 je Einheit/Woche, max. 1,7);
+ * plus Aufbau-Überschuss: +10 % (Einsteiger/Fortgeschrittene), +5 % (sehr erfahren – langsamere Zunahme sinnvoll).
+ * Nach ~2 Wochen mit Messungen übernimmt die Empfehlung aus dem echten Gewichtstrend.
+ */
+export function startingCalories(data: AppData, today = dateKey()) {
+  const from = addDays(today, -14);
+  const ws = (data.body ?? []).filter((b) => b.weight && b.date >= from && b.date <= today).map((b) => b.weight!);
+  const weight = ws.length ? ws.reduce((a, b) => a + b, 0) / ws.length : data.profile.weight;
+  const done = (data.sessions ?? []).filter((x) => x.status === 'done' && x.date >= addDays(today, -28) && x.date <= today).length;
+  const perWeek = done ? done / 4 : data.settings.sessionsPerWeek ?? 3;
+  const pal = Math.min(1.7, 1.45 + 0.05 * Math.min(5, perWeek));
+  const { age, height, sex } = data.profile;
+  const mifflin = sex && age > 0 && height > 0;
+  const bmr = mifflin ? 10 * weight + 6.25 * height - 5 * age + (sex === 'm' ? 5 : -161) : 21 * weight;
+  const maintenance = Math.round((bmr * pal) / 50) * 50;
+  const surplusPct = data.profile.experience === 'advanced' ? 0.05 : 0.1;
+  const rec = Math.round((maintenance * (1 + surplusPct)) / 50) * 50;
+  return { weight, perWeek, pal, maintenance, surplusPct, rec, basis: mifflin ? ('mifflin' as const) : ('weight' as const) };
+}

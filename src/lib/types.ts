@@ -347,7 +347,8 @@ export interface Profile {
   goal: string;
   priorities: PriorityGroup[];
   /** Gruppen, die genauso wichtig sind wie die Gruppe direkt darüber (Gleichstand). Fehlt = strenge Reihenfolge. */
-  priorityTies?: PriorityGroup[];
+  priorityTies?: PriorityGroup[];  /** nur für die Kalorienschätzung (Grundumsatz) – optional */
+  sex?: 'm' | 'f';
 }
 
 export interface Settings {

@@ -3,7 +3,7 @@ import { ArrowRight, Camera, Info, Minus, Pencil, Plus, ScanBarcode, Search, Tra
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
 import type { AppData, FoodEntry, MealId, MealSplitId } from '../lib/types';
-import { calorieAdvice } from '../engine/stats';
+import { calorieAdvice, startingCalories } from '../engine/stats';
 import { cn, dateKey, fmtNum } from '../lib/utils';
 import { Button, Card, Field, Input, Ring, Sheet } from './ui';
 import { BarcodeSheet, FoodSearchSheet, FoodThumb, PhotoSheet } from './FoodAdd';
@@ -474,11 +474,7 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
               {Math.abs(advice.delta)})
             </Button>
           )}
-          {advice.status === 'unknown' && !tr && (
-            <p className="tnum mt-1.5 text-[12px] text-muted">
-              Grobe Orientierung ohne Gewichtsverlauf: Erhalt ≈ 31–35 kcal/kg = {fmtK(w * 31)}–{fmtK(w * 35)} kcal, für Muskelaufbau +5–10 % darauf.
-            </p>
-          )}
+          {advice.status === 'unknown' && <StartEstimate onPick={setKcal} current={kcal} />}
         </div>
 
         <div>
@@ -576,5 +572,37 @@ export function ProteinNudge({ day, eaten, targets }: { day: string; eaten: Retu
         </ul>
       )}
     </Card>
+  );
+}
+
+/** Startwert aus Gewicht, Größe, Alter und Trainingshäufigkeit – solange der Gewichtsverlauf noch nicht reicht */
+function StartEstimate({ onPick, current }: { onPick: (v: number) => void; current: number }) {
+  const s = useStore();
+  const e = startingCalories(s as unknown as AppData);
+  const sex = s.profile.sex;
+  return (
+    <div className="mt-2.5 rounded-xl bg-bg/60 px-3 py-2.5" data-testid="start-estimate">
+      <div className="text-[13px] font-semibold">Startempfehlung: {fmtK(e.rec)} kcal</div>
+      <p className="tnum mt-0.5 text-[11.5px] leading-relaxed text-muted">
+        Erhalt ≈ {fmtK(e.maintenance)} kcal ({e.basis === 'mifflin' ? 'Grundumsatz aus Gewicht, Größe, Alter' : `grob aus ${fmtNum(e.weight, 1)} kg`} × {fmtNum(e.pal, 2)} bei ~{fmtNum(e.perWeek, 1)} Trainings/Woche) + {Math.round(e.surplusPct * 100)} % für
+        Muskelaufbau. Nach ~2 Wochen mit Messungen passt die App das an deinen echten Verlauf an.
+      </p>
+      <div className="mt-2 flex items-center gap-1.5">
+        <span className="text-[11.5px] text-muted">Genauer mit:</span>
+        {(['m', 'f'] as const).map((x) => (
+          <button
+            key={x}
+            onClick={() => s.mutate((d) => void (d.profile.sex = d.profile.sex === x ? undefined : x))}
+            className={cn('h-7 rounded-full px-3 text-[12px]', sex === x ? 'bg-fg text-bg' : 'bg-raised text-muted')}
+            aria-pressed={sex === x}
+          >
+            {x === 'm' ? 'Mann' : 'Frau'}
+          </button>
+        ))}
+      </div>
+      <Button variant="secondary" className="mt-2 w-full" disabled={current === e.rec} onClick={() => onPick(e.rec)}>
+        {fmtK(e.rec)} kcal übernehmen
+      </Button>
+    </div>
   );
 }

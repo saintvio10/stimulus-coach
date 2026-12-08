@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Pill, TrendingDown, TrendingUp, Minus } from
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
 import { Button, Card, Input, PageHeader, Ring, SectionTitle, Switch } from '../components/ui';
-import { calorieAdvice } from '../engine/stats';
+import { calorieAdvice, startingCalories } from '../engine/stats';
 import type { AppData } from '../lib/types';
 import { addDays, cn, dateKey, fmtDate, fmtNum, relDayLabel } from '../lib/utils';
 import { ChartTooltip, axisProps } from './Progress';
@@ -21,6 +21,7 @@ export default function NutritionPage() {
   const eaten = sumEntries(n.entries);
   const targets = dayTargets(t, s.profile.weight);
   const advice = calorieAdvice(s as unknown as AppData);
+  const start = startingCalories(s as unknown as AppData);
   const week = Array.from({ length: 14 }, (_, i) => addDays(dateKey(), -13 + i)).map((d) => {
     const x = s.nutrition[d];
     return {
@@ -105,6 +106,27 @@ export default function NutritionPage() {
               <div>
                 <div className="text-[15px] font-semibold">{advice.title}</div>
                 <p className="mt-1 text-[13px] text-muted">{advice.text}</p>
+                {advice.status === 'unknown' && (
+                  <p className="tnum mt-2 text-[13px]">
+                    Startempfehlung aus deinem Gewicht: {fmtNum(start.rec, 0)} kcal{' '}
+                    {Math.abs(start.rec - (t.kcalMin + t.kcalMax) / 2) >= 50 && (
+                      <button
+                        className="ml-1 text-accent underline-offset-2 hover:underline"
+                        onClick={() => {
+                          s.mutate((d) => {
+                            const half = (d.settings.targets.kcalMax - d.settings.targets.kcalMin) / 2;
+                            d.settings.targets.kcalMin = Math.round(start.rec - half);
+                            d.settings.targets.kcalMax = Math.round(start.rec + half);
+                            d.settings.kcalChangedOn = dateKey();
+                          });
+                          toast('Kalorienziel angepasst');
+                        }}
+                      >
+                        übernehmen
+                      </button>
+                    )}
+                  </p>
+                )}
                 {advice.delta !== 0 && (
                   <p className="tnum mt-2 text-[13px]">
                     Neues Ziel: {fmtNum(t.kcalMin + advice.delta, 0)}–{fmtNum(t.kcalMax + advice.delta, 0)} kcal{' '}
