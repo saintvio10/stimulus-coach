@@ -7,6 +7,8 @@
  * (Tagebuch + „Meine Lebensmittel“) und gehen dabei nicht verloren.
  */
 
+import { recordUsage } from './aiUsage';
+
 export const AI_KEY_STORAGE = 'stimulus-anthropic-key';
 /** Modell für die Foto-Schätzung */
 export const FOOD_AI_MODEL = 'claude-opus-5-5';
@@ -39,6 +41,8 @@ export interface FoodGuess {
 export interface FoodAnalysis {
   items: FoodGuess[];
   note: string;
+  /** Kosten dieser Anfrage in US-Dollar (geschätzt aus den Token-Zahlen) */
+  usd: number;
 }
 
 export class FoodAiError extends Error {
@@ -99,11 +103,14 @@ export async function analyzeFoodPhoto(image: { data: string; mediaType: 'image/
       ],
       output_config: { format: betaZodOutputFormat(Schema) },
     });
+    // auch abgelehnte Anfragen werden abgerechnet – daher immer verbuchen
+    const cost = recordUsage(res.model || FOOD_AI_MODEL, res.usage ?? {});
     if (res.stop_reason === 'refusal') throw new FoodAiError('refusal', 'Das Bild konnte nicht ausgewertet werden.');
     const out = res.parsed_output;
     if (!out) throw new FoodAiError('invalid', 'Die Antwort war unvollständig – bitte nochmal versuchen.');
     return {
       note: out.note,
+      usd: cost.usd,
       items: out.items
         .filter((i) => i.grams > 0 && i.kcal >= 0)
         .map((i) => ({ ...i, grams: Math.round(i.grams), kcal: Math.round(i.kcal), protein: Math.round(i.protein * 10) / 10, carbs: Math.round(i.carbs * 10) / 10, fat: Math.round(i.fat * 10) / 10 })),

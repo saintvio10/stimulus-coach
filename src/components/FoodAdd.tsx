@@ -4,9 +4,10 @@ import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
 import type { FoodItem } from '../lib/types';
 import { fmtG, offByBarcode, offSearch, portion, searchMine } from '../lib/foods';
+import { AI_USAGE_EVENT, fmtUsd, loadUsage, summarizeUsage } from '../lib/aiUsage';
 import { FoodAiError, analyzeFoodPhoto, getAiKey, setAiKey, shrinkPhoto, type FoodGuess } from '../lib/foodAi';
 import { cn, fmtNum } from '../lib/utils';
-import { Button, Field, Input, Sheet } from './ui';
+import { Button, Card, Field, Input, Sheet } from './ui';
 
 type NewFood = Omit<FoodItem, 'id' | 'uses' | 'lastUsed'> & { id?: string };
 
@@ -428,6 +429,7 @@ export function PhotoSheet({ open, onClose, day }: { open: boolean; onClose: () 
   const [err, setErr] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [note, setNote] = useState('');
+  const [cost, setCost] = useState<number | null>(null);
   const cam = useRef<HTMLInputElement>(null);
   const gal = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -439,6 +441,7 @@ export function PhotoSheet({ open, onClose, day }: { open: boolean; onClose: () 
     setErr(null);
     setHint('');
     setNote('');
+    setCost(null);
   };
   const close = () => {
     reset();
@@ -461,6 +464,7 @@ export function PhotoSheet({ open, onClose, day }: { open: boolean; onClose: () 
       const r = await analyzeFoodPhoto(photo, hint);
       setRows(r.items.map((i) => ({ ...i, on: true, g: i.grams })));
       setNote(r.note);
+      setCost(r.usd);
     } catch (e) {
       const fe = e as FoodAiError;
       if (fe.kind === 'nokey' || fe.kind === 'auth') setHasKey(!!getAiKey() && fe.kind !== 'auth');
@@ -573,6 +577,11 @@ export function PhotoSheet({ open, onClose, day }: { open: boolean; onClose: () 
                     </Button>
                   </>
                 )}
+                {cost != null && (
+                  <p className="tnum text-center text-[11.5px] text-muted" data-testid="photo-cost">
+                    Kosten dieser Schätzung: ca. {fmtUsd(cost)}
+                  </p>
+                )}
                 <button onClick={reset} className="text-[13px] font-medium text-muted">
                   Neues Foto
                 </button>
@@ -605,5 +614,66 @@ export function FoodAddButtons({ day }: { day: string }) {
       {sheet === 'barcode' && <BarcodeSheet open onClose={() => setSheet(null)} day={day} />}
       <FoodSearchSheet open={sheet === 'search'} onClose={() => setSheet(null)} day={day} />
     </>
+  );
+}
+
+/** Was die Foto-Erkennung bisher gekostet hat (nur auf diesem Gerät gezählt) */
+export function AiCostCard() {
+  const [entries, setEntries] = useState(loadUsage);
+  useEffect(() => {
+    const on = () => setEntries(loadUsage());
+    window.addEventListener(AI_USAGE_EVENT, on);
+    window.addEventListener('focus', on);
+    return () => {
+      window.removeEventListener(AI_USAGE_EVENT, on);
+      window.removeEventListener('focus', on);
+    };
+  }, []);
+  if (!entries.length && !getAiKey()) return null;
+  const u = summarizeUsage(entries);
+  const max = Math.max(...u.days.map((d) => d.usd), 0.0001);
+  const photos = (n: number) => `${n} ${n === 1 ? 'Foto' : 'Fotos'}`;
+  return (
+    <Card data-testid="ai-cost">
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h3 className="text-[15px] font-semibold tracking-tight">KI-Kosten</h3>
+        <span className="text-[11px] text-muted">{u.total.n ? `Ø ${fmtUsd(u.avg)} pro Foto` : 'noch keine Fotos'}</span>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          ['Heute', u.today],
+          ['Diesen Monat', u.month],
+          ['Gesamt', u.total],
+        ].map(([l, v]) => {
+          const x = v as { usd: number; n: number };
+          return (
+            <div key={l as string}>
+              <div className="label">{l as string}</div>
+              <div className="tnum mt-1 text-[18px] font-semibold">{fmtUsd(x.usd)}</div>
+              <div className="text-[11px] text-muted">{photos(x.n)}</div>
+            </div>
+          );
+        })}
+      </div>
+      {u.total.n > 0 && (
+        <div className="mt-4 flex h-10 items-end gap-1" aria-label="Kosten der letzten 14 Tage">
+          {u.days.map((d) => (
+            <div
+              key={d.day}
+              title={`${d.day.slice(8)}.${d.day.slice(5, 7)}.: ${fmtUsd(d.usd)} · ${photos(d.n)}`}
+              className={cn('flex-1 rounded-sm', d.usd > 0 ? 'bg-accent/70' : 'bg-line/10')}
+              style={{ height: `${d.usd > 0 ? Math.max(12, (d.usd / max) * 100) : 6}%` }}
+            />
+          ))}
+        </div>
+      )}
+      <p className="mt-3 text-[11px] leading-relaxed text-muted">
+        Berechnet aus den Token-Zahlen jeder Antwort und den Listenpreisen (US-Dollar), nur Fotos von diesem Gerät. Verbindlich ist die Abrechnung unter{' '}
+        <a href="https://console.anthropic.com/usage" target="_blank" rel="noreferrer" className="underline">
+          console.anthropic.com → Usage
+        </a>
+        .
+      </p>
+    </Card>
   );
 }

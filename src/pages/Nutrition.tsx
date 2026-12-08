@@ -8,7 +8,7 @@ import { calorieAdvice } from '../engine/stats';
 import type { AppData } from '../lib/types';
 import { addDays, cn, dateKey, fmtDate, fmtNum, relDayLabel } from '../lib/utils';
 import { ChartTooltip, axisProps } from './Progress';
-import { FoodAddButtons } from '../components/FoodAdd';
+import { AiCostCard, FoodAddButtons } from '../components/FoodAdd';
 
 const QUICK = [
   { name: 'Proteinshake (30 g Whey)', kcal: 120, protein: 24 },
@@ -228,6 +228,8 @@ export default function NutritionPage() {
         </div>
         <p className="mt-2 text-[11px] text-muted">Grüner Bereich = Zielkorridor. Die Empfehlung basiert auf deinem Gewichtstrend der letzten 21 Tage (lineare Regression).</p>
       </Card>
+
+      <AiCostCard />
     </div>
   );
 }

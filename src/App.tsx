@@ -1,4 +1,4 @@
-import { CalendarDays, Dumbbell, Gauge, LayoutGrid, LineChart, UserRound } from 'lucide-react';
+import { CalendarDays, Dumbbell, Gauge, LayoutGrid, LineChart, UserRound, Utensils } from 'lucide-react';
 import { useStore } from './lib/store';
 import { useCompletion, useFocusNav, useRouter, useSearch, useToast, type Route } from './lib/hooks';
 import { cn } from './lib/utils';
@@ -30,10 +30,11 @@ import WeekReviewPage from './pages/WeekReview';
  * Navigation in 5 Bereichen. Analyse und Profil fassen mehrere Seiten zusammen (Reiter oben);
  * die einzelnen Routen bleiben erhalten (Links wie „zur Muskelanalyse“ funktionieren weiter).
  */
-type GroupId = 'heute' | 'training' | 'kalender' | 'analyse' | 'profil';
+type GroupId = 'heute' | 'training' | 'essen' | 'kalender' | 'analyse' | 'profil';
 const GROUPS: { id: GroupId; label: string; icon: typeof Gauge; routes: { id: Route; label: string }[] }[] = [
   { id: 'heute', label: 'Heute', icon: LayoutGrid, routes: [{ id: 'uebersicht', label: 'Heute' }] },
   { id: 'training', label: 'Training', icon: Dumbbell, routes: [{ id: 'training', label: 'Training' }] },
+  { id: 'essen', label: 'Essen', icon: Utensils, routes: [{ id: 'ernaehrung', label: 'Ernährung' }] },
   { id: 'kalender', label: 'Kalender', icon: CalendarDays, routes: [{ id: 'kalender', label: 'Kalender' }] },
   {
     id: 'analyse',
@@ -53,7 +54,6 @@ const GROUPS: { id: GroupId; label: string; icon: typeof Gauge; routes: { id: Ro
     routes: [
       { id: 'profil', label: 'Einstellungen' },
       { id: 'uebungen', label: 'Übungen' },
-      { id: 'ernaehrung', label: 'Ernährung' },
       { id: 'wissenschaft', label: 'Wissenschaft' },
     ],
   },
