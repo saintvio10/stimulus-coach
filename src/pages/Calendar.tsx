@@ -53,7 +53,7 @@ export default function CalendarPage() {
                   : look === 'no'
                     ? 'border-rec-red/35 bg-rec-red/[0.07] text-muted'
                     : look === 'rest'
-                      ? 'border-[#8b7cf6]/45 bg-[linear-gradient(180deg,rgba(139,124,246,0.18),rgba(139,124,246,0.04))] text-fg'
+                      ? 'border-rest-strong/45 bg-[linear-gradient(180deg,rgb(var(--rest-strong)/0.18),rgb(var(--rest-strong)/0.04))] text-fg'
                       : look === 'past'
                         ? 'border-transparent text-muted/45'
                         : 'border-line/[0.06] bg-surface text-muted',
@@ -68,7 +68,7 @@ export default function CalendarPage() {
           ) : planned ? (
             <span className={cn('h-1.5 w-1.5 rounded-full', planned.tentative ? 'border border-accent' : 'bg-accent')} />
           ) : look === 'rest' ? (
-            <span className="text-[8px] leading-none text-[#c4b9ff]">☾</span>
+            <span className="text-[8px] leading-none text-rest">☾</span>
           ) : null}
         </span>
       </button>
@@ -111,7 +111,7 @@ export default function CalendarPage() {
           <Legend className="border border-sky-400/60 bg-sky-400/20">Ohne Gym</Legend>
           <Legend className="border border-rec-yellow/60 bg-rec-yellow/20">Vielleicht</Legend>
           <Legend className="border border-rec-red/50 bg-rec-red/15">Keine Zeit</Legend>
-          <Legend className="border border-[#8b7cf6]/60 bg-[#8b7cf6]/25">Ruhetag</Legend>
+          <Legend className="border border-rest-strong/60 bg-rest-strong/25">Ruhetag</Legend>
           <Legend className="bg-rec-green">Trainiert</Legend>
           <Legend className="bg-accent">Training geplant</Legend>
           <Legend className="border border-accent">Vorläufig</Legend>

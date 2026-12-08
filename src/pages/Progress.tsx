@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { fadeArea, fadeDef } from '../components/ChartFade';
+import { LegendDots, fadeArea, fadeDef } from '../components/ChartFade';
 import { Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
@@ -93,7 +93,7 @@ export default function ProgressPage() {
                 <XAxis dataKey="label" {...axisProps} />
                 <YAxis {...axisProps} domain={['auto', 'auto']} />
                 <Tooltip content={<ChartTooltip unit=" kg" />} />
-                <Legend wrapperStyle={{ fontSize: 11, color: 'rgb(var(--muted))' }} iconType="circle" iconSize={7} />
+                <Legend content={<LegendDots />} />
                 <Area type="stepAfter" dataKey="topWeight" fill="url(#f-topw)" {...fadeArea} />
                 <Area type="monotone" dataKey="e1rm" fill="url(#f-e1rm)" {...fadeArea} />
                 <Line type="monotone" dataKey="e1rm" name="e1RM" stroke={C1} strokeWidth={2} dot={{ r: 2.5, fill: C1 }} />
@@ -110,7 +110,7 @@ export default function ProgressPage() {
                 <XAxis dataKey="label" {...axisProps} />
                 <YAxis {...axisProps} allowDecimals={false} />
                 <Tooltip content={<ChartTooltip />} />
-                <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle" iconSize={7} />
+                <Legend content={<LegendDots />} />
                 <Area type="monotone" dataKey="totalReps" fill="url(#f-total)" {...fadeArea} />
                 <Area type="monotone" dataKey="bestReps" fill="url(#f-best)" {...fadeArea} />
                 <Line type="monotone" dataKey="bestReps" name="Beste Wdh. (Arbeitsgewicht)" stroke={C3} strokeWidth={2} dot={{ r: 2.5, fill: C3 }} />
@@ -181,7 +181,7 @@ export default function ProgressPage() {
                 <YAxis yAxisId="l" {...axisProps} domain={['auto', 'auto']} />
                 <YAxis yAxisId="r" orientation="right" {...axisProps} domain={['auto', 'auto']} />
                 <Tooltip content={<ChartTooltip unit=" cm" />} />
-                <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle" iconSize={7} />
+                <Legend content={<LegendDots />} />
                 <Area yAxisId="r" connectNulls type="monotone" dataKey="arm" fill="url(#f-arm)" {...fadeArea} />
                 <Area yAxisId="l" connectNulls type="monotone" dataKey="chest" fill="url(#f-chest)" {...fadeArea} />
                 <Area yAxisId="l" connectNulls type="monotone" dataKey="waist" fill="url(#f-waist)" {...fadeArea} />

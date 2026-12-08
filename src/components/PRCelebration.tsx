@@ -34,7 +34,7 @@ export function PRCelebration() {
   );
   if (!pr) return null;
   return (
-    <div className="fixed inset-0 z-[80] overflow-hidden" onClick={hide} role="alert" aria-live="assertive">
+    <div className="theme-dark fixed inset-0 z-[80] overflow-hidden" onClick={hide} role="alert" aria-live="assertive">
       <style>{`
         @keyframes pr-fall { 0% { transform: translate3d(0,-20px,0) rotate(0deg); opacity: 1 } 100% { transform: translate3d(var(--dx),105vh,0) rotate(var(--rot)); opacity: .9 } }
         @keyframes pr-pop { 0% { transform: scale(.4); opacity: 0 } 55% { transform: scale(1.08); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }

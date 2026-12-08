@@ -410,7 +410,7 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
   const title = review ? session.title.split(' (')[0] : records.length ? 'Neue Rekorde!' : ratio >= 0.999 ? 'Training geschafft!' : 'Gut gemacht!';
 
   return (
-    <div ref={swipe.ref} style={swipe.style} className="fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-black text-white" role="dialog" aria-modal="true" aria-label="Trainingsabschluss">
+    <div ref={swipe.ref} style={swipe.style} className="theme-dark fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-black text-white" role="dialog" aria-modal="true" aria-label="Trainingsabschluss">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(60%_55%_at_50%_20%,rgba(61,220,151,0.28),transparent_70%)]" />
       <div className="relative mx-auto flex min-h-full max-w-md flex-col gap-5 px-5 pb-[calc(env(safe-area-inset-bottom,0px)+24px)] pt-[calc(env(safe-area-inset-top,0px)+16px)]">
         <div className="flex justify-end">

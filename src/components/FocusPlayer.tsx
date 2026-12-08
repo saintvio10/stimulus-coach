@@ -222,7 +222,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
   return createPortal(
     <div
       ref={pullRef}
-      className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black text-white"
+      className="theme-dark fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black text-white"
       role="dialog"
       aria-modal="true"
       aria-label="Fokusmodus"

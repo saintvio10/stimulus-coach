@@ -516,7 +516,7 @@ export function WrappedStory({ period, onClose }: { period: WrappedPeriod; onClo
   };
 
   return createPortal(
-    <div ref={pullRef} className="fixed inset-0 z-[90] overflow-hidden bg-black text-white" role="dialog" aria-modal="true" aria-label="Trainings-Rückblick" data-testid="wrapped">
+    <div ref={pullRef} className="theme-dark fixed inset-0 z-[90] overflow-hidden bg-black text-white" role="dialog" aria-modal="true" aria-label="Trainings-Rückblick" data-testid="wrapped">
       <div className="relative mx-auto flex h-full max-w-md flex-col overflow-hidden transition-[background] duration-500" style={{ background: cur.bg }}>
         {/* bewegte Farbflecken */}
         <div key={`b${i}`} className="pointer-events-none absolute inset-0" aria-hidden>

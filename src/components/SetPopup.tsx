@@ -27,7 +27,7 @@ export function SetPopup() {
         key={id}
         onClick={hide}
         className={cn(
-          'pointer-events-auto w-full max-w-md overflow-hidden rounded-[22px] text-left text-white shadow-2xl backdrop-blur',
+          'theme-dark pointer-events-auto w-full max-w-md overflow-hidden rounded-[22px] text-left text-white shadow-2xl backdrop-blur',
           beat ? 'beat-celebrate bg-[#10241b]/95' : cn('animate-fade-up bg-[#1c1c1f]/95 ring-1', st.ring),
         )}
         role="status"

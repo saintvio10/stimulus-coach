@@ -450,7 +450,7 @@ function ExerciseCard({
         'scroll-mt-24 p-0 transition-shadow sm:p-0',
         se.skipped && 'opacity-50',
         open && !isCurrent && 'ring-1 ring-line/10',
-        isCurrent && 'border-white/50 shadow-[0_0_0_1px_rgba(255,255,255,0.4),0_0_24px_rgba(255,255,255,0.2)]',
+        isCurrent && 'border-fg/50 shadow-[0_0_0_1px_rgb(var(--fg)/0.4),0_0_24px_rgb(var(--fg)/0.2)]',
         exDone && 'animate-ex-done',
       )}
     >
@@ -470,8 +470,8 @@ function ExerciseCard({
           <div className="flex items-center gap-2">
             <span className="truncate text-[15px] font-semibold">{ex.name}</span>
             {isCurrent && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-white">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)]" /> Jetzt
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-fg/15 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-fg">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-fg shadow-[0_0_6px_rgb(var(--fg)/0.9)]" /> Jetzt
               </span>
             )}
             {se.superset && <Badge tone="accent">{se.superset}</Badge>}
@@ -1142,7 +1142,7 @@ function WorkoutProgress({ session, now, onJump }: { session: Session; now: numb
                 key={e.uid}
                 onClick={() => onJump(e.uid)}
                 aria-label={`${exMap.get(e.exerciseId)?.name ?? 'Übung'}: ${d} von ${e.sets.length} Sätzen`}
-                className={cn('h-full', i < list.length - 1 && 'border-r border-white/[0.07]', e === current && 'bg-white/[0.03]')}
+                className={cn('h-full', i < list.length - 1 && 'border-r border-line/[0.07]', e === current && 'bg-fg/[0.03]')}
                 style={{ flex: e.sets.length }}
               />
             );

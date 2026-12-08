@@ -335,6 +335,8 @@ export interface Settings {
   stableOrder?: boolean;
   /** Dauer automatisch: jede Einheit bekommt die empfohlene Zeit (alles Sinnvolle), außer ein Tag ist fest eingestellt */
   autoMinutes?: boolean;
+  /** Darstellung: dunkel (Standard), hell oder wie das System */
+  theme?: 'dark' | 'light' | 'system';
   notifications: boolean;
   nutritionEnabled: boolean;
   onboarded: boolean;

@@ -2,8 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Layout: mobile-first Karten-Stapel; Desktop mit Seitenleiste. Dunkles Premium-Thema als bewusste Einzel-Ästhetik. */
-:root {
+/* Layout: mobile-first Karten-Stapel; Desktop mit Seitenleiste. Dunkel (Standard) oder Hell – über data-theme am <html>.
+   .theme-dark erzwingt das dunkle Thema für immersive Vollbild-Ansichten (Fokus, Abschluss, Rückblick). */
+:root,
+.theme-dark {
   --bg: 9 9 11;
   --surface: 19 19 22;
   --raised: 28 28 32;
@@ -19,8 +21,37 @@
   /* Gold für Rekorde & Trophäen (warmes Metallgold statt Signalgelb) */
   --gold: 226 182 90;
   --hl: 255 112 67;
+  /* Ruhetage (Mond) */
+  --rest: 196 185 255;
+  --rest-strong: 139 124 246;
+  --rest-bg: 36 29 61;
+  --card-shadow: none;
+  --gold-grad: linear-gradient(135deg, #fbe7a6 0%, #e6b85a 40%, #c99532 70%, #f3d27e 100%);
   color-scheme: dark;
 }
+:root[data-theme='light'] {
+  --bg: 242 242 247;
+  --surface: 255 255 255;
+  --raised: 236 236 242;
+  --line: 0 0 0;
+  --fg: 20 20 24;
+  --muted: 104 104 116;
+  --accent: 79 91 230;
+  --rec-gray: 168 168 178;
+  --rec-green: 18 160 96;
+  --rec-yellow: 200 150 0;
+  --rec-orange: 230 110 15;
+  --rec-red: 222 48 48;
+  --gold: 176 128 20;
+  --hl: 238 88 36;
+  --rest: 104 86 220;
+  --rest-strong: 124 106 236;
+  --rest-bg: 236 232 255;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.04);
+  --gold-grad: linear-gradient(135deg, #c9952e 0%, #9a6c0c 45%, #7a5406 70%, #b8841f 100%);
+  color-scheme: light;
+}
+.theme-dark { color: rgb(var(--fg)); }
 
 html, body, #root { min-height: 100%; }
 body {
@@ -36,7 +67,7 @@ body {
 h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
 .label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(var(--muted)); font-weight: 500; }
 .hairline { border-color: rgb(var(--line) / 0.07); }
-.card { background: rgb(var(--surface)); border: 1px solid rgb(var(--line) / 0.06); border-radius: 1.25rem; }
+.card { background: rgb(var(--surface)); border: 1px solid rgb(var(--line) / 0.06); border-radius: 1.25rem; box-shadow: var(--card-shadow); }
 .scroll-x { overflow-x: auto; scrollbar-width: none; }
 .scroll-x::-webkit-scrollbar { display: none; }
 input, select, textarea { font-size: 16px; } /* verhindert iOS-Zoom */
@@ -95,7 +126,7 @@ input[type=number] { -moz-appearance: textfield; }
 /* Metallisches Gold: Verlauf für Flächen und Text (Rekorde, Trophäen) */
 .gold-bg { background: linear-gradient(135deg, #fbe7a6 0%, #e6b85a 38%, #c28c2c 68%, #f1cf7a 100%); }
 .gold-text {
-  background: linear-gradient(135deg, #fbe7a6 0%, #e6b85a 40%, #c99532 70%, #f3d27e 100%);
+  background: var(--gold-grad);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 

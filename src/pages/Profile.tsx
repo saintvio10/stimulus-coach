@@ -28,6 +28,20 @@ export default function ProfilePage() {
       <PageHeader title="Profil" sub="Einstellungen" action={<Button variant="ghost" size="sm" onClick={() => go('wissenschaft')}><BookOpen size={15} /> Wissenschaft</Button>} />
 
       <Card>
+        <SectionTitle>Darstellung</SectionTitle>
+        <Segmented
+          value={st.theme ?? 'dark'}
+          onChange={(v) => setS({ theme: v as 'dark' | 'light' | 'system' })}
+          options={[
+            { value: 'dark', label: '🌙 Dunkel' },
+            { value: 'light', label: '☀️ Hell' },
+            { value: 'system', label: 'Wie System' },
+          ]}
+        />
+        <p className="mt-2 text-[11.5px] text-muted">Fokus-Modus, Trainingsabschluss und Rückblick bleiben bewusst dunkel – wie ein Player im Vollbild.</p>
+      </Card>
+
+      <Card>
         <SectionTitle>Persönliche Daten</SectionTitle>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Field label="Name (optional)" className="col-span-2 sm:col-span-1">

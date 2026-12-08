@@ -295,7 +295,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
                     : look === 'no'
                       ? 'border-rec-red/35 bg-rec-red/[0.07]'
                       : look === 'rest'
-                        ? 'border-[#8b7cf6]/45 bg-[linear-gradient(180deg,rgba(139,124,246,0.18),rgba(139,124,246,0.04))]'
+                        ? 'border-rest-strong/45 bg-[linear-gradient(180deg,rgb(var(--rest-strong)/0.18),rgb(var(--rest-strong)/0.04))]'
                         : 'border-line/[0.07] bg-surface',
                 isToday && 'ring-2 ring-fg/25',
                 // gerade unten angezeigter Tag: glühender Rand
@@ -309,7 +309,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
               <span
                 className={cn(
                   'tnum text-[17px] font-semibold leading-none',
-                  look === 'no' ? 'text-rec-red/80' : look === 'open' ? 'text-muted' : look === 'rest' ? 'text-[#c4b9ff]' : 'text-fg',
+                  look === 'no' ? 'text-rec-red/80' : look === 'open' ? 'text-muted' : look === 'rest' ? 'text-rest' : 'text-fg',
                 )}
               >
                 {Number(d.slice(8))}
@@ -318,7 +318,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
                 <House size={12} className="text-sky-300 drop-shadow-[0_0_6px_rgba(56,189,248,0.9)]" strokeWidth={2.5} />
               ) : look === 'rest' ? (
                 <span className="flex items-center gap-0.5">
-                  <Moon size={12} className="text-[#c4b9ff] drop-shadow-[0_0_6px_rgba(167,150,255,0.9)]" fill="currentColor" />
+                  <Moon size={12} className="text-rest drop-shadow-[0_0_6px_rgb(var(--rest-strong)/0.9)]" fill="currentColor" />
                   {away && a === 'yes' && <House size={11} className="text-sky-300" strokeWidth={2.5} />}
                 </span>
               ) : look === 'done' ? (
@@ -373,7 +373,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
           <span className="h-2 w-2 rounded-full bg-rec-red shadow-[0_0_6px_2px_rgb(var(--rec-red)/0.6)]" /> Keine Zeit
         </span>
         <span className="flex items-center gap-1.5">
-          <Moon size={10} className="text-[#c4b9ff]" fill="currentColor" /> Ruhetag
+          <Moon size={10} className="text-rest" fill="currentColor" /> Ruhetag
         </span>
         <span className="flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-line/20" /> offen
@@ -467,7 +467,7 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                     key={e.uid}
                     className={cn(
                       'flex items-center gap-3 rounded-2xl px-2 py-1.5 transition',
-                      cur && 'bg-white/[0.06] shadow-[0_0_0_1px_rgba(255,255,255,0.55),0_0_22px_rgba(255,255,255,0.22)]',
+                      cur && 'bg-fg/[0.06] shadow-[0_0_0_1px_rgb(var(--fg)/0.55),0_0_22px_rgb(var(--fg)/0.22)]',
                       // noch kommende Übungen etwas zurückgenommen, damit die aktuelle hervorsticht
                       !cur && !fin && !e.skipped && 'opacity-[0.62]',
                       e.skipped && 'opacity-40',
@@ -478,9 +478,9 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                       <span className={cn('min-w-0 flex-1 truncate text-[14px]', cur ? 'font-semibold' : fin ? 'text-rec-green line-through decoration-rec-green/60' : '')}>{ex.name}</span>
                     </button>
                     {cur ? (
-                      <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase text-white">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)]" /> Jetzt
-                        <span className="tnum ml-1 font-semibold normal-case text-white/70">{d}/{e.sets.length}</span>
+                      <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase text-fg">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-fg shadow-[0_0_6px_rgb(var(--fg)/0.9)]" /> Jetzt
+                        <span className="tnum ml-1 font-semibold normal-case text-fg/70">{d}/{e.sets.length}</span>
                       </span>
                     ) : (
                       <span className={cn('tnum shrink-0 text-[12px]', fin ? 'text-rec-green' : 'text-muted')}>{fin ? '✓' : `${d}/${e.sets.length}`}</span>
@@ -598,7 +598,7 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
               )
             )}
             <h2 className="flex items-center gap-2 text-[24px] font-semibold leading-tight">
-              {(restHere || planned?.rest) && avail !== 'no' && <Moon size={22} className="text-[#c4b9ff] drop-shadow-[0_0_8px_rgba(167,150,255,0.8)]" fill="currentColor" />}
+              {(restHere || planned?.rest) && avail !== 'no' && <Moon size={22} className="text-rest drop-shadow-[0_0_8px_rgb(var(--rest-strong)/0.8)]" fill="currentColor" />}
               {day < today ? 'Kein Training an diesem Tag' : avail === 'no' ? 'Keine Zeit – kein Training' : planned?.home && planned.rest ? 'Ohne Gym – nichts geplant' : restHere || planned?.rest ? 'Ruhetag' : 'Kein Training geplant'}
             </h2>
             <p className="text-[13px] text-muted">
@@ -1044,14 +1044,14 @@ export function UpcomingDays({ plan }: { plan: Plan }) {
               <button
                 key={d}
                 onClick={() => setRestOpen(rest)}
-                className="flex h-[236px] w-[56%] max-w-[240px] shrink-0 snap-start flex-col justify-between rounded-[24px] border border-[#8b7cf6]/45 bg-[linear-gradient(160deg,#241d3d,rgb(var(--surface)))] p-4 text-left"
+                className="flex h-[236px] w-[56%] max-w-[240px] shrink-0 snap-start flex-col justify-between rounded-[24px] border border-rest-strong/45 bg-[linear-gradient(160deg,rgb(var(--rest-bg)),rgb(var(--surface)))] p-4 text-left"
               >
                 <div>
                   <div className="text-[13px] font-medium text-muted">{label}</div>
                   <div className="mt-1 text-[17px] font-semibold">Ruhetag</div>
-                  <div className="text-[12px] text-[#c4b9ff]">bewusst eingeplant</div>
+                  <div className="text-[12px] text-rest">bewusst eingeplant</div>
                 </div>
-                <span className="grid h-12 w-12 place-items-center rounded-full bg-[#8b7cf6]/25 text-[#d6ceff] shadow-[0_0_22px_rgba(139,124,246,0.55)]"><Moon size={22} fill="currentColor" /></span>
+                <span className="grid h-12 w-12 place-items-center rounded-full bg-rest-strong/25 text-rest shadow-[0_0_22px_rgb(var(--rest-strong)/0.55)]"><Moon size={22} fill="currentColor" /></span>
                 <div className="line-clamp-3 text-[12px] text-muted">{rest.reason.replace(/^Ruhetag: /, '')}</div>
               </button>
             );
@@ -1445,7 +1445,7 @@ function NextPeek({ plan, day, onClick, shift }: { plan: Plan; day: string; onCl
       onClick={onClick}
       className={cn(
         'absolute bottom-6 right-0 top-6 w-[70%] overflow-hidden rounded-[26px] border',
-        p ? 'border-line/[0.1] bg-[linear-gradient(160deg,rgb(var(--raised)),rgb(var(--surface)))]' : rest ? 'border-[#8b7cf6]/40 bg-[linear-gradient(160deg,#241d3d,rgb(var(--surface)))]' : 'border-line/[0.07] bg-surface',
+        p ? 'border-line/[0.1] bg-[linear-gradient(160deg,rgb(var(--raised)),rgb(var(--surface)))]' : rest ? 'border-rest-strong/40 bg-[linear-gradient(160deg,rgb(var(--rest-bg)),rgb(var(--surface)))]' : 'border-line/[0.07] bg-surface',
       )}
       style={{ opacity: 0.7 + 0.25 * pull, transform: `translateX(${-pull * 10}px)`, transition: shift ? 'none' : 'all .25s ease-out' }}
     >

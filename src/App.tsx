@@ -34,6 +34,7 @@ import { StartScreen, shouldAutoOpen, useStartScreen } from './components/StartS
 import { SearchSheet } from './components/Search';
 import type { AppData } from './lib/types';
 import { useEffect } from 'react';
+import { useTheme } from './lib/theme';
 import { SessionComplete } from './components/SessionComplete';
 import { PRCelebration } from './components/PRCelebration';
 import { SetPopup } from './components/SetPopup';
@@ -66,6 +67,7 @@ export default function App() {
   const setSearchOpen = useSearch((x) => x.set);
   const start = useStartScreen();
   useSupabaseAutoSync();
+  useTheme();
   useEffect(() => {
     if (hydrated && start.open === null) start.set(shouldAutoOpen(useStore.getState() as unknown as AppData));
     if (!hydrated) return;

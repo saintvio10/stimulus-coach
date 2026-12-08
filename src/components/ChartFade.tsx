@@ -13,3 +13,18 @@ export function fadeDef(id: string, color: string, top = 0.25) {
 
 /** Gemeinsame Props für die Fläche unter einer Linie (keine eigene Legende/Tooltip/Punkte) */
 export const fadeArea = { stroke: 'none', legendType: 'none' as const, tooltipType: 'none' as const, activeDot: false as const, dot: false as const, isAnimationActive: false };
+
+/** Legende ohne die Verlaufs-Flächen (fadeArea) – Punkte + Name in Serienfarbe */
+export function LegendDots(props: { payload?: { value?: unknown; color?: string; type?: string }[] }) {
+  const items = (props.payload ?? []).filter((e) => e.type !== 'none' && e.color && e.color !== 'none' && !e.color.startsWith('url('));
+  return (
+    <ul className="mt-1 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px]">
+      {items.map((e, i) => (
+        <li key={i} className="flex items-center gap-1" style={{ color: e.color }}>
+          <span className="h-[7px] w-[7px] rounded-full" style={{ background: e.color }} />
+          {String(e.value ?? '')}
+        </li>
+      ))}
+    </ul>
+  );
+}
