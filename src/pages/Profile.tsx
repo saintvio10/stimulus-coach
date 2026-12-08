@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, Cloud, Copy, Download, Equal, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, ChevronDown, Cloud, Copy, Download, Equal, Upload } from 'lucide-react';
 import { defaultData, exportData, migrate, useStore } from '../lib/store';
 import { backupNow } from '../lib/backup';
 import { useRouter, useToast } from '../lib/hooks';
@@ -27,51 +27,6 @@ export default function ProfilePage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Profil" sub="Einstellungen" />
-
-      <Card>
-        <SectionTitle>Darstellung</SectionTitle>
-        <Segmented
-          value={st.theme ?? 'dark'}
-          onChange={(v) => setS({ theme: v as 'dark' | 'light' | 'system' })}
-          options={[
-            { value: 'dark', label: '🌙 Dunkel' },
-            { value: 'light', label: '☀️ Hell' },
-            { value: 'system', label: 'Wie System' },
-          ]}
-        />
-        <p className="mt-2 text-[11.5px] text-muted">Gilt für die ganze App inkl. Übungsbilder und Videos. Nur die Rückblick-Story bleibt farbig.</p>
-      </Card>
-
-      <Card>
-        <SectionTitle>Persönliche Daten</SectionTitle>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Field label="Name (optional)" className="col-span-2 sm:col-span-1">
-            <Input id="p-name" value={p.name} onChange={(e) => setP({ name: e.target.value })} />
-          </Field>
-          <Field label="Alter">
-            <Input id="p-age" inputMode="numeric" value={p.age} onChange={(e) => setP({ age: numIn(e.target.value) })} />
-          </Field>
-          <Field label="Gewicht (kg)" hint="wird durch Messungen aktualisiert">
-            <Input id="p-w" inputMode="decimal" value={p.weight} onChange={(e) => setP({ weight: numIn(e.target.value) })} />
-          </Field>
-          <Field label="Größe (cm)">
-            <Input id="p-h" inputMode="numeric" value={p.height} onChange={(e) => setP({ height: numIn(e.target.value) })} />
-          </Field>
-          <Field label="Erfahrung">
-            <Select id="p-exp" value={p.experience} onChange={(e) => setP({ experience: e.target.value as typeof p.experience })}>
-              <option value="beginner">Einsteiger</option>
-              <option value="intermediate">Fortgeschritten (1–3 J.)</option>
-              <option value="advanced">Fortgeschritten (3+ J.)</option>
-            </Select>
-          </Field>
-          <Field label="Fitnessstudio">
-            <Input id="p-gym" value={p.gym} onChange={(e) => setP({ gym: e.target.value })} />
-          </Field>
-          <Field label="Ziel" className="col-span-2">
-            <Input id="p-goal" value={p.goal} onChange={(e) => setP({ goal: e.target.value })} />
-          </Field>
-        </div>
-      </Card>
 
       <Card>
         <SectionTitle>Training</SectionTitle>
@@ -247,23 +202,48 @@ export default function ProfilePage() {
       </Card>
 
       <Card>
-        <SectionTitle>Gewichtsstufen der Geräte</SectionTitle>
+        <SectionTitle>Persönliche Daten</SectionTitle>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Field label="Kabelzug-Schritt (kg)">
-            <Input id="g-cable" inputMode="decimal" value={st.cableStep} onChange={(e) => setS({ cableStep: numIn(e.target.value) || 2.5 })} />
+          <Field label="Name (optional)" className="col-span-2 sm:col-span-1">
+            <Input id="p-name" value={p.name} onChange={(e) => setP({ name: e.target.value })} />
           </Field>
-          <Field label="Maschinen-Schritt (kg)">
-            <Input id="g-mach" inputMode="decimal" value={st.machineStep} onChange={(e) => setS({ machineStep: numIn(e.target.value) || 5 })} />
+          <Field label="Alter">
+            <Input id="p-age" inputMode="numeric" value={p.age} onChange={(e) => setP({ age: numIn(e.target.value) })} />
           </Field>
-          <Field label="Scheiben (Beinpresse)">
-            <Input id="g-plate" inputMode="decimal" value={st.plateStep} onChange={(e) => setS({ plateStep: numIn(e.target.value) || 5 })} />
+          <Field label="Gewicht (kg)" hint="wird durch Messungen aktualisiert">
+            <Input id="p-w" inputMode="decimal" value={p.weight} onChange={(e) => setP({ weight: numIn(e.target.value) })} />
           </Field>
-          <Field label="Langhantel/EZ (kg)">
-            <Input id="g-bar" inputMode="decimal" value={st.barbellStep} onChange={(e) => setS({ barbellStep: numIn(e.target.value) || 2.5 })} />
+          <Field label="Größe (cm)">
+            <Input id="p-h" inputMode="numeric" value={p.height} onChange={(e) => setP({ height: numIn(e.target.value) })} />
+          </Field>
+          <Field label="Erfahrung">
+            <Select id="p-exp" value={p.experience} onChange={(e) => setP({ experience: e.target.value as typeof p.experience })}>
+              <option value="beginner">Einsteiger</option>
+              <option value="intermediate">Fortgeschritten (1–3 J.)</option>
+              <option value="advanced">Fortgeschritten (3+ J.)</option>
+            </Select>
+          </Field>
+          <Field label="Fitnessstudio">
+            <Input id="p-gym" value={p.gym} onChange={(e) => setP({ gym: e.target.value })} />
+          </Field>
+          <Field label="Ziel" className="col-span-2">
+            <Input id="p-goal" value={p.goal} onChange={(e) => setP({ goal: e.target.value })} />
           </Field>
         </div>
-        <DumbbellList />
-        <p className="mt-2 text-[12px] text-muted">Pro Übung lassen sich unter „Übungen“ eigene Stufen festlegen (z. B. Zusatzgewichte am Kabel).</p>
+      </Card>
+
+      <Card>
+        <SectionTitle>Darstellung</SectionTitle>
+        <Segmented
+          value={st.theme ?? 'dark'}
+          onChange={(v) => setS({ theme: v as 'dark' | 'light' | 'system' })}
+          options={[
+            { value: 'dark', label: '🌙 Dunkel' },
+            { value: 'light', label: '☀️ Hell' },
+            { value: 'system', label: 'Wie System' },
+          ]}
+        />
+        <p className="mt-2 text-[11.5px] text-muted">Gilt für die ganze App inkl. Übungsbilder und Videos. Nur die Rückblick-Story bleibt farbig.</p>
       </Card>
 
       <Card>
@@ -294,6 +274,36 @@ export default function ProfilePage() {
         </div>
       </Card>
 
+      {/* Hick: Seltenes eingeklappt – oben nur, was man regelmäßig ändert */}
+      <details className="group" data-testid="settings-advanced">
+        <summary className="flex cursor-pointer list-none items-center justify-between rounded-2xl border border-line/[0.08] bg-surface px-4 py-3.5 text-[14.5px] font-semibold [&::-webkit-details-marker]:hidden">
+          <span>
+            Erweitert
+            <span className="block text-[12px] font-normal text-muted">Gewichtsstufen, Pausen-Timer, Lernen, Daten & Backup, Cloud-Sync</span>
+          </span>
+          <ChevronDown size={18} className="text-muted transition group-open:rotate-180" />
+        </summary>
+        <div className="mt-4 flex flex-col gap-4">
+      <Card>
+        <SectionTitle>Gewichtsstufen der Geräte</SectionTitle>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Field label="Kabelzug-Schritt (kg)">
+            <Input id="g-cable" inputMode="decimal" value={st.cableStep} onChange={(e) => setS({ cableStep: numIn(e.target.value) || 2.5 })} />
+          </Field>
+          <Field label="Maschinen-Schritt (kg)">
+            <Input id="g-mach" inputMode="decimal" value={st.machineStep} onChange={(e) => setS({ machineStep: numIn(e.target.value) || 5 })} />
+          </Field>
+          <Field label="Scheiben (Beinpresse)">
+            <Input id="g-plate" inputMode="decimal" value={st.plateStep} onChange={(e) => setS({ plateStep: numIn(e.target.value) || 5 })} />
+          </Field>
+          <Field label="Langhantel/EZ (kg)">
+            <Input id="g-bar" inputMode="decimal" value={st.barbellStep} onChange={(e) => setS({ barbellStep: numIn(e.target.value) || 2.5 })} />
+          </Field>
+        </div>
+        <DumbbellList />
+        <p className="mt-2 text-[12px] text-muted">Pro Übung lassen sich unter „Übungen“ eigene Stufen festlegen (z. B. Zusatzgewichte am Kabel).</p>
+      </Card>
+
       <Card>
         <SectionTitle>Satzpausen-Timer</SectionTitle>
         <div className="flex flex-col gap-3">
@@ -319,10 +329,11 @@ export default function ProfilePage() {
           </Row>
         </div>
       </Card>
-
       <LearningCard />
       <DataCard onReset={() => setReset(true)} />
       <SyncCard />
+        </div>
+      </details>
 
       <Confirm
         open={reset}

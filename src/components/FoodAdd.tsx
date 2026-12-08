@@ -480,6 +480,9 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
   const [rows, setRows] = useState<Row[] | null>(null);
   const [note, setNote] = useState('');
   const [cost, setCost] = useState<number | null>(null);
+  // mehrere Bestandteile → standardmäßig als EIN Gericht speichern (taucht so auch unter „Häufig gegessen“ auf)
+  const [asDish, setAsDish] = useState(true);
+  const [dish, setDish] = useState('');
   const cam = useRef<HTMLInputElement>(null);
   const gal = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -492,6 +495,8 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
     setHint('');
     setNote('');
     setCost(null);
+    setDish('');
+    setAsDish(true);
   };
   const close = () => {
     reset();
@@ -515,6 +520,7 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
       setRows(r.items.map((i) => ({ ...i, on: true, g: i.grams })));
       setNote(r.note);
       setCost(r.usd);
+      setDish(r.dish || r.items.slice(0, 3).map((i) => i.name.split(',')[0]).join(', '));
     } catch (e) {
       const fe = e as FoodAiError;
       if (fe.kind === 'nokey' || fe.kind === 'auth') setHasKey(!!getAiKey() && fe.kind !== 'auth');
@@ -531,6 +537,28 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
   const total = (rows ?? []).filter((r) => r.on).reduce((a, r) => ({ kcal: a.kcal + scaled(r).kcal, protein: a.protein + scaled(r).protein }), { kcal: 0, protein: 0 });
   const save = () => {
     const sel = (rows ?? []).filter((r) => r.on && r.g > 0);
+    if (asDish && sel.length >= 2) {
+      // ganzes Gericht: ein Tagebuch-Eintrag mit der Summe; die Bestandteile bleiben als Rezept erhalten (bearbeitbar, erneut eintragbar)
+      const parts = sel.map((r) => ({ name: r.name, grams: Math.round(r.g), ...scaled(r) }));
+      const name = dish.trim() || parts.map((p) => p.name).join(', ');
+      const totalG = parts.reduce((a, p) => a + p.grams, 0);
+      const id = s.saveRecipe({ name, ingredients: parts, totalG, servings: 1 });
+      const r1 = (x: number) => Math.round(x * 10) / 10;
+      s.addFood(day, {
+        name,
+        kcal: parts.reduce((a, p) => a + p.kcal, 0),
+        protein: r1(parts.reduce((a, p) => a + p.protein, 0)),
+        carbs: r1(parts.reduce((a, p) => a + p.carbs, 0)),
+        fat: r1(parts.reduce((a, p) => a + p.fat, 0)),
+        grams: totalG,
+        source: 'photo',
+        foodId: id,
+        meal,
+      });
+      toast(`${name} gespeichert – ${Math.round(total.kcal)} kcal`);
+      close();
+      return;
+    }
     for (const r of sel) {
       const per = 100 / Math.max(1, r.grams);
       s.logFood(day, { name: r.name, kcal100: Math.round(r.kcal * per), protein100: Math.round(r.protein * per * 10) / 10, carbs100: Math.round(r.carbs * per * 10) / 10, fat100: Math.round(r.fat * per * 10) / 10, source: 'photo' }, r.g, 'photo', meal);
@@ -613,6 +641,22 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
                   })}
                 </ul>
                 {note && rows.length > 0 && <p className="text-[11.5px] text-muted">{note}</p>}
+                {rows.filter((r) => r.on).length >= 2 && (
+                  <div className="rounded-2xl bg-raised p-3" data-testid="dish-box">
+                    <label className="flex items-center gap-2 text-[13px] font-medium">
+                      <input type="checkbox" checked={asDish} onChange={(e) => setAsDish(e.target.checked)} />
+                      Als ein Gericht speichern
+                    </label>
+                    {asDish ? (
+                      <>
+                        <Input id="dish-name" className="mt-2" aria-label="Name des Gerichts" value={dish} onChange={(e) => setDish(e.target.value)} placeholder="Name des Gerichts" />
+                        <p className="mt-1 text-[11px] text-muted">Ein Eintrag mit der Summe – erscheint so unter „Häufig gegessen“. Die Bestandteile bleiben im Rezept erhalten.</p>
+                      </>
+                    ) : (
+                      <p className="mt-1 text-[11px] text-muted">Jeder Bestandteil wird einzeln eingetragen.</p>
+                    )}
+                  </div>
+                )}
                 {rows.length > 0 && (
                   <>
                     <div className="tnum flex items-baseline justify-between rounded-2xl bg-accent/10 px-3.5 py-3">

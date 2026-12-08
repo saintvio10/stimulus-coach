@@ -24,6 +24,10 @@ import {
   Clock,
   Link2,
   Unlink2,
+  MoreHorizontal,
+  BookOpen,
+  Scale,
+  StickyNote,
 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { BeatHint } from '../components/BeatHint';
@@ -346,6 +350,8 @@ function ExerciseCard({
   // Bedienhinweise nur in den ersten 3 Trainings – danach kennt man die Gesten
   const newbie = s.sessions.filter((x) => x.status === 'done').length < 3;
   const [showCues, setShowCues] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -954,24 +960,12 @@ function ExerciseCard({
               </div>
             );
           })()}
-          <div className="flex flex-wrap gap-2">
+          {/* Hick: 3 passende Hauptaktionen (je nach Stand), alles Weitere unter „Mehr“ */}
+          <div className="flex flex-wrap gap-2" data-testid="ex-actions">
             <Button size="sm" variant={complete ? 'ghost' : 'secondary'} onClick={() => s.addSet(session.id, se.uid)} title="Zusätzlicher Satz (über der Empfehlung)">
               <Plus size={14} /> {complete ? 'Extra-Satz' : 'Satz'}
             </Button>
-            {se.sets.some((x) => !x.done) && se.sets.length > 1 && (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  const last = [...se.sets].reverse().find((x) => !x.done);
-                  if (last) s.removeSet(session.id, se.uid, last.id);
-                }}
-                aria-label="Letzten offenen Satz entfernen"
-              >
-                <Minus size={14} /> Satz
-              </Button>
-            )}
-            {doneN > 0 && se.sets.some((x) => !x.done) && (
+            {doneN > 0 && se.sets.some((x) => !x.done) ? (
               <Button
                 size="sm"
                 variant="secondary"
@@ -982,35 +976,44 @@ function ExerciseCard({
               >
                 <Check size={14} /> Übung fertig ({doneN} Sätze)
               </Button>
+            ) : (
+              se.sets.some((x) => !x.done) && (
+                <Button size="sm" variant="secondary" onClick={onBusy}>
+                  <Clock size={14} /> Gerät besetzt
+                </Button>
+              )
             )}
-            {se.sets.some((x) => !x.done) && (
-              <Button size="sm" variant="secondary" onClick={onBusy}>
-                <Clock size={14} /> Gerät besetzt
-              </Button>
-            )}
-            <Button size="sm" variant="secondary" onClick={onSwap}>
-              <Repeat size={14} /> Austauschen
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => s.patchExercise(session.id, se.uid, { skipped: !se.skipped })}>
-              <SkipForward size={14} /> {se.skipped ? 'Wieder aufnehmen' : 'Überspringen'}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setShowCues(!showCues)}>
-              Ausführung
-            </Button>
-            {ex.location !== 'home' && ex.equipment !== 'bodyweight' && (
-              <Button size="sm" variant="ghost" onClick={() => setStepsOpen(true)}>
-                Gewichtsstufen
+            {doneN === 0 && (
+              <Button size="sm" variant="secondary" onClick={onSwap}>
+                <Repeat size={14} /> Austauschen
               </Button>
             )}
-            <div className="ml-auto flex gap-1">
-              <Button size="icon" variant="ghost" onClick={() => s.moveExercise(session.id, se.uid, -1)} aria-label="Nach oben">
-                <ArrowUp size={15} />
-              </Button>
-              <Button size="icon" variant="ghost" onClick={() => s.moveExercise(session.id, se.uid, 1)} aria-label="Nach unten">
-                <ArrowDown size={15} />
-              </Button>
-            </div>
+            <Button size="sm" variant="ghost" onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} data-testid="ex-more">
+              <MoreHorizontal size={15} /> Mehr
+            </Button>
           </div>
+          {moreOpen && (
+            <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-raised p-2" data-testid="ex-more-menu">
+              {se.sets.some((x) => !x.done) && se.sets.length > 1 && (
+                <MenuItem
+                  icon={<Minus size={14} />}
+                  label="Satz entfernen"
+                  onClick={() => {
+                    const last = [...se.sets].reverse().find((x) => !x.done);
+                    if (last) s.removeSet(session.id, se.uid, last.id);
+                  }}
+                />
+              )}
+              {doneN > 0 && se.sets.some((x) => !x.done) && <MenuItem icon={<Clock size={14} />} label="Gerät besetzt" onClick={onBusy} />}
+              {doneN > 0 && <MenuItem icon={<Repeat size={14} />} label="Austauschen" onClick={onSwap} />}
+              <MenuItem icon={<SkipForward size={14} />} label={se.skipped ? 'Wieder aufnehmen' : 'Überspringen'} onClick={() => s.patchExercise(session.id, se.uid, { skipped: !se.skipped })} />
+              <MenuItem icon={<BookOpen size={14} />} label="Ausführung" onClick={() => setShowCues(!showCues)} />
+              {ex.location !== 'home' && ex.equipment !== 'bodyweight' && <MenuItem icon={<Scale size={14} />} label="Gewichtsstufen" onClick={() => setStepsOpen(true)} />}
+              <MenuItem icon={<StickyNote size={14} />} label="Notiz" onClick={() => setNoteOpen(true)} />
+              <MenuItem icon={<ArrowUp size={14} />} label="Nach oben" onClick={() => s.moveExercise(session.id, se.uid, -1)} />
+              <MenuItem icon={<ArrowDown size={14} />} label="Nach unten" onClick={() => s.moveExercise(session.id, se.uid, 1)} />
+            </div>
+          )}
           {showCues && (
             <div className="flex flex-col gap-2 rounded-xl bg-raised p-3 text-[13px]">
               <ul className="flex list-disc flex-col gap-1 pl-4">
@@ -1088,12 +1091,15 @@ function ExerciseCard({
               <p className="px-1 text-[11px] text-muted">Vorausgefüllt mit der Empfehlung. Ein geändertes Gewicht wird automatisch in die folgenden Sätze übernommen – meist musst du nur die Wiederholungen anpassen.</p>
             </div>
           </details>
-          <Input
-            id={`note-${se.uid}`}
-            placeholder="Notiz zur Übung"
-            value={se.note}
-            onChange={(e) => s.patchExercise(session.id, se.uid, { note: e.target.value })}
-          />
+          {(noteOpen || !!se.note) && (
+            <Input
+              id={`note-${se.uid}`}
+              placeholder="Notiz zur Übung"
+              autoFocus={noteOpen && !se.note}
+              value={se.note}
+              onChange={(e) => s.patchExercise(session.id, se.uid, { note: e.target.value })}
+            />
+          )}
         </div>
       )}
       {stepsOpen && <WeightStepsSheet ex={ex} open onClose={() => setStepsOpen(false)} />}
@@ -1368,5 +1374,14 @@ export function ExercisePicker({
         <Dumbbell />
       </div>
     </Sheet>
+  );
+}
+
+function MenuItem({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="flex h-10 items-center gap-2 rounded-xl bg-bg/60 px-3 text-left text-[13px] font-medium hover:bg-bg">
+      <span className="text-muted">{icon}</span>
+      {label}
+    </button>
   );
 }

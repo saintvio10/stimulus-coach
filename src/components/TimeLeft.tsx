@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Hourglass } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
@@ -17,6 +17,13 @@ export function TimeLeftButton({ session, onAdded }: { session: Session; onAdded
   const [mode, setMode] = useState<'less' | 'more'>('less');
   const trim = useMemo(() => (open && mode === 'less' ? planTrim(s as unknown as AppData, session, min) : null), [open, mode, min, session, s.sessions, s.exercises]); // eslint-disable-line react-hooks/exhaustive-deps
   const openSets = session.exercises.reduce((a, e) => a + (e.skipped ? 0 : e.sets.filter((x) => !x.done).length), 0);
+  // Hick: statt 6 fester Zeiten 2 passende Vorschläge aus der geplanten Restzeit (~40 % / ~70 %), weitere über „andere“
+  const restMin = useMemo(() => (open && openSets ? planTrim(s as unknown as AppData, session, 999).estMin : 0), [open, openSets, session]); // eslint-disable-line react-hooks/exhaustive-deps
+  const smart = [...new Set([0.4, 0.7].map((f) => Math.max(10, Math.round((restMin * f) / 5) * 5)))].filter((m) => m < restMin);
+  const [allTimes, setAllTimes] = useState(false);
+  useEffect(() => {
+    if (open && smart.length && !allTimes && !smart.includes(min)) setMin(smart[smart.length - 1]);
+  }, [open, smart.join(','), allTimes]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!openSets && !onAdded) return null;
   return (
     <>
@@ -71,13 +78,21 @@ export function TimeLeftButton({ session, onAdded }: { session: Session; onAdded
           ) : (
           <>
           {!openSets && <p className="text-[13px] text-muted">Alle Sätze sind erledigt – mit „Mehr Zeit“ kannst du passende Übungen ergänzen.</p>}
-          <div className="flex flex-wrap gap-1.5">
-            {[10, 15, 20, 30, 45, 60].map((m) => (
-              <Chip key={m} active={min === m} onClick={() => setMin(m)} className="h-9">
-                {fmtMin(m)}
-              </Chip>
-            ))}
-          </div>
+          {openSets > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5" data-testid="time-options">
+              {(allTimes || !smart.length ? [10, 15, 20, 30, 45, 60] : smart).map((m) => (
+                <Chip key={m} active={min === m} onClick={() => setMin(m)} className="h-9">
+                  noch {fmtMin(m)}
+                </Chip>
+              ))}
+              {!allTimes && smart.length > 0 && (
+                <button onClick={() => setAllTimes(true)} className="h-9 px-2 text-[12.5px] font-medium text-muted">
+                  andere …
+                </button>
+              )}
+              {restMin > 0 && <span className="w-full text-[11.5px] text-muted">Geplant sind noch ~{fmtMin(restMin)}.</span>}
+            </div>
+          )}
           {trim && (
             <>
               <p className="text-[13px] text-muted">

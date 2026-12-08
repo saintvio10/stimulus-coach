@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Camera, Check, ChefHat, Info, Minus, Pencil, Plus, ScanBarcode, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { ArrowRight, Camera, Check, ChefHat, ChevronDown, Info, Minus, Pencil, Plus, ScanBarcode, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
 import type { AppData, FoodEntry, FoodItem, MealId, MealSplitId } from '../lib/types';
@@ -255,20 +255,6 @@ function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial:
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-4 gap-1.5">
-          <Button variant="secondary" size="lg" className="flex-col gap-0.5 px-1 text-[12px]" onClick={() => onPick('photo', meal)}>
-            <Camera size={17} className="shrink-0" /> Foto
-          </Button>
-          <Button variant="secondary" size="lg" className="flex-col gap-0.5 px-1 text-[12px]" onClick={() => onPick('barcode', meal)}>
-            <ScanBarcode size={17} className="shrink-0" /> Barcode
-          </Button>
-          <Button variant="secondary" size="lg" className="flex-col gap-0.5 px-1 text-[12px]" onClick={() => onPick('search', meal)}>
-            <Search size={17} className="shrink-0" /> Suchen
-          </Button>
-          <Button variant="secondary" size="lg" className="flex-col gap-0.5 px-1 text-[12px]" onClick={() => onPick('recipe', meal)}>
-            <ChefHat size={17} className="shrink-0" /> Rezepte
-          </Button>
-        </div>
         <div>
           <div className="label mb-1">{freq.length ? 'Häufig gegessen' : 'Vorschläge'}</div>
           <ul className="flex flex-col divide-y divide-line/[0.06]" data-testid="frequent">
@@ -290,8 +276,27 @@ function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial:
             ))}
           </ul>
         </div>
+        <div className="grid grid-cols-4 gap-1.5" data-testid="add-sources">
+          <Button variant="secondary" className="h-10 gap-1 px-1 text-[12px]" onClick={() => onPick('photo', meal)}>
+            <Camera size={15} className="shrink-0" /> Foto
+          </Button>
+          <Button variant="secondary" className="h-10 gap-1 px-1 text-[12px]" onClick={() => onPick('barcode', meal)}>
+            <ScanBarcode size={15} className="shrink-0" /> Code
+          </Button>
+          <Button variant="secondary" className="h-10 gap-1 px-1 text-[12px]" onClick={() => onPick('search', meal)}>
+            <Search size={15} className="shrink-0" /> Suche
+          </Button>
+          <Button variant="secondary" className="h-10 gap-1 px-1 text-[12px]" onClick={() => onPick('recipe', meal)}>
+            <ChefHat size={15} className="shrink-0" /> Rezept
+          </Button>
+        </div>
+        <details className="group rounded-2xl bg-raised/60" open={!list.length || undefined}>
+          <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-3 text-[13px] font-medium [&::-webkit-details-marker]:hidden" data-testid="manual-toggle">
+            Von Hand eintragen
+            <ChevronDown size={16} className="text-muted transition group-open:rotate-180" />
+          </summary>
         <form
-          className="flex flex-col gap-2"
+          className="flex flex-col gap-2 px-3 pb-3"
           data-testid="manual-form"
           onSubmit={(e) => {
             e.preventDefault();
@@ -326,6 +331,7 @@ function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial:
           </div>
           <p className="text-[11px] text-muted">Leer lassen, wenn unbekannt – das zählt nicht als 0 g. Eine eingetippte 0 heißt „enthält keins“.</p>
         </form>
+        </details>
       </div>
     </Sheet>
   );

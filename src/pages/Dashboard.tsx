@@ -23,15 +23,16 @@ export default function Dashboard() {
   return (
     <div className="flex flex-col gap-6">
       <HomeHeader />
-      {/* Hinweise – nur wenn es etwas zu tun gibt */}
+      {/* Termin bestätigen betrifft heute direkt → vor dem Plan */}
       <ConfirmPlanned />
-      <BackupReminder />
-      <WrappedCard placement="top" />
-      {/* Heute */}
+      {/* Heute – die Hauptaktion steht oben (Hick: eine klare Wahl statt vieler gleichrangiger Karten) */}
       <div className="flex flex-col gap-3">
         <DayPicker plan={plan} selected={day} onSelect={setDay} />
       </div>
       <SwipeDays plan={plan} day={day} onDay={setDay} />
+      {/* Hinweise – nur wenn es etwas zu tun gibt, unterhalb des Plans */}
+      <BackupReminder />
+      <WrappedCard placement="top" />
       {/* Diese Woche */}
       <WeekCard plan={plan} />
       <RecentWorkouts />

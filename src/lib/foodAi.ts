@@ -40,6 +40,8 @@ export interface FoodGuess {
 }
 export interface FoodAnalysis {
   items: FoodGuess[];
+  /** kurzer Name für das ganze Gericht (z. B. „Hähnchen mit Kartoffeln und Rahmsauce“) */
+  dish: string;
   note: string;
   /** Kosten dieser Anfrage in US-Dollar (geschätzt aus den Token-Zahlen) */
   usd: number;
@@ -60,6 +62,7 @@ Nutze Teller, Besteck und Verpackungen als Größenreferenz. Denke an typisch ve
 Schätze realistisch, nicht vorsichtig nach unten. Bewerte deine Sicherheit je Bestandteil (hoch, mittel, niedrig).
 Namen auf Deutsch, kurz (z. B. „Reis, gekocht“, „Hähnchenbrust, gebraten“).
 Ist auf dem Bild kein Essen zu erkennen, gib eine leere Liste zurück und erkläre es in note.
+In dish ein kurzer deutscher Name für das ganze Gericht, wie man es nennen würde (z. B. „Hähnchenbrust mit Kartoffeln und Rahmsauce“, höchstens ~6 Wörter).
 In note höchstens ein Satz, z. B. was unsicher ist.`;
 
 /** Foto (JPEG, base64 ohne Präfix) analysieren */
@@ -80,6 +83,7 @@ export async function analyzeFoodPhoto(image: { data: string; mediaType: 'image/
         confidence: z.enum(['hoch', 'mittel', 'niedrig']),
       }),
     ),
+    dish: z.string(),
     note: z.string(),
   });
   // Der Schlüssel gehört dem Nutzer und bleibt auf seinem Gerät – daher ist der direkte Aufruf aus dem Browser hier vertretbar.
@@ -110,6 +114,7 @@ export async function analyzeFoodPhoto(image: { data: string; mediaType: 'image/
     if (!out) throw new FoodAiError('invalid', 'Die Antwort war unvollständig – bitte nochmal versuchen.');
     return {
       note: out.note,
+      dish: out.dish?.trim() || '',
       usd: cost.usd,
       items: out.items
         .filter((i) => i.grams > 0 && i.kcal >= 0)

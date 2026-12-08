@@ -10,6 +10,8 @@ import type { AppData } from '../lib/types';
 import { dateKey, fmtDate, fmtNum, fmtShortDay } from '../lib/utils';
 import { WeightChart, useWeightSeries } from '../components/Extras';
 import { SideBalance } from '../components/SideBalance';
+import { Insight } from '../components/Insight';
+import { bestE1rm, exposures } from '../engine/progression';
 
 export const axisProps = {
   tick: { fill: 'rgb(var(--muted))', fontSize: 11 },
@@ -56,10 +58,33 @@ export default function ProgressPage() {
   const weightSeries = useWeightSeries(365);
   const [form, setForm] = useState({ date: dateKey(), weight: '', arm: '', chest: '', waist: '' });
   const num = (v: string) => (v === '' ? undefined : Number(v.replace(',', '.')));
+  // Kernaussage: größter Kraftzuwachs der letzten ~4 Wochen (bester Satz der letzten Einheit vs. Einheit vor ~4 Wochen)
+  const insight = useMemo(() => {
+    const now = Date.now();
+    const out: { name: string; pct: number }[] = [];
+    for (const e of s.exercises) {
+      const h = exposures(e.id, s.sessions).filter((x) => now - x.t < 56 * 86_400_000);
+      if (h.length < 2) continue;
+      const last = bestE1rm(h[0].sets);
+      const base = h.find((x) => h[0].t - x.t >= 21 * 86_400_000) ?? h[h.length - 1];
+      const b = bestE1rm(base.sets);
+      if (b > 0 && last > 0 && base !== h[0]) out.push({ name: e.name, pct: (last / b - 1) * 100 });
+    }
+    out.sort((a, b) => b.pct - a.pct);
+    return { best: out[0], up: out.filter((x) => x.pct >= 2).length, flat: out.filter((x) => x.pct < 2 && x.pct > -2).length, total: out.length };
+  }, [s.sessions, s.exercises]);
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Fortschritt" sub="Analyse" />
+      {insight.best && (
+        <Insight
+          testId="insight-progress"
+          tone={insight.best.pct >= 2 ? 'green' : 'accent'}
+          title={insight.best.pct >= 1 ? `Größter Fortschritt: ${insight.best.name} +${fmtNum(insight.best.pct, 0)} %` : 'Gerade kein deutlicher Kraftzuwachs'}
+          text={`Letzte ~4 Wochen, bester Satz: ${insight.up} von ${insight.total} Übungen stärker, ${insight.flat} gleich – Tagesschwankungen von ±3–5 % sind normal.`}
+        />
+      )}
       <Segmented
         value={range}
         onChange={setRange}

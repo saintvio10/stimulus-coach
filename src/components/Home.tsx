@@ -42,13 +42,11 @@ function greeting() {
 
 export function HomeHeader() {
   const s = useStore();
-  const go = useRouter((r) => r.go);
   const openSearch = useSearch((x) => x.set);
   const [checkIn, setCheckIn] = useState(false);
   const readiness = readinessScore(s.checkIns[dateKey()]);
   const rl = readinessLabel(readiness);
   const d = new Date();
-  const initials = s.profile.name ? s.profile.name.trim().slice(0, 1).toUpperCase() : null;
   return (
     <header className="flex items-center justify-between gap-3 pt-2">
       <div className="min-w-0">
@@ -70,13 +68,6 @@ export function HomeHeader() {
         <button onClick={() => openSearch(true)} aria-label="Suchen" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg">
           <Search size={18} />
         </button>
-        <button
-          onClick={() => go('profil')}
-          aria-label="Profil"
-          className="grid h-10 w-10 place-items-center rounded-full bg-[conic-gradient(from_180deg,rgb(var(--accent)),rgb(var(--hl)),rgb(var(--rec-green)),rgb(var(--accent)))] p-[2px]"
-        >
-          <span className="grid h-full w-full place-items-center rounded-full bg-raised text-[14px] font-semibold">{initials ?? '•'}</span>
-        </button>
       </div>
       <CheckInSheet open={checkIn} onClose={() => setCheckIn(false)} />
     </header>
@@ -93,6 +84,19 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
   const today = dateKey();
   // Wischen: 7-Tage-Seiten vor/zurück (0 = ab heute)
   const [page, setPage] = useState(0);
+  const [menuDay, setMenuDay] = useState<string | null>(null);
+  const setDayState = (d: string, v: 'yes' | 'away' | 'maybe' | 'no') => {
+    const away = (s.awayDays ?? []).includes(d);
+    if (v === 'away') {
+      s.setAvailability(d, 'yes');
+      if (!away) s.setAway(d, true);
+    } else {
+      if (away) s.setAway(d, false);
+      s.setAvailability(d, v);
+    }
+    setMenuDay(null);
+    toast(`${relDayLabel(d)}: ${v === 'yes' ? 'Zeit ✓' : v === 'away' ? 'ohne Gym – Plan nur mit Körpergewicht, Hantel & Flaschen' : v === 'maybe' ? 'Vielleicht – wird vorläufig eingeplant' : 'Keine Zeit'}`);
+  };
   const [dir, setDir] = useState<'l' | 'r' | null>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const turn = (d: number) => {
@@ -252,24 +256,18 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
                   if (ses) return useCompletion.getState().open(ses.id);
                   return toast(`${relDayLabel(d)}: kein Training gespeichert`);
                 }
-                // Zeit → Zeit ohne Gym → Vielleicht → Keine Zeit → Zeit
+                // Hick: statt sich durch 4 versteckte Zustände zu tippen → kleine Auswahl mit allen Optionen
                 try {
                   navigator.vibrate?.(10);
                 } catch {
                   /* ignore */
                 }
-                if (a === 'yes' && !away) {
-                  s.setAway(d, true);
-                  return toast(`${relDayLabel(d)}: ohne Gym – Plan nur mit Körpergewicht, Hantel & Flaschen`);
-                }
-                const next: Availability = a === 'yes' ? 'maybe' : a === 'maybe' ? 'no' : 'yes';
-                s.setAvailability(d, next);
-                toast(`${relDayLabel(d)}: ${next === 'yes' ? 'Zeit ✓' : next === 'maybe' ? 'Vielleicht – wird vorläufig eingeplant' : 'Keine Zeit'}`);
+                setMenuDay(menuDay === d ? null : d);
               }}
               data-day={d}
               aria-pressed={a === 'yes'}
               aria-current={d === selected ? 'date' : undefined}
-              aria-label={`${relDayLabel(d)}: ${STATUS_LABEL[look]}${look === 'rest' && away && a === 'yes' ? ', ohne Gym' : ''} – tippen zum Umschalten`}
+              aria-label={`${relDayLabel(d)}: ${STATUS_LABEL[look]}${look === 'rest' && away && a === 'yes' ? ', ohne Gym' : ''} – tippen für Auswahl`}
               className={cn(
                 'relative flex flex-col items-center gap-1.5 rounded-full border py-2 transition active:scale-95',
                 look === 'yes' || look === 'done'
@@ -345,6 +343,41 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
           );
         })}
       </div>
+      {menuDay && (
+        <div className="mt-2 animate-fade-up rounded-2xl border border-line/10 bg-surface p-2" data-testid="day-menu">
+          <div className="mb-1.5 flex items-center justify-between px-1 text-[12.5px] font-semibold">
+            {relDayLabel(menuDay)}
+            <button onClick={() => setMenuDay(null)} className="text-[12px] font-medium text-muted" aria-label="Auswahl schließen">
+              Schließen
+            </button>
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {(
+              [
+                ['yes', 'Zeit', 'bg-rec-green'],
+                ['away', 'Ohne Gym', 'bg-sky-400'],
+                ['maybe', 'Vielleicht', 'bg-rec-yellow'],
+                ['no', 'Keine Zeit', 'bg-rec-red'],
+              ] as const
+            ).map(([v, l, dot]) => {
+              const a = s.availability[menuDay];
+              const away = (s.awayDays ?? []).includes(menuDay);
+              const cur = v === 'away' ? a === 'yes' && away : v === 'yes' ? a === 'yes' && !away : a === v;
+              return (
+                <button
+                  key={v}
+                  onClick={() => setDayState(menuDay, v)}
+                  aria-pressed={cur}
+                  className={cn('flex h-12 flex-col items-center justify-center gap-1 rounded-xl text-[11.5px] font-medium', cur ? 'bg-fg text-bg' : 'bg-raised text-fg/85')}
+                >
+                  <span className={cn('h-2 w-2 rounded-full', dot)} />
+                  {l}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="mt-2 flex items-center justify-between gap-x-2 whitespace-nowrap text-[10.5px] text-muted">
         <span className="flex items-center gap-1">
           <span className="h-2 w-2 rounded-full bg-rec-green shadow-[0_0_6px_2px_rgb(var(--rec-green)/0.6)]" /> Zeit

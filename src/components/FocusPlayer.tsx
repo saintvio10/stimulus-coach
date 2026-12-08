@@ -84,6 +84,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
   const [rirTouched, setRirTouched] = useState(false);
   // Muskelversagen (MV) – Vorauswahl laut Einstellung, solange nicht aktiv gewählt
   const [fail, setFail] = useState(false);
+  const [rirAll, setRirAll] = useState(false);
   const setRir = (r: number) => {
     setRirRaw(r);
     setFail(false);
@@ -406,19 +407,38 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
               </div>
             )}
             {beat && <BeatHint dark info={beat} reps={ex.unilateral ? Math.min(reps, repsR) : reps} />}
-            <div className="flex items-center gap-2">
-              <span className="w-10 text-[11px] font-semibold uppercase tracking-wider text-fg/45">RIR</span>
-              <div className="grid flex-1 grid-cols-6 gap-1">
-                {[0, 1, 2, 3, 4].map((r) => (
-                  <button key={r} onClick={() => setRir(r)} aria-pressed={!fail && rir === r} className={cn('h-9 rounded-xl text-[14px] font-semibold', !fail && rir === r ? 'bg-fg text-bg' : 'bg-fg/[0.07] text-fg/70')}>
-                    {r}
-                  </button>
-                ))}
-                <button onClick={setMv} aria-pressed={fail} aria-label="Muskelversagen" className={cn('h-9 rounded-xl text-[13px] font-semibold', fail ? 'bg-rec-red/25 text-rec-red ring-1 ring-rec-red/50' : 'bg-fg/[0.07] text-fg/70')}>
-                  MV
-                </button>
-              </div>
-            </div>
+            {(() => {
+              // Hick: statt 6 gleichwertiger Knöpfe nur Ziel ±1 (Ziel vorgewählt) + MV; alle Werte über „…“
+              const base = Math.max(0, Math.min(4, se.targetRir));
+              const near = [base - 1, base, base + 1].filter((x) => x >= 0 && x <= 4);
+              const shown = rirAll ? [0, 1, 2, 3, 4] : [...new Set([...near, ...(fail ? [] : [rir])])].sort((a, b) => a - b);
+              return (
+                <div className="flex items-center gap-2" data-testid="rir-picker">
+                  <span className="w-10 text-[11px] font-semibold uppercase tracking-wider text-fg/45">RIR</span>
+                  <div className="flex flex-1 gap-1">
+                    {shown.map((r) => (
+                      <button
+                        key={r}
+                        onClick={() => setRir(r)}
+                        aria-pressed={!fail && rir === r}
+                        className={cn('h-9 flex-1 rounded-xl text-[14px] font-semibold', !fail && rir === r ? 'bg-fg text-bg' : 'bg-fg/[0.07] text-fg/70', r === se.targetRir && !(rir === r && !fail) && 'ring-1 ring-fg/25')}
+                      >
+                        {r}
+                        {r === se.targetRir && <span className="ml-0.5 text-[9px] font-medium opacity-60">Ziel</span>}
+                      </button>
+                    ))}
+                    <button onClick={setMv} aria-pressed={fail} aria-label="Muskelversagen" className={cn('h-9 flex-1 rounded-xl text-[13px] font-semibold', fail ? 'bg-rec-red/25 text-rec-red ring-1 ring-rec-red/50' : 'bg-fg/[0.07] text-fg/70')}>
+                      MV
+                    </button>
+                    {!rirAll && (
+                      <button onClick={() => setRirAll(true)} aria-label="Alle RIR-Werte zeigen" className="h-9 w-9 rounded-xl bg-fg/[0.07] text-[14px] font-semibold text-fg/60">
+                        …
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
             <LiveAdjustBanner sessionId={session.id} se={se} ex={ex} dark onApplied={(nw) => setW(nw)} />
             {noWeight && <p className="text-center text-[13px] font-medium text-rec-red">Bitte zuerst ein Gewicht einstellen (mit + oder −).</p>}
             <button onClick={completeSet} className="flex h-14 items-center justify-center gap-2 rounded-full bg-fg text-[16px] font-semibold text-bg active:scale-[0.98]">

@@ -9,6 +9,7 @@ import { Play } from 'lucide-react';
 import { FigureFrame, MuscleFigure } from '../components/MuscleFigure';
 import { RecoveryBars } from '../components/RecoveryBars';
 import { GrowthCard } from '../components/GrowthCard';
+import { Insight } from '../components/Insight';
 import { MUSCLE, MUSCLES, RECOVERY_COLORS, RECOVERY_LABEL, minDose14, prioText, priorityWeight, weeklyTarget, type RecoveryColor } from '../lib/muscles';
 import type { AppData, MuscleId } from '../lib/types';
 import { personalTarget } from '../engine/planner';
@@ -31,10 +32,31 @@ export default function MusclesPage() {
   const [quick, setQuick] = useState<MuscleId | null>(null);
   const colors = Object.fromEntries(MUSCLES.map((m) => [m.id, states[m.id].color])) as Record<MuscleId, RecoveryColor>;
   const spw = plan.spw;
+  // Kernaussage: wo fehlt diese Woche am meisten (im Verhältnis zum persönlichen Ziel)?
+  const insight = useMemo(() => {
+    const rows = MUSCLES.filter((m) => m.group && !m.indirectOnly).map((m) => {
+      const tgt = personalTarget(s as unknown as AppData, m.id, spw);
+      return { m, tgt, vol: states[m.id].vol7, gap: tgt > 0 ? 1 - states[m.id].vol7 / tgt : 0 };
+    });
+    const inTarget = rows.filter((r) => r.gap <= 0.1).length;
+    const worst = [...rows].sort((a, b) => b.gap - a.gap)[0];
+    const ready = rows.filter((r) => states[r.m.id].color === 'green').length;
+    return { inTarget, total: rows.length, worst, ready };
+  }, [states, spw, s.sessions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Muskelanalyse" sub="Regeneration & Volumen" action={<Segmented value={side} onChange={setSide} options={[{ value: 'both', label: 'Beide' }, { value: 'front', label: 'Vorne' }, { value: 'back', label: 'Hinten' }]} />} />
+      <Insight
+        testId="insight-muscles"
+        tone={insight.worst && insight.worst.gap > 0.4 ? 'yellow' : 'green'}
+        title={
+          insight.worst && insight.worst.gap > 0.1
+            ? `Diese Woche fehlt am meisten: ${insight.worst.m.label} (${fmtNum(insight.worst.vol)} von ${fmtNum(insight.worst.tgt)} Sätzen)`
+            : 'Alle Muskeln liegen diese Woche im Ziel'
+        }
+        text={`${insight.inTarget} von ${insight.total} Muskeln im Wochenziel · ${insight.ready} erholt und bereit`}
+      />
       <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
         <Card className="flex flex-col gap-3">
           <FigureFrame>
