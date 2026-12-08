@@ -1,21 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ChevronLeft, ChevronRight, Pill, Plus, Trash2, TrendingDown, TrendingUp, Minus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pill, TrendingDown, TrendingUp, Minus } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
-import { Button, Card, Field, Input, PageHeader, Ring, SectionTitle, Switch } from '../components/ui';
+import { Button, Card, Input, PageHeader, Ring, SectionTitle, Switch } from '../components/ui';
 import { calorieAdvice } from '../engine/stats';
 import type { AppData } from '../lib/types';
 import { addDays, cn, dateKey, fmtDate, fmtNum, relDayLabel } from '../lib/utils';
 import { ChartTooltip, axisProps } from './Progress';
-import { AiCostCard, FoodAddButtons } from '../components/FoodAdd';
-
-const QUICK = [
-  { name: 'Proteinshake (30 g Whey)', kcal: 120, protein: 24 },
-  { name: 'Skyr 500 g', kcal: 315, protein: 55 },
-  { name: '3 Eier', kcal: 230, protein: 19 },
-  { name: 'Hähnchenbrust 200 g', kcal: 330, protein: 62 },
-];
+import { AiCostCard } from '../components/FoodAdd';
+import { DaySummary, MealList } from '../components/MealsView';
+import { burnedOn, dayTargets, sumEntries } from '../engine/meals';
 
 export default function NutritionPage() {
   const s = useStore();
@@ -23,18 +18,10 @@ export default function NutritionPage() {
   const [day, setDay] = useState(dateKey());
   const n = s.nutrition[day] ?? { entries: [], creatine: false };
   const t = s.settings.targets;
-  const kcal = n.entries.reduce((a, e) => a + e.kcal, 0);
-  const protein = n.entries.reduce((a, e) => a + e.protein, 0);
-  const [form, setForm] = useState({ name: '', kcal: '', protein: '' });
+  const eaten = sumEntries(n.entries);
+  const burned = burnedOn(s.activities, day, s.profile.weight, dateKey());
+  const targets = dayTargets(t, s.profile.weight, burned);
   const advice = calorieAdvice(s as unknown as AppData);
-  const recent = useMemo(() => {
-    const seen = new Map<string, { name: string; kcal: number; protein: number }>();
-    Object.keys(s.nutrition)
-      .sort()
-      .reverse()
-      .forEach((d) => s.nutrition[d].entries.forEach((e) => !seen.has(e.name) && seen.set(e.name, e)));
-    return [...seen.values()].slice(0, 6);
-  }, [s.nutrition]);
   const week = Array.from({ length: 14 }, (_, i) => addDays(dateKey(), -13 + i)).map((d) => {
     const x = s.nutrition[d];
     return {
@@ -49,11 +36,6 @@ export default function NutritionPage() {
   const avgP = logged.length ? logged.reduce((a, w) => a + w.protein, 0) / logged.length : null;
   const creatineDays = Array.from({ length: 7 }, (_, i) => s.nutrition[addDays(dateKey(), -i)]?.creatine).filter(Boolean).length;
   const sleep = n.sleep ?? s.checkIns[day]?.sleepHours;
-  const add = (e: { name: string; kcal: number; protein: number }) => {
-    s.addFood(day, e);
-    toast(`${e.name} hinzugefügt`);
-  };
-
   if (!s.settings.nutritionEnabled)
     return (
       <div className="flex flex-col gap-4">
@@ -80,9 +62,10 @@ export default function NutritionPage() {
         </Button>
       </div>
 
-      <Card className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Target label="Kalorien" value={kcal} goal={t.kcalMin} display={`${fmtNum(kcal, 0)}`} sub={`Ziel ${fmtNum(t.kcalMin, 0)}–${fmtNum(t.kcalMax, 0)} kcal`} ok={kcal >= t.kcalMin && kcal <= t.kcalMax} />
-        <Target label="Protein" value={protein} goal={t.protein} display={`${fmtNum(protein, 0)} g`} sub={`Ziel ${t.protein} g (${fmtNum(t.protein / s.profile.weight, 1)} g/kg)`} ok={protein >= t.protein} />
+      <DaySummary eaten={eaten} burned={burned} t={targets} />
+      <MealList day={day} targets={targets} />
+
+      <Card className="grid grid-cols-2 gap-4">
         <div className="flex flex-col items-center gap-2 text-center">
           <Ring value={n.creatine ? 1 : 0} color="rgb(var(--rec-green))">
             <Pill size={20} className={n.creatine ? 'text-rec-green' : 'text-muted'} />
@@ -106,59 +89,7 @@ export default function NutritionPage() {
         </div>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-        <Card>
-          <SectionTitle>Mahlzeiten</SectionTitle>
-          <FoodAddButtons day={day} />
-          <div className="label mb-1 mt-4">Oder schnell von Hand</div>
-          <form
-            className="grid grid-cols-[1fr_5rem_5rem_auto] items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!form.name || !form.kcal) return toast('Name und Kalorien angeben');
-              add({ name: form.name, kcal: Number(form.kcal), protein: Number(form.protein || 0) });
-              setForm({ name: '', kcal: '', protein: '' });
-            }}
-          >
-            <Field label="Lebensmittel">
-              <Input id="f-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="z. B. Mittagessen" />
-            </Field>
-            <Field label="kcal">
-              <Input id="f-kcal" inputMode="numeric" value={form.kcal} onChange={(e) => setForm({ ...form, kcal: e.target.value })} />
-            </Field>
-            <Field label="Protein g">
-              <Input id="f-prot" inputMode="numeric" value={form.protein} onChange={(e) => setForm({ ...form, protein: e.target.value })} />
-            </Field>
-            <Button type="submit" variant="primary" size="icon" className="h-10 w-10" aria-label="Hinzufügen">
-              <Plus size={18} />
-            </Button>
-          </form>
-          <div className="scroll-x mt-3 flex gap-1.5">
-            {[...recent, ...QUICK.filter((q) => !recent.some((r) => r.name === q.name))].slice(0, 8).map((q) => (
-              <button key={q.name} onClick={() => add(q)} className="shrink-0 rounded-full border border-line/10 px-3 py-1.5 text-[12px] text-muted hover:text-fg">
-                + {q.name} <span className="tnum opacity-60">{q.kcal}</span>
-              </button>
-            ))}
-          </div>
-          <ul className="mt-4 flex flex-col divide-y divide-line/[0.06]">
-            {n.entries.map((e) => (
-              <li key={e.id} className="flex items-center gap-3 py-2 text-[14px]">
-                <span className="min-w-0 flex-1 truncate">
-                  {e.source === 'photo' ? '📷 ' : e.source === 'barcode' ? '▥ ' : ''}
-                  {e.name}
-                </span>
-                <span className="tnum text-[13px] text-muted">
-                  {e.kcal} kcal · {e.protein} g
-                </span>
-                <Button size="icon" variant="ghost" onClick={() => s.removeFood(day, e.id)} aria-label="Löschen">
-                  <Trash2 size={14} />
-                </Button>
-              </li>
-            ))}
-            {!n.entries.length && <li className="py-4 text-center text-[13px] text-muted">Noch nichts eingetragen.</li>}
-          </ul>
-        </Card>
-
+      <div className="grid gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-4">
           <Card className={cn(advice.status === 'low' && 'border-rec-yellow/25', advice.status === 'high' && 'border-rec-orange/25', advice.status === 'ok' && 'border-rec-green/25')}>
             <SectionTitle>Kalorienanpassung</SectionTitle>

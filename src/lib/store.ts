@@ -280,7 +280,9 @@ interface Store extends AppData {
   removeActivity: (id: string) => void;
   addFood: (date: string, f: Omit<FoodEntry, 'id'>) => void;
   /** Lebensmittel in „Meine Lebensmittel“ speichern/aktualisieren und eine Menge davon ins Tagebuch eintragen */
-  logFood: (date: string, food: Omit<FoodItem, 'id' | 'uses' | 'lastUsed'> & { id?: string }, grams: number, source: FoodEntry['source']) => void;
+  logFood: (date: string, food: Omit<FoodItem, 'id' | 'uses' | 'lastUsed'> & { id?: string }, grams: number, source: FoodEntry['source'], meal?: FoodEntry['meal']) => void;
+  /** Eintrag einer anderen Mahlzeit zuordnen */
+  moveFood: (date: string, id: string, meal: NonNullable<FoodEntry['meal']>) => void;
   removeFoodItem: (id: string) => void;
   removeFood: (date: string, id: string) => void;
   setCreatine: (date: string, v: boolean) => void;
@@ -680,12 +682,17 @@ export const useStore = create<Store>()(
             d.nutrition[date] ??= { entries: [], creatine: false };
             d.nutrition[date].entries.push({ ...f, id: uid() });
           }),
-        logFood: (date, food, grams, source) =>
+        logFood: (date, food, grams, source, meal) =>
           mutate((d) => {
             const id = upsertFood(d, food, uid);
             const f = d.foods!.find((x) => x.id === id)!;
             d.nutrition[date] ??= { entries: [], creatine: false };
-            d.nutrition[date].entries.push({ ...entryFrom(f, grams, source), id: uid() });
+            d.nutrition[date].entries.push({ ...entryFrom(f, grams, source), ...(meal ? { meal } : {}), id: uid() });
+          }),
+        moveFood: (date, id, meal) =>
+          mutate((d) => {
+            const e = d.nutrition[date]?.entries.find((x) => x.id === id);
+            if (e) e.meal = meal;
           }),
         removeFoodItem: (id) =>
           mutate((d) => {

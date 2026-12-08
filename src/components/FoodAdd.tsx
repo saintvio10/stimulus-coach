@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, ImagePlus, KeyRound, Loader2, ScanBarcode, Search, Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
-import type { FoodItem } from '../lib/types';
+import type { FoodItem, MealId } from '../lib/types';
 import { fmtG, offByBarcode, offSearch, portion, searchMine } from '../lib/foods';
 import { AI_USAGE_EVENT, fmtUsd, loadUsage, summarizeUsage } from '../lib/aiUsage';
 import { FoodAiError, analyzeFoodPhoto, getAiKey, setAiKey, shrinkPhoto, type FoodGuess } from '../lib/foodAi';
@@ -13,7 +13,7 @@ type NewFood = Omit<FoodItem, 'id' | 'uses' | 'lastUsed'> & { id?: string };
 
 /* ───────────────────────── Menge wählen & eintragen ───────────────────────── */
 
-function PortionPicker({ food, day, source, onDone }: { food: NewFood; day: string; source: 'barcode' | 'db'; onDone: () => void }) {
+function PortionPicker({ food, day, source, onDone, meal }: { food: NewFood; day: string; source: 'barcode' | 'db'; onDone: () => void; meal?: MealId }) {
   const s = useStore();
   const toast = useToast((t) => t.show);
   const [grams, setGrams] = useState<number>(food.servingG ?? 100);
@@ -68,7 +68,7 @@ function PortionPicker({ food, day, source, onDone }: { food: NewFood; day: stri
         size="lg"
         disabled={!(g > 0)}
         onClick={() => {
-          s.logFood(day, food, g, source);
+          s.logFood(day, food, g, source, meal);
           toast(`${food.name} eingetragen – ${p.kcal} kcal`);
           onDone();
         }}
@@ -114,7 +114,7 @@ function ManualFood({ barcode, onPick }: { barcode?: string; onPick: (f: NewFood
 
 type Detector = { detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
 
-export function BarcodeSheet({ open, onClose, day }: { open: boolean; onClose: () => void; day: string }) {
+export function BarcodeSheet({ open, onClose, day, meal }: { open: boolean; onClose: () => void; day: string; meal?: MealId }) {
   const s = useStore();
   const video = useRef<HTMLVideoElement>(null);
   const [code, setCode] = useState('');
@@ -226,7 +226,7 @@ export function BarcodeSheet({ open, onClose, day }: { open: boolean; onClose: (
             <Loader2 size={16} className="animate-spin" /> Suche {code} …
           </div>
         )}
-        {state === 'found' && found && <PortionPicker food={found} day={day} source="barcode" onDone={close} />}
+        {state === 'found' && found && <PortionPicker food={found} day={day} source="barcode" onDone={close} meal={meal} />}
         {(state === 'unknown' || state === 'error') && (
           <>
             <p className="rounded-xl bg-rec-yellow/10 px-3 py-2 text-[13px]">
@@ -267,7 +267,7 @@ export function BarcodeSheet({ open, onClose, day }: { open: boolean; onClose: (
 
 /* ───────────────────────── Suche: Meine Lebensmittel + Open Food Facts ───────────────────────── */
 
-export function FoodSearchSheet({ open, onClose, day }: { open: boolean; onClose: () => void; day: string }) {
+export function FoodSearchSheet({ open, onClose, day, meal }: { open: boolean; onClose: () => void; day: string; meal?: MealId }) {
   const s = useStore();
   const [q, setQ] = useState('');
   const [pick, setPick] = useState<{ food: NewFood; source: 'db' | 'barcode' } | null>(null);
@@ -306,7 +306,7 @@ export function FoodSearchSheet({ open, onClose, day }: { open: boolean; onClose
   return (
     <Sheet open={open} onClose={close} title={pick ? 'Menge wählen' : 'Lebensmittel suchen'}>
       {pick ? (
-        <PortionPicker food={pick.food} day={day} source={pick.source} onDone={close} />
+        <PortionPicker food={pick.food} day={day} source={pick.source} onDone={close} meal={meal} />
       ) : (
         <div className="flex flex-col gap-3" data-testid="food-search">
           <Input id="food-q" autoFocus placeholder="z. B. Snickers, Skyr, Haferflocken" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -419,7 +419,7 @@ export function AiKeySetup({ onSaved }: { onSaved?: () => void }) {
 
 type Row = FoodGuess & { on: boolean; g: number };
 
-export function PhotoSheet({ open, onClose, day }: { open: boolean; onClose: () => void; day: string }) {
+export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClose: () => void; day: string; meal?: MealId }) {
   const s = useStore();
   const toast = useToast((t) => t.show);
   const [hasKey, setHasKey] = useState(!!getAiKey());
@@ -483,7 +483,7 @@ export function PhotoSheet({ open, onClose, day }: { open: boolean; onClose: () 
     const sel = (rows ?? []).filter((r) => r.on && r.g > 0);
     for (const r of sel) {
       const per = 100 / Math.max(1, r.grams);
-      s.logFood(day, { name: r.name, kcal100: Math.round(r.kcal * per), protein100: Math.round(r.protein * per * 10) / 10, carbs100: Math.round(r.carbs * per * 10) / 10, fat100: Math.round(r.fat * per * 10) / 10, source: 'photo' }, r.g, 'photo');
+      s.logFood(day, { name: r.name, kcal100: Math.round(r.kcal * per), protein100: Math.round(r.protein * per * 10) / 10, carbs100: Math.round(r.carbs * per * 10) / 10, fat100: Math.round(r.fat * per * 10) / 10, source: 'photo' }, r.g, 'photo', meal);
     }
     toast(`${sel.length} ${sel.length === 1 ? 'Eintrag' : 'Einträge'} gespeichert – ${Math.round(total.kcal)} kcal`);
     close();

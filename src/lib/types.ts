@@ -305,7 +305,12 @@ export interface FoodEntry {
   source?: 'manual' | 'barcode' | 'photo' | 'db';
   /** Lebensmittel aus „Meine Lebensmittel“ */
   foodId?: string;
+  /** Mahlzeit (ältere Einträge haben keine) */
+  meal?: MealId;
 }
+
+export type MealId = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export type MealSplitId = 'balanced' | 'bigBreakfast' | 'bigDinner' | 'noBreakfast';
 
 /** Eintrag in „Meine Lebensmittel“ – Nährwerte je 100 g (aus Barcode/Open Food Facts, Foto-Schätzung oder selbst angelegt) */
 export interface FoodItem {
@@ -396,6 +401,8 @@ export interface Settings {
   /** Datum der letzten übernommenen Kalorienanpassung (Mindestabstand, Bewertung nur mit Messungen danach) */
   kcalChangedOn?: string;
   targets: { kcalMin: number; kcalMax: number; protein: number; creatine: number; sleepMin: number; sleepMax: number };
+  /** Aufteilung der Kalorien auf die Mahlzeiten (fehlt = ausgewogen) */
+  mealSplit?: MealSplitId;
   supabase: { url: string; anonKey: string; autoSync: boolean };
 }
 
