@@ -11,6 +11,7 @@ import { mergeData, parseExport } from '../lib/merge';
 import type { AppData } from '../lib/types';
 import { requestNotify } from '../components/RestTimer';
 import { SUPABASE_SQL, currentUser, pullState, pushState, signIn, signOut } from '../lib/sync';
+import { AiKeySetup } from '../components/FoodAdd';
 
 export default function ProfilePage() {
   const s = useStore();
@@ -270,6 +271,11 @@ export default function ProfilePage() {
         <Row label="Ernährungstagebuch anzeigen">
           <Switch id="n-en" checked={st.nutritionEnabled} onChange={(v) => setS({ nutritionEnabled: v })} label="Ernährung" />
         </Row>
+        <div className="mt-3 rounded-xl bg-raised/50 p-3">
+          <div className="mb-1 text-[13.5px] font-medium">Foto-Erkennung (KI)</div>
+          <p className="mb-2 text-[11.5px] text-muted">Mahlzeit fotografieren → Claude schätzt Bestandteile, Mengen, kcal und Eiweiß. Barcode-Scan und Suche funktionieren ohne Schlüssel.</p>
+          <AiKeySetup />
+        </div>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-6">
           {(
             [

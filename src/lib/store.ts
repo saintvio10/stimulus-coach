@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { produce } from 'immer';
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
-import type { Activity, AppData, Availability, BodyEntry, CheckIn, Exercise, FoodEntry, Session, SessionExercise, SetLog, Trip } from './types';
+import { entryFrom, upsertFood } from './foods';
+import type { Activity, AppData, Availability, BodyEntry, CheckIn, Exercise, FoodEntry, Session, SessionExercise, SetLog, Trip, FoodItem } from './types';
 import { DEFAULT_EXERCISES } from '../data/exercises';
 import { LEGACY_CUES, cueHash } from '../data/legacyCues';
 import { DEFAULT_PRIORITIES } from './muscles';
@@ -79,6 +80,7 @@ export function defaultData(): AppData {
     activities: [],
     awayDays: [],
     trips: [],
+    foods: [],
     updatedAt: Date.now(),
   };
 }
@@ -149,6 +151,7 @@ export function migrate(raw: Partial<AppData>): AppData {
     activities: raw.activities ?? [],
     awayDays: raw.awayDays ?? [],
     trips: raw.trips ?? [],
+    foods: raw.foods ?? [],
     deleted: raw.deleted ?? {},
     version: DATA_VERSION,
   };
@@ -276,6 +279,9 @@ interface Store extends AppData {
   removeTrip: (id: string) => void;
   removeActivity: (id: string) => void;
   addFood: (date: string, f: Omit<FoodEntry, 'id'>) => void;
+  /** Lebensmittel in „Meine Lebensmittel“ speichern/aktualisieren und eine Menge davon ins Tagebuch eintragen */
+  logFood: (date: string, food: Omit<FoodItem, 'id' | 'uses' | 'lastUsed'> & { id?: string }, grams: number, source: FoodEntry['source']) => void;
+  removeFoodItem: (id: string) => void;
   removeFood: (date: string, id: string) => void;
   setCreatine: (date: string, v: boolean) => void;
   setSleep: (date: string, h: number | undefined) => void;
@@ -673,6 +679,18 @@ export const useStore = create<Store>()(
           mutate((d) => {
             d.nutrition[date] ??= { entries: [], creatine: false };
             d.nutrition[date].entries.push({ ...f, id: uid() });
+          }),
+        logFood: (date, food, grams, source) =>
+          mutate((d) => {
+            const id = upsertFood(d, food, uid);
+            const f = d.foods!.find((x) => x.id === id)!;
+            d.nutrition[date] ??= { entries: [], creatine: false };
+            d.nutrition[date].entries.push({ ...entryFrom(f, grams, source), id: uid() });
+          }),
+        removeFoodItem: (id) =>
+          mutate((d) => {
+            tombstone(d, id);
+            d.foods = (d.foods ?? []).filter((x) => x.id !== id);
           }),
         removeFood: (date, id) =>
           mutate((d) => {

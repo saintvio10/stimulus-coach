@@ -193,6 +193,8 @@ export function mergeData(local: AppData, incoming: AppData, policy: ConflictPol
   for (const a of incoming.activities ?? []) if (!d.activities.some((x) => x.id === a.id)) d.activities.push(a);
   d.trips ??= [];
   for (const t of incoming.trips ?? []) if (!d.trips.some((x) => x.id === t.id)) d.trips.push(t);
+  d.foods ??= [];
+  for (const f of incoming.foods ?? []) if (!d.foods.some((x) => x.id === f.id || (f.barcode && x.barcode === f.barcode))) d.foods.push(f);
 
   d.updatedAt = Date.now();
   return { data: d, report };
@@ -314,6 +316,14 @@ export function syncMerge(local: AppData, remote: AppData, now = Date.now()): Ap
   const trips = new Map<string, NonNullable<AppData['trips']>[number]>();
   for (const t of [...(older.trips ?? []), ...(newer.trips ?? [])]) if (alive(t.id)) trips.set(t.id, structuredClone(t));
   d.trips = [...trips.values()].sort((a, b) => (a.from < b.from ? -1 : 1));
+  // eigene Lebensmittel: Vereinigung per ID, bei gleicher ID gilt der zuletzt genutzte Stand
+  const foods = new Map<string, NonNullable<AppData['foods']>[number]>();
+  for (const f of [...(older.foods ?? []), ...(newer.foods ?? [])]) {
+    if (!alive(f.id)) continue;
+    const cur = foods.get(f.id);
+    if (!cur || f.lastUsed >= cur.lastUsed) foods.set(f.id, structuredClone(f));
+  }
+  d.foods = [...foods.values()];
 
   // Ernährung: Einträge je Tag vereinigen
   d.nutrition = {};

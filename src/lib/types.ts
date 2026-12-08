@@ -298,6 +298,30 @@ export interface FoodEntry {
   name: string;
   kcal: number;
   protein: number;
+  /** optional: Menge, Kohlenhydrate, Fett und Herkunft (Barcode, Foto, Datenbank) */
+  grams?: number;
+  carbs?: number;
+  fat?: number;
+  source?: 'manual' | 'barcode' | 'photo' | 'db';
+  /** Lebensmittel aus „Meine Lebensmittel“ */
+  foodId?: string;
+}
+
+/** Eintrag in „Meine Lebensmittel“ – Nährwerte je 100 g (aus Barcode/Open Food Facts, Foto-Schätzung oder selbst angelegt) */
+export interface FoodItem {
+  id: string;
+  name: string;
+  brand?: string;
+  barcode?: string;
+  kcal100: number;
+  protein100: number;
+  carbs100?: number;
+  fat100?: number;
+  /** Portionsgröße in g (z. B. 1 Riegel = 50 g) */
+  servingG?: number;
+  source: 'off' | 'photo' | 'manual';
+  uses: number;
+  lastUsed: number;
 }
 
 export interface NutritionDay {
@@ -408,6 +432,8 @@ export interface AppData {
   demoBackup?: { timeFactor?: number; timeSamples?: number; volumeAdjust?: AppData['volumeAdjust']; nutritionDays: string[] };
   /** Reisen (Zeiträume mit anderer Trainingsmöglichkeit) */
   trips?: Trip[];
+  /** eigene Lebensmittel-Datenbank (gescannt, per Foto erkannt oder angelegt) */
+  foods?: FoodItem[];
 }
 
 export interface VolumeAdjust {

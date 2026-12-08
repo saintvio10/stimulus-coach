@@ -1,0 +1,609 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, ImagePlus, KeyRound, Loader2, ScanBarcode, Search, Trash2 } from 'lucide-react';
+import { useStore } from '../lib/store';
+import { useToast } from '../lib/hooks';
+import type { FoodItem } from '../lib/types';
+import { fmtG, offByBarcode, offSearch, portion, searchMine } from '../lib/foods';
+import { FoodAiError, analyzeFoodPhoto, getAiKey, setAiKey, shrinkPhoto, type FoodGuess } from '../lib/foodAi';
+import { cn, fmtNum } from '../lib/utils';
+import { Button, Field, Input, Sheet } from './ui';
+
+type NewFood = Omit<FoodItem, 'id' | 'uses' | 'lastUsed'> & { id?: string };
+
+/* ───────────────────────── Menge wählen & eintragen ───────────────────────── */
+
+function PortionPicker({ food, day, source, onDone }: { food: NewFood; day: string; source: 'barcode' | 'db'; onDone: () => void }) {
+  const s = useStore();
+  const toast = useToast((t) => t.show);
+  const [grams, setGrams] = useState<number>(food.servingG ?? 100);
+  const [custom, setCustom] = useState('');
+  const g = custom.trim() ? Number(custom.replace(',', '.')) || 0 : grams;
+  const p = portion(food, g);
+  const chips = [...new Set([food.servingG, 50, 100, 150, 200, 250].filter((x): x is number => !!x))];
+  return (
+    <div className="flex flex-col gap-3" data-testid="portion-picker">
+      <div className="rounded-2xl bg-raised p-3.5">
+        <div className="text-[16px] font-semibold leading-tight">{food.name}</div>
+        {food.brand && <div className="text-[12.5px] text-muted">{food.brand}</div>}
+        <div className="tnum mt-1.5 text-[12px] text-muted">
+          je 100 g: {food.kcal100} kcal · {fmtNum(food.protein100)} g Eiweiß
+          {food.carbs100 != null && ` · ${fmtNum(food.carbs100)} g KH`}
+          {food.fat100 != null && ` · ${fmtNum(food.fat100)} g Fett`}
+        </div>
+      </div>
+      <div>
+        <div className="mb-1.5 text-[12px] font-medium text-muted">Wie viel?</div>
+        <div className="flex flex-wrap gap-1.5">
+          {chips.map((c) => (
+            <button
+              key={c}
+              onClick={() => {
+                setGrams(c);
+                setCustom('');
+              }}
+              className={cn('h-9 rounded-full px-3.5 text-[13px] font-medium', grams === c && !custom ? 'bg-fg text-bg' : 'bg-raised text-muted')}
+            >
+              {c === food.servingG ? `1 Portion (${fmtG(c)})` : fmtG(c)}
+            </button>
+          ))}
+          <input
+            inputMode="decimal"
+            placeholder="g"
+            aria-label="Menge in Gramm"
+            value={custom}
+            onChange={(e) => setCustom(e.target.value.replace(/[^0-9.,]/g, ''))}
+            className="h-9 w-20 rounded-full border border-line/10 bg-raised px-2 text-center text-[13px]"
+          />
+        </div>
+      </div>
+      <div className="tnum flex items-baseline justify-between rounded-2xl bg-accent/10 px-3.5 py-3">
+        <span className="text-[13px] text-muted">{fmtG(g)}</span>
+        <span className="text-[17px] font-semibold">
+          {p.kcal} kcal <span className="text-[13px] font-normal text-muted">· {fmtNum(p.protein)} g Eiweiß</span>
+        </span>
+      </div>
+      <Button
+        variant="primary"
+        size="lg"
+        disabled={!(g > 0)}
+        onClick={() => {
+          s.logFood(day, food, g, source);
+          toast(`${food.name} eingetragen – ${p.kcal} kcal`);
+          onDone();
+        }}
+      >
+        Eintragen
+      </Button>
+    </div>
+  );
+}
+
+/** Lebensmittel ohne Datenbankeintrag selbst anlegen (z. B. unbekannter Barcode) */
+function ManualFood({ barcode, onPick }: { barcode?: string; onPick: (f: NewFood) => void }) {
+  const [f, setF] = useState({ name: '', kcal: '', protein: '', serving: '' });
+  const n = (v: string) => Number(v.replace(',', '.'));
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl bg-raised p-3.5" data-testid="manual-food">
+      <div className="text-[13px] font-semibold">Selbst anlegen{barcode ? ` (Barcode ${barcode})` : ''}</div>
+      <p className="text-[11.5px] text-muted">Werte von der Verpackung je 100 g – danach erkennt die App den Barcode beim nächsten Mal.</p>
+      <Input id="mf-name" placeholder="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+      <div className="grid grid-cols-3 gap-2">
+        <Field label="kcal/100 g">
+          <Input id="mf-kcal" inputMode="decimal" value={f.kcal} onChange={(e) => setF({ ...f, kcal: e.target.value })} />
+        </Field>
+        <Field label="Eiweiß/100 g">
+          <Input id="mf-prot" inputMode="decimal" value={f.protein} onChange={(e) => setF({ ...f, protein: e.target.value })} />
+        </Field>
+        <Field label="Portion g">
+          <Input id="mf-serv" inputMode="decimal" value={f.serving} onChange={(e) => setF({ ...f, serving: e.target.value })} />
+        </Field>
+      </div>
+      <Button
+        variant="secondary"
+        disabled={!f.name.trim() || !(n(f.kcal) >= 0) || f.kcal === ''}
+        onClick={() => onPick({ name: f.name.trim(), barcode, kcal100: Math.round(n(f.kcal)), protein100: n(f.protein) || 0, servingG: n(f.serving) || undefined, source: 'manual' })}
+      >
+        Weiter
+      </Button>
+    </div>
+  );
+}
+
+/* ───────────────────────── Barcode ───────────────────────── */
+
+type Detector = { detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
+
+export function BarcodeSheet({ open, onClose, day }: { open: boolean; onClose: () => void; day: string }) {
+  const s = useStore();
+  const video = useRef<HTMLVideoElement>(null);
+  const [code, setCode] = useState('');
+  const [found, setFound] = useState<NewFood | null>(null);
+  const [state, setState] = useState<'scan' | 'loading' | 'unknown' | 'error' | 'found'>('scan');
+  const [camErr, setCamErr] = useState<string | null>(null);
+  const lookup = async (c: string) => {
+    const clean = c.replace(/\D/g, '');
+    if (clean.length < 6) return;
+    setCode(clean);
+    const mine = (s.foods ?? []).find((f) => f.barcode === clean);
+    if (mine) {
+      setFound(mine);
+      setState('found');
+      return;
+    }
+    setState('loading');
+    try {
+      const f = await offByBarcode(clean);
+      if (f) {
+        setFound(f);
+        setState('found');
+      } else setState('unknown');
+    } catch {
+      setState('error');
+    }
+  };
+  // Kamera: native BarcodeDetector (Android/Chrome), sonst ZXing (z. B. iPhone/Safari)
+  useEffect(() => {
+    if (!open || state !== 'scan') return;
+    let stop = () => {};
+    let cancelled = false;
+    (async () => {
+      try {
+        const BD = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
+        if (BD) {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          if (cancelled) return stream.getTracks().forEach((t) => t.stop());
+          const v = video.current!;
+          v.srcObject = stream;
+          await v.play();
+          const det = new BD({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+          let alive = true;
+          stop = () => {
+            alive = false;
+            stream.getTracks().forEach((t) => t.stop());
+          };
+          const tick = async () => {
+            if (!alive) return;
+            try {
+              const r = await det.detect(v);
+              if (r[0]?.rawValue) {
+                stop();
+                void lookup(r[0].rawValue);
+                return;
+              }
+            } catch {
+              /* weiter versuchen */
+            }
+            setTimeout(tick, 250);
+          };
+          tick();
+        } else {
+          const { BrowserMultiFormatOneDReader } = await import('@zxing/browser');
+          const reader = new BrowserMultiFormatOneDReader();
+          const controls = await reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, video.current!, (res) => {
+            if (res) {
+              controls.stop();
+              void lookup(res.getText());
+            }
+          });
+          if (cancelled) return controls.stop();
+          stop = () => controls.stop();
+        }
+      } catch (e) {
+        setCamErr((e as Error).name === 'NotAllowedError' ? 'Kamera nicht erlaubt – Barcode unten eintippen oder Zugriff in den Einstellungen erlauben.' : 'Kamera nicht verfügbar – Barcode unten eintippen.');
+      }
+    })();
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, [open, state]); // eslint-disable-line react-hooks/exhaustive-deps
+  const reset = () => {
+    setFound(null);
+    setCode('');
+    setCamErr(null);
+    setState('scan');
+  };
+  const close = () => {
+    reset();
+    onClose();
+  };
+  return (
+    <Sheet open={open} onClose={close} title="Barcode scannen">
+      <div className="flex flex-col gap-3" data-testid="barcode-sheet">
+        {state === 'scan' && (
+          <>
+            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-black">
+              <video ref={video} className="h-full w-full object-cover" playsInline muted />
+              <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-xl border-2 border-white/70" />
+              {camErr && <div className="absolute inset-0 grid place-items-center p-4 text-center text-[13px] text-white/85">{camErr}</div>}
+            </div>
+            <p className="text-[12px] text-muted">Barcode in den Rahmen halten. Werte kommen aus Open Food Facts (frei) und werden in „Meine Lebensmittel“ gespeichert.</p>
+          </>
+        )}
+        {state === 'loading' && (
+          <div className="flex items-center gap-2 rounded-2xl bg-raised p-4 text-[13px]">
+            <Loader2 size={16} className="animate-spin" /> Suche {code} …
+          </div>
+        )}
+        {state === 'found' && found && <PortionPicker food={found} day={day} source="barcode" onDone={close} />}
+        {(state === 'unknown' || state === 'error') && (
+          <>
+            <p className="rounded-xl bg-rec-yellow/10 px-3 py-2 text-[13px]">
+              {state === 'unknown' ? `Barcode ${code} ist in Open Food Facts nicht bekannt.` : 'Keine Verbindung zu Open Food Facts.'}
+            </p>
+            <ManualFood
+              barcode={code}
+              onPick={(f) => {
+                setFound(f);
+                setState('found');
+              }}
+            />
+          </>
+        )}
+        {state !== 'found' && (
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void lookup(code);
+            }}
+          >
+            <Input id="bc-code" inputMode="numeric" placeholder="Barcode eintippen (EAN)" value={code} onChange={(e) => setCode(e.target.value)} />
+            <Button type="submit" variant="secondary">
+              Suchen
+            </Button>
+          </form>
+        )}
+        {state !== 'scan' && (
+          <button onClick={reset} className="text-[13px] font-medium text-muted">
+            Neu scannen
+          </button>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/* ───────────────────────── Suche: Meine Lebensmittel + Open Food Facts ───────────────────────── */
+
+export function FoodSearchSheet({ open, onClose, day }: { open: boolean; onClose: () => void; day: string }) {
+  const s = useStore();
+  const [q, setQ] = useState('');
+  const [pick, setPick] = useState<{ food: NewFood; source: 'db' | 'barcode' } | null>(null);
+  const [online, setOnline] = useState<NewFood[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  const mine = useMemo(() => searchMine(s.foods, q).slice(0, 30), [s.foods, q]);
+  useEffect(() => {
+    if (!open || q.trim().length < 3) {
+      setOnline([]);
+      return;
+    }
+    let live = true;
+    const t = setTimeout(async () => {
+      setBusy(true);
+      setErr(false);
+      try {
+        const r = await offSearch(q.trim());
+        if (live) setOnline(r);
+      } catch {
+        if (live) setErr(true);
+      } finally {
+        if (live) setBusy(false);
+      }
+    }, 450);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [q, open]);
+  const close = () => {
+    setPick(null);
+    setQ('');
+    onClose();
+  };
+  return (
+    <Sheet open={open} onClose={close} title={pick ? 'Menge wählen' : 'Lebensmittel suchen'}>
+      {pick ? (
+        <PortionPicker food={pick.food} day={day} source={pick.source} onDone={close} />
+      ) : (
+        <div className="flex flex-col gap-3" data-testid="food-search">
+          <Input id="food-q" autoFocus placeholder="z. B. Snickers, Skyr, Haferflocken" value={q} onChange={(e) => setQ(e.target.value)} />
+          {mine.length > 0 && (
+            <div>
+              <div className="label mb-1.5">Meine Lebensmittel</div>
+              <ul className="flex flex-col gap-1">
+                {mine.map((f) => (
+                  <li key={f.id} className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2">
+                    <button className="min-w-0 flex-1 text-left" onClick={() => setPick({ food: f, source: 'db' })}>
+                      <span className="block truncate text-[13.5px] font-medium">
+                        {f.name}
+                        {f.brand ? <span className="text-muted"> · {f.brand}</span> : null}
+                      </span>
+                      <span className="tnum block text-[11.5px] text-muted">
+                        {f.kcal100} kcal · {fmtNum(f.protein100)} g Eiweiß je 100 g{f.servingG ? ` · Portion ${fmtG(f.servingG)}` : ''}
+                      </span>
+                    </button>
+                    <button aria-label={`${f.name} löschen`} onClick={() => s.removeFoodItem(f.id)} className="grid h-7 w-7 place-items-center rounded-full text-muted hover:text-fg">
+                      <Trash2 size={13} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {q.trim().length >= 3 && (
+            <div>
+              <div className="label mb-1.5 flex items-center gap-1.5">Open Food Facts {busy && <Loader2 size={12} className="animate-spin" />}</div>
+              {err && <p className="text-[12.5px] text-muted">Keine Verbindung – nur eigene Lebensmittel durchsuchbar.</p>}
+              {!busy && !err && !online.length && <p className="text-[12.5px] text-muted">Nichts gefunden.</p>}
+              <ul className="flex flex-col gap-1">
+                {online.map((f, i) => (
+                  <li key={(f.barcode ?? '') + i}>
+                    <button className="w-full rounded-xl bg-raised px-3 py-2 text-left" onClick={() => setPick({ food: f, source: 'barcode' })}>
+                      <span className="block truncate text-[13.5px] font-medium">
+                        {f.name}
+                        {f.brand ? <span className="text-muted"> · {f.brand}</span> : null}
+                      </span>
+                      <span className="tnum block text-[11.5px] text-muted">
+                        {f.kcal100} kcal · {fmtNum(f.protein100)} g Eiweiß je 100 g
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {!mine.length && q.trim().length < 3 && <p className="text-[12.5px] text-muted">Mindestens 3 Buchstaben für die Suche in Open Food Facts. Gescannte und eigene Lebensmittel erscheinen hier sofort.</p>}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/* ───────────────────────── Foto (KI) ───────────────────────── */
+
+/** API-Schlüssel hinterlegen – auch im Profil verwendet */
+export function AiKeySetup({ onSaved }: { onSaved?: () => void }) {
+  const [key, setKey] = useState('');
+  const [has, setHas] = useState(!!getAiKey());
+  const toast = useToast((t) => t.show);
+  const cur = getAiKey();
+  return (
+    <div className="flex flex-col gap-2" data-testid="ai-key">
+      {has && cur ? (
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-raised px-3 py-2.5 text-[13px]">
+          <span className="flex items-center gap-2">
+            <KeyRound size={15} className="text-rec-green" /> Schlüssel hinterlegt (…{cur.slice(-4)})
+          </span>
+          <button
+            className="text-[12.5px] font-medium text-muted hover:text-fg"
+            onClick={() => {
+              setAiKey(null);
+              setHas(false);
+              toast('Schlüssel entfernt');
+            }}
+          >
+            Entfernen
+          </button>
+        </div>
+      ) : (
+        <>
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!key.trim().startsWith('sk-ant-')) return toast('Das sieht nicht nach einem Anthropic-Schlüssel aus (beginnt mit „sk-ant-“).');
+              setAiKey(key);
+              setKey('');
+              setHas(true);
+              toast('Schlüssel gespeichert');
+              onSaved?.();
+            }}
+          >
+            <Input id="ai-key-input" type="password" autoComplete="off" placeholder="sk-ant-…" value={key} onChange={(e) => setKey(e.target.value)} />
+            <Button type="submit" variant="primary">
+              Speichern
+            </Button>
+          </form>
+          <p className="text-[11.5px] leading-snug text-muted">
+            Schlüssel unter console.anthropic.com → „API Keys“ anlegen. Er bleibt nur auf diesem Gerät: nicht im Backup, nicht im Sync. Jede Foto-Auswertung kostet einen kleinen Betrag auf deinem
+            Anthropic-Konto.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+type Row = FoodGuess & { on: boolean; g: number };
+
+export function PhotoSheet({ open, onClose, day }: { open: boolean; onClose: () => void; day: string }) {
+  const s = useStore();
+  const toast = useToast((t) => t.show);
+  const [hasKey, setHasKey] = useState(!!getAiKey());
+  const [photo, setPhoto] = useState<{ data: string; mediaType: 'image/jpeg'; preview: string } | null>(null);
+  const [hint, setHint] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [note, setNote] = useState('');
+  const cam = useRef<HTMLInputElement>(null);
+  const gal = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (open) setHasKey(!!getAiKey());
+  }, [open]);
+  const reset = () => {
+    setPhoto(null);
+    setRows(null);
+    setErr(null);
+    setHint('');
+    setNote('');
+  };
+  const close = () => {
+    reset();
+    onClose();
+  };
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    reset();
+    try {
+      setPhoto(await shrinkPhoto(f));
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  const run = async () => {
+    if (!photo) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await analyzeFoodPhoto(photo, hint);
+      setRows(r.items.map((i) => ({ ...i, on: true, g: i.grams })));
+      setNote(r.note);
+    } catch (e) {
+      const fe = e as FoodAiError;
+      if (fe.kind === 'nokey' || fe.kind === 'auth') setHasKey(!!getAiKey() && fe.kind !== 'auth');
+      setErr(fe.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  // Menge geändert → Nährwerte anteilig mitrechnen
+  const scaled = (r: Row) => {
+    const k = r.grams > 0 ? r.g / r.grams : 1;
+    return { kcal: Math.round(r.kcal * k), protein: Math.round(r.protein * k * 10) / 10, carbs: Math.round(r.carbs * k * 10) / 10, fat: Math.round(r.fat * k * 10) / 10 };
+  };
+  const total = (rows ?? []).filter((r) => r.on).reduce((a, r) => ({ kcal: a.kcal + scaled(r).kcal, protein: a.protein + scaled(r).protein }), { kcal: 0, protein: 0 });
+  const save = () => {
+    const sel = (rows ?? []).filter((r) => r.on && r.g > 0);
+    for (const r of sel) {
+      const per = 100 / Math.max(1, r.grams);
+      s.logFood(day, { name: r.name, kcal100: Math.round(r.kcal * per), protein100: Math.round(r.protein * per * 10) / 10, carbs100: Math.round(r.carbs * per * 10) / 10, fat100: Math.round(r.fat * per * 10) / 10, source: 'photo' }, r.g, 'photo');
+    }
+    toast(`${sel.length} ${sel.length === 1 ? 'Eintrag' : 'Einträge'} gespeichert – ${Math.round(total.kcal)} kcal`);
+    close();
+  };
+  return (
+    <Sheet open={open} onClose={close} title="Mahlzeit per Foto">
+      <div className="flex flex-col gap-3" data-testid="photo-sheet">
+        {!hasKey ? (
+          <>
+            <p className="text-[13px]">Für die Foto-Erkennung brauchst du einmalig einen eigenen Anthropic-API-Schlüssel.</p>
+            <AiKeySetup onSaved={() => setHasKey(true)} />
+          </>
+        ) : (
+          <>
+            <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
+            <input ref={gal} type="file" accept="image/*" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
+            {!photo && (
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="primary" size="lg" onClick={() => cam.current?.click()}>
+                  <Camera size={17} /> Foto aufnehmen
+                </Button>
+                <Button variant="secondary" size="lg" onClick={() => gal.current?.click()}>
+                  <ImagePlus size={17} /> Aus Galerie
+                </Button>
+              </div>
+            )}
+            {photo && (
+              <div className="flex gap-3">
+                <img src={photo.preview} alt="Mahlzeit" className="h-24 w-24 shrink-0 rounded-2xl object-cover" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <Input id="photo-hint" placeholder="Hinweis (optional), z. B. „mit Olivenöl“" value={hint} onChange={(e) => setHint(e.target.value)} />
+                  {!rows && (
+                    <Button variant="primary" onClick={run} disabled={busy}>
+                      {busy ? (
+                        <>
+                          <Loader2 size={15} className="animate-spin" /> Wird geschätzt …
+                        </>
+                      ) : (
+                        'Kalorien schätzen'
+                      )}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+            {err && <p className="rounded-xl bg-rec-red/10 px-3 py-2 text-[13px] text-rec-red">{err}</p>}
+            {rows && (
+              <>
+                {rows.length === 0 && <p className="text-[13px] text-muted">{note || 'Kein Essen erkannt.'}</p>}
+                <ul className="flex flex-col gap-1.5" data-testid="photo-items">
+                  {rows.map((r, i) => {
+                    const v = scaled(r);
+                    return (
+                      <li key={i} className={cn('flex items-center gap-2 rounded-xl bg-raised px-2.5 py-2', !r.on && 'opacity-50')}>
+                        <input type="checkbox" checked={r.on} aria-label={`${r.name} übernehmen`} onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, on: e.target.checked } : x)))} />
+                        <div className="min-w-0 flex-1">
+                          <input
+                            aria-label="Name"
+                            value={r.name}
+                            onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))}
+                            className="w-full bg-transparent text-[13.5px] font-medium outline-none"
+                          />
+                          <div className="tnum text-[11.5px] text-muted">
+                            {v.kcal} kcal · {fmtNum(v.protein)} g Eiweiß{r.confidence !== 'hoch' ? ` · Sicherheit ${r.confidence}` : ''}
+                          </div>
+                        </div>
+                        <input
+                          aria-label={`${r.name} Gramm`}
+                          inputMode="numeric"
+                          value={r.g}
+                          onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, g: Number(e.target.value.replace(/\D/g, '')) || 0 } : x)))}
+                          className="tnum h-8 w-16 rounded-lg border border-line/10 bg-bg text-center text-[13px]"
+                        />
+                        <span className="text-[12px] text-muted">g</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {note && rows.length > 0 && <p className="text-[11.5px] text-muted">{note}</p>}
+                {rows.length > 0 && (
+                  <>
+                    <div className="tnum flex items-baseline justify-between rounded-2xl bg-accent/10 px-3.5 py-3">
+                      <span className="text-[13px] text-muted">Summe</span>
+                      <span className="text-[17px] font-semibold">
+                        {Math.round(total.kcal)} kcal <span className="text-[13px] font-normal text-muted">· {fmtNum(total.protein)} g Eiweiß</span>
+                      </span>
+                    </div>
+                    <p className="text-[11.5px] text-muted">Schätzung – Mengen und Namen kannst du anpassen. Fotos liegen oft 20–30 % daneben, vor allem bei Öl und Soßen.</p>
+                    <Button variant="primary" size="lg" onClick={save} disabled={!rows.some((r) => r.on && r.g > 0)}>
+                      Eintragen
+                    </Button>
+                  </>
+                )}
+                <button onClick={reset} className="text-[13px] font-medium text-muted">
+                  Neues Foto
+                </button>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/** drei Wege zum Eintragen – für die Ernährungsseite */
+export function FoodAddButtons({ day }: { day: string }) {
+  const [sheet, setSheet] = useState<'photo' | 'barcode' | 'search' | null>(null);
+  return (
+    <>
+      <div className="grid grid-cols-3 gap-2" data-testid="food-add-buttons">
+        <Button variant="secondary" onClick={() => setSheet('photo')}>
+          <Camera size={16} /> Foto
+        </Button>
+        <Button variant="secondary" onClick={() => setSheet('barcode')}>
+          <ScanBarcode size={16} /> Barcode
+        </Button>
+        <Button variant="secondary" onClick={() => setSheet('search')}>
+          <Search size={16} /> Suchen
+        </Button>
+      </div>
+      <PhotoSheet open={sheet === 'photo'} onClose={() => setSheet(null)} day={day} />
+      {sheet === 'barcode' && <BarcodeSheet open onClose={() => setSheet(null)} day={day} />}
+      <FoodSearchSheet open={sheet === 'search'} onClose={() => setSheet(null)} day={day} />
+    </>
+  );
+}

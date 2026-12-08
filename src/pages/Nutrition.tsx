@@ -8,6 +8,7 @@ import { calorieAdvice } from '../engine/stats';
 import type { AppData } from '../lib/types';
 import { addDays, cn, dateKey, fmtDate, fmtNum, relDayLabel } from '../lib/utils';
 import { ChartTooltip, axisProps } from './Progress';
+import { FoodAddButtons } from '../components/FoodAdd';
 
 const QUICK = [
   { name: 'Proteinshake (30 g Whey)', kcal: 120, protein: 24 },
@@ -108,6 +109,8 @@ export default function NutritionPage() {
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <Card>
           <SectionTitle>Mahlzeiten</SectionTitle>
+          <FoodAddButtons day={day} />
+          <div className="label mb-1 mt-4">Oder schnell von Hand</div>
           <form
             className="grid grid-cols-[1fr_5rem_5rem_auto] items-end gap-2"
             onSubmit={(e) => {
@@ -140,7 +143,10 @@ export default function NutritionPage() {
           <ul className="mt-4 flex flex-col divide-y divide-line/[0.06]">
             {n.entries.map((e) => (
               <li key={e.id} className="flex items-center gap-3 py-2 text-[14px]">
-                <span className="min-w-0 flex-1 truncate">{e.name}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  {e.source === 'photo' ? '📷 ' : e.source === 'barcode' ? '▥ ' : ''}
+                  {e.name}
+                </span>
                 <span className="tnum text-[13px] text-muted">
                   {e.kcal} kcal · {e.protein} g
                 </span>
