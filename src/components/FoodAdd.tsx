@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, ImagePlus, KeyRound, Loader2, ScanBarcode, Search, Trash2 } from 'lucide-react';
+import { Camera, ImagePlus, KeyRound, Loader2, Package, ScanBarcode, Search, Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
 import type { FoodItem, MealId } from '../lib/types';
@@ -13,9 +13,33 @@ type NewFood = Omit<FoodItem, 'id' | 'uses' | 'lastUsed'> & { id?: string };
 
 /* ───────────────────────── Menge wählen & eintragen ───────────────────────── */
 
+/** Produktbild klein; ohne Bild ein neutrales Symbol */
+export function FoodThumb({ src, size = 40, className }: { src?: string; size?: number; className?: string }) {
+  const [bad, setBad] = useState(false);
+  return (
+    <div className={cn('grid shrink-0 place-items-center overflow-hidden rounded-xl bg-white', className)} style={{ width: size, height: size }}>
+      {src && !bad ? (
+        <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} className="h-full w-full object-contain" />
+      ) : (
+        <Package size={Math.round(size * 0.45)} className="text-neutral-400" />
+      )}
+    </div>
+  );
+}
+
 function PortionPicker({ food, day, source, onDone, meal }: { food: NewFood; day: string; source: 'barcode' | 'db'; onDone: () => void; meal?: MealId }) {
   const s = useStore();
   const toast = useToast((t) => t.show);
+  const [img, setImg] = useState(food.image);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const onImg = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      setImg((await shrinkPhoto(f, 240)).preview);
+    } catch {
+      toast('Bild konnte nicht gelesen werden');
+    }
+  };
   const [grams, setGrams] = useState<number>(food.servingG ?? 100);
   const [custom, setCustom] = useState('');
   const g = custom.trim() ? Number(custom.replace(',', '.')) || 0 : grams;
@@ -23,13 +47,22 @@ function PortionPicker({ food, day, source, onDone, meal }: { food: NewFood; day
   const chips = [...new Set([food.servingG, 50, 100, 150, 200, 250].filter((x): x is number => !!x))];
   return (
     <div className="flex flex-col gap-3" data-testid="portion-picker">
-      <div className="rounded-2xl bg-raised p-3.5">
+      <div className="flex gap-3 rounded-2xl bg-raised p-3.5">
+        <button className="relative shrink-0" onClick={() => fileRef.current?.click()} aria-label={img ? 'Bild ändern' : 'Bild hinzufügen'} data-testid="food-image">
+          <FoodThumb src={img} size={64} />
+          <span className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full bg-fg text-bg shadow">
+            <Camera size={12} />
+          </span>
+        </button>
+        <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void onImg(e.target.files?.[0])} />
+        <div className="min-w-0 flex-1">
         <div className="text-[16px] font-semibold leading-tight">{food.name}</div>
         {food.brand && <div className="text-[12.5px] text-muted">{food.brand}</div>}
         <div className="tnum mt-1.5 text-[12px] text-muted">
           je 100 g: {food.kcal100} kcal · {fmtNum(food.protein100)} g Eiweiß
           {food.carbs100 != null && ` · ${fmtNum(food.carbs100)} g KH`}
           {food.fat100 != null && ` · ${fmtNum(food.fat100)} g Fett`}
+        </div>
         </div>
       </div>
       <div>
@@ -68,7 +101,7 @@ function PortionPicker({ food, day, source, onDone, meal }: { food: NewFood; day
         size="lg"
         disabled={!(g > 0)}
         onClick={() => {
-          s.logFood(day, food, g, source, meal);
+          s.logFood(day, { ...food, image: img }, g, source, meal);
           toast(`${food.name} eingetragen – ${p.kcal} kcal`);
           onDone();
         }}
@@ -316,6 +349,7 @@ export function FoodSearchSheet({ open, onClose, day, meal }: { open: boolean; o
               <ul className="flex flex-col gap-1">
                 {mine.map((f) => (
                   <li key={f.id} className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2">
+                    <FoodThumb src={f.image} size={36} />
                     <button className="min-w-0 flex-1 text-left" onClick={() => setPick({ food: f, source: 'db' })}>
                       <span className="block truncate text-[13.5px] font-medium">
                         {f.name}
@@ -341,13 +375,16 @@ export function FoodSearchSheet({ open, onClose, day, meal }: { open: boolean; o
               <ul className="flex flex-col gap-1">
                 {online.map((f, i) => (
                   <li key={(f.barcode ?? '') + i}>
-                    <button className="w-full rounded-xl bg-raised px-3 py-2 text-left" onClick={() => setPick({ food: f, source: 'barcode' })}>
-                      <span className="block truncate text-[13.5px] font-medium">
-                        {f.name}
-                        {f.brand ? <span className="text-muted"> · {f.brand}</span> : null}
-                      </span>
-                      <span className="tnum block text-[11.5px] text-muted">
-                        {f.kcal100} kcal · {fmtNum(f.protein100)} g Eiweiß je 100 g
+                    <button className="flex w-full items-center gap-2.5 rounded-xl bg-raised px-3 py-2 text-left" onClick={() => setPick({ food: f, source: 'barcode' })}>
+                      <FoodThumb src={f.image} size={36} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13.5px] font-medium">
+                          {f.name}
+                          {f.brand ? <span className="text-muted"> · {f.brand}</span> : null}
+                        </span>
+                        <span className="tnum block text-[11.5px] text-muted">
+                          {f.kcal100} kcal · {fmtNum(f.protein100)} g Eiweiß je 100 g
+                        </span>
                       </span>
                     </button>
                   </li>

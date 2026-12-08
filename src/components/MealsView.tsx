@@ -5,7 +5,7 @@ import { useToast } from '../lib/hooks';
 import type { FoodEntry, MealId, MealSplitId } from '../lib/types';
 import { cn, dateKey, fmtNum } from '../lib/utils';
 import { Button, Card, Field, Input, Ring, Sheet } from './ui';
-import { BarcodeSheet, FoodSearchSheet, PhotoSheet } from './FoodAdd';
+import { BarcodeSheet, FoodSearchSheet, FoodThumb, PhotoSheet } from './FoodAdd';
 import { MEALS, MEAL_SPLITS, frequentFoods, groupByMeal, mealByTime, mealSplitOf, mealTargets, proteinPerMealMin, sumEntries, type DayTargets, type MealTarget } from '../engine/meals';
 
 const QUICK: Omit<FoodEntry, 'id'>[] = [
@@ -188,6 +188,7 @@ function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial:
   const [meal, setMeal] = useState<MealId>(initial);
   const [form, setForm] = useState({ name: '', kcal: '', protein: '' });
   const freq = frequentFoods(s.nutrition, meal, dateKey());
+  const imgOf = (id?: string) => (id ? s.foods?.find((f) => f.id === id)?.image : undefined);
   const list = freq.length >= 4 ? freq : [...freq, ...QUICK.filter((q) => !freq.some((f) => f.name === q.name)).map((q) => ({ ...q, count: 0 }))].slice(0, 6);
   const add = (e: Omit<FoodEntry, 'id'>) => {
     s.addFood(day, { ...e, meal });
@@ -226,6 +227,7 @@ function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial:
             {list.map((q) => (
               <li key={q.name}>
                 <button onClick={() => add(Object.fromEntries(Object.entries(q).filter(([k]) => k !== 'count')) as Omit<FoodEntry, 'id'>)} className="flex w-full items-center gap-3 py-2.5 text-left">
+                  {imgOf(q.foodId) && <FoodThumb src={imgOf(q.foodId)} size={38} />}
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px]">{q.name}</div>
                     <div className="tnum text-[12px] text-muted">
@@ -272,6 +274,7 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
   const entries = groupByMeal((s.nutrition[day] ?? { entries: [] }).entries)[meal];
   const sum = sumEntries(entries);
   const minP = proteinPerMealMin(s.profile.weight);
+  const imgOf = (id?: string) => (id ? s.foods?.find((f) => f.id === id)?.image : undefined);
   const main = meal === 'breakfast' || meal === 'lunch' || meal === 'dinner';
   return (
     <Sheet open onClose={onClose} title={mealLabel(meal)}>
@@ -300,6 +303,7 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
         <ul className="flex flex-col divide-y divide-line/[0.06]">
           {entries.map((e) => (
             <li key={e.id} className="flex items-center gap-2 py-2.5 text-[14px]">
+              {imgOf(e.foodId) && <FoodThumb src={imgOf(e.foodId)} size={36} />}
               <div className="min-w-0 flex-1">
                 <div className="truncate">
                   {e.source === 'photo' ? '📷 ' : e.source === 'barcode' ? '▥ ' : ''}

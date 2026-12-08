@@ -16,6 +16,16 @@ const ok = (c: boolean, m: string) => {
   ok(bar.name === 'Snickers' && bar.brand === 'Mars' && bar.kcal100 === 481 && bar.servingG === 50, `Open Food Facts → ${bar.name} (${bar.brand}), ${bar.kcal100} kcal/100 g, Portion ${bar.servingG} g`);
   const p = portion(bar, 50);
   ok(p.kcal === 241 && p.protein === 4.3, `1 Riegel (50 g): ${p.kcal} kcal, ${p.protein} g Eiweiß`);
+  const withImg = fromOff({ product_name: 'Riegel', nutriments: { 'energy-kcal_100g': 400 }, image_front_small_url: 'https://images.openfoodfacts.org/images/products/1/front_de.200.jpg' })!;
+  ok(withImg.image === 'https://images.openfoodfacts.org/images/products/1/front_de.200.jpg', 'Produktbild von Open Food Facts übernommen');
+  ok(fromOff({ product_name: 'X', nutriments: { 'energy-kcal_100g': 1 }, image_front_small_url: 'http://evil.example/x.jpg' })!.image === undefined, 'nur https-Bilder von Open Food Facts');
+  {
+    const d: Pick<AppData, 'foods'> = { foods: [] };
+    let n = 0;
+    const id = upsertFood(d, { name: 'Eigener Riegel', kcal100: 400, protein100: 30, source: 'manual', barcode: '42', image: 'data:image/jpeg;base64,AAA' }, () => `f${++n}`);
+    upsertFood(d, { name: 'Eigener Riegel', kcal100: 410, protein100: 30, source: 'off', barcode: '42' }, () => `f${++n}`);
+    ok(d.foods![0].id === id && d.foods![0].image === 'data:image/jpeg;base64,AAA' && d.foods![0].kcal100 === 410, 'eigenes Foto bleibt beim erneuten Scannen erhalten');
+  }
   const kj = fromOff({ product_name: 'Nur kJ', nutriments: { energy_100g: 1000 } })!;
   ok(kj.kcal100 === 239, `nur kJ angegeben → ${kj.kcal100} kcal`);
   ok(fromOff({ product_name: 'ohne Energie', nutriments: {} }) === null, 'ohne Energieangabe → nicht übernommen');

@@ -324,6 +324,8 @@ export interface FoodItem {
   fat100?: number;
   /** Portionsgröße in g (z. B. 1 Riegel = 50 g) */
   servingG?: number;
+  /** Produktbild: Link von Open Food Facts oder eigenes Foto (kleines JPEG als data-URL) */
+  image?: string;
   source: 'off' | 'photo' | 'manual';
   uses: number;
   lastUsed: number;

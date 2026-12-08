@@ -43,8 +43,15 @@ export function fromOff(p: OffProduct, code?: string): Omit<FoodItem, 'id' | 'us
     carbs100: num(n['carbohydrates_100g']) != null ? r1(num(n['carbohydrates_100g'])!) : undefined,
     fat100: num(n['fat_100g']) != null ? r1(num(n['fat_100g'])!) : undefined,
     servingG: serving && serving > 0 && serving < 2000 ? r1(serving) : undefined,
+    image: offImage(p),
     source: 'off',
   };
+}
+
+/** Packungsfoto (klein) – nur https-Links von Open Food Facts */
+function offImage(p: OffProduct): string | undefined {
+  const u = p.image_front_small_url || p.image_front_thumb_url || p.image_small_url;
+  return u && /^https:\/\/[a-z0-9.-]*openfoodfacts\.(org|net)\//.test(u) ? u : undefined;
 }
 
 export interface OffProduct {
@@ -53,6 +60,9 @@ export interface OffProduct {
   product_name_de?: string;
   brands?: string;
   serving_quantity?: number | string;
+  image_front_small_url?: string;
+  image_front_thumb_url?: string;
+  image_small_url?: string;
   nutriments?: Record<string, number | string | undefined>;
 }
 
@@ -62,7 +72,7 @@ const num = (v: unknown): number | undefined => {
 };
 
 const OFF = 'https://world.openfoodfacts.org';
-const FIELDS = 'code,product_name,product_name_de,brands,nutriments,serving_quantity';
+const FIELDS = 'code,product_name,product_name_de,brands,nutriments,serving_quantity,image_front_small_url,image_front_thumb_url,image_small_url';
 
 /** Produkt per Barcode (EAN) – null, wenn unbekannt */
 export async function offByBarcode(code: string, fetcher: typeof fetch = fetch): Promise<Omit<FoodItem, 'id' | 'uses' | 'lastUsed'> | null> {
@@ -96,7 +106,8 @@ export function upsertFood(d: Pick<AppData, 'foods'>, f: Omit<FoodItem, 'id' | '
   const key = (x: { name: string; brand?: string }) => `${x.name.toLowerCase()}|${(x.brand ?? '').toLowerCase()}`;
   const cur = d.foods.find((x) => (f.id && x.id === f.id) || (f.barcode && x.barcode === f.barcode) || (!f.barcode && !x.barcode && key(x) === key(f)));
   if (cur) {
-    Object.assign(cur, { ...f, id: cur.id, uses: cur.uses + 1, lastUsed: now });
+    // eigenes Foto nicht durch fehlendes Bild überschreiben
+    Object.assign(cur, { ...f, image: f.image ?? cur.image, id: cur.id, uses: cur.uses + 1, lastUsed: now });
     return cur.id;
   }
   const id = newId();
