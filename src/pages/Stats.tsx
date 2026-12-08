@@ -8,6 +8,7 @@ import { fmtNum, cn } from '../lib/utils';
 import { Card, Empty, PageHeader, SectionTitle, Segmented } from '../components/ui';
 import { overallStats, fmtMinSec } from '../engine/sessionStats';
 import { personalTarget } from '../engine/planner';
+import { WrappedMenuEntry } from '../components/Wrapped';
 
 type Range = '30' | '90' | 'all';
 
@@ -50,6 +51,9 @@ export default function StatsPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Statistiken" sub="Dein Training in Zahlen" />
+      <div className="flex flex-col">
+        <WrappedMenuEntry />
+      </div>
       <button onClick={() => go('rueckblick')} className="card flex items-center justify-between p-4 text-left text-[14px] font-medium">
         Wochenrückblick ansehen <span className="text-muted">→</span>
       </button>

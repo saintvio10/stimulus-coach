@@ -92,6 +92,8 @@ function PlanView() {
 
 function Workout({ session }: { session: Session }) {
   const s = useStore();
+  // Bedienhinweise nur in den ersten 3 Trainings – danach kennt man die Gesten
+  const newbie = s.sessions.filter((x) => x.status === 'done').length < 3;
   const go = useRouter((r) => r.go);
   const toast = useToast((t) => t.show);
   const now = useNow(1000);
@@ -187,7 +189,7 @@ function Workout({ session }: { session: Session }) {
         </Card>
       )}
 
-      {session.exercises.length > 0 && !session.exercises.some((e) => e.sets.some((x) => x.done)) && <p className="-mb-1 px-1 text-[11.5px] text-muted">Tipp: Übung nach links wischen, um sie zu entfernen, wenn du sie nicht schaffst.</p>}
+      {newbie && session.exercises.length > 0 && !session.exercises.some((e) => e.sets.some((x) => x.done)) && <p className="-mb-1 px-1 text-[11.5px] text-muted">Tipp: Übung nach links wischen, um sie zu entfernen, wenn du sie nicht schaffst.</p>}
       {session.exercises.map((se, i) => {
         const ex = exMap.get(se.exerciseId);
         if (!ex) return null;
@@ -330,6 +332,8 @@ function ExerciseCard({
   onFocus: () => void;
 }) {
   const s = useStore();
+  // Bedienhinweise nur in den ersten 3 Trainings – danach kennt man die Gesten
+  const newbie = s.sessions.filter((x) => x.status === 'done').length < 3;
   const [showCues, setShowCues] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
   const [noteFor, setNoteFor] = useState<string | null>(null);
@@ -854,9 +858,11 @@ function ExerciseCard({
               );
             })}
             <LiveAdjustBanner sessionId={session.id} se={se} ex={ex} />
-            <p className="px-1 text-[11px] text-muted">
-              Satz → wischen = erledigt · Zahl halten &amp; ziehen = ändern · Satz halten = Optionen
-            </p>
+            {newbie && (
+              <p className="px-1 text-[11px] text-muted">
+                Satz → wischen = erledigt · Zahl halten &amp; ziehen = ändern · Satz halten = Optionen
+              </p>
+            )}
           </div>
 
           {/* Aufwärmen: deutlich schwächer/stärker als erwartet? */}

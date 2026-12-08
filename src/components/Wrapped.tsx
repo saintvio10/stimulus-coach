@@ -595,7 +595,7 @@ export function WrappedCard({ placement }: { placement: 'top' | 'bottom' }) {
   const season = isWrappedSeason(today);
   const main = periods[0];
   const story = open && <WrappedStory period={open} onClose={() => setOpen(null)} />;
-  // im Dezember/Januar oben (Jahresrückblick-Zeit), sonst weiter unten – nach dem ersten Anschauen nur noch unter „Mehr“
+  // im Dezember/Januar oben (Jahresrückblick-Zeit), sonst weiter unten – nach dem ersten Anschauen unter Analyse → Statistik
   if (!main || (placement === 'top') !== season || seen.includes(main.key)) return story || null;
   const start = (p: WrappedPeriod) => {
     haptic(12);

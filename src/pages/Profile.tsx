@@ -25,7 +25,7 @@ export default function ProfilePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Profil" sub="Einstellungen" action={<Button variant="ghost" size="sm" onClick={() => go('wissenschaft')}><BookOpen size={15} /> Wissenschaft</Button>} />
+      <PageHeader title="Profil" sub="Einstellungen" />
 
       <Card>
         <SectionTitle>Darstellung</SectionTitle>
@@ -38,7 +38,7 @@ export default function ProfilePage() {
             { value: 'system', label: 'Wie System' },
           ]}
         />
-        <p className="mt-2 text-[11.5px] text-muted">Fokus-Modus, Trainingsabschluss und Rückblick bleiben bewusst dunkel – wie ein Player im Vollbild.</p>
+        <p className="mt-2 text-[11.5px] text-muted">Gilt für die ganze App inkl. Übungsbilder und Videos. Nur die Rückblick-Story bleibt farbig.</p>
       </Card>
 
       <Card>

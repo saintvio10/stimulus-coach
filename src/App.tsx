@@ -1,23 +1,8 @@
-import { useState } from 'react';
-import {
-  Activity,
-  BarChart3,
-  CalendarCheck,
-  BookOpen,
-  CalendarDays,
-  Dumbbell,
-  Gauge,
-  LayoutGrid,
-  LineChart,
-  MoreHorizontal,
-  PersonStanding,
-  Salad,
-  UserRound,
-} from 'lucide-react';
+import { CalendarDays, Dumbbell, Gauge, LayoutGrid, LineChart, UserRound } from 'lucide-react';
 import { useStore } from './lib/store';
 import { useCompletion, useFocusNav, useRouter, useSearch, useToast, type Route } from './lib/hooks';
 import { cn } from './lib/utils';
-import { Sheet, Toast } from './components/ui';
+import { Toast } from './components/ui';
 import { RestTimer } from './components/RestTimer';
 import Dashboard from './pages/Dashboard';
 import Training from './pages/Training';
@@ -40,21 +25,48 @@ import { PRCelebration } from './components/PRCelebration';
 import { SetPopup } from './components/SetPopup';
 import StatsPage from './pages/Stats';
 import WeekReviewPage from './pages/WeekReview';
-import { WrappedMenuEntry } from './components/Wrapped';
 
-const NAV: { id: Route; label: string; icon: typeof Gauge }[] = [
-  { id: 'uebersicht', label: 'Übersicht', icon: LayoutGrid },
-  { id: 'training', label: 'Training', icon: Dumbbell },
-  { id: 'kalender', label: 'Kalender', icon: CalendarDays },
-  { id: 'uebungen', label: 'Übungen', icon: Activity },
-  { id: 'muskeln', label: 'Muskelanalyse', icon: PersonStanding },
-  { id: 'fortschritt', label: 'Fortschritt', icon: LineChart },
-  { id: 'statistik', label: 'Statistiken', icon: BarChart3 },
-  { id: 'rueckblick', label: 'Wochenrückblick', icon: CalendarCheck },
-  { id: 'ernaehrung', label: 'Ernährung', icon: Salad },
-  { id: 'profil', label: 'Profil', icon: UserRound },
+/**
+ * Navigation in 5 Bereichen. Analyse und Profil fassen mehrere Seiten zusammen (Reiter oben);
+ * die einzelnen Routen bleiben erhalten (Links wie „zur Muskelanalyse“ funktionieren weiter).
+ */
+type GroupId = 'heute' | 'training' | 'kalender' | 'analyse' | 'profil';
+const GROUPS: { id: GroupId; label: string; icon: typeof Gauge; routes: { id: Route; label: string }[] }[] = [
+  { id: 'heute', label: 'Heute', icon: LayoutGrid, routes: [{ id: 'uebersicht', label: 'Heute' }] },
+  { id: 'training', label: 'Training', icon: Dumbbell, routes: [{ id: 'training', label: 'Training' }] },
+  { id: 'kalender', label: 'Kalender', icon: CalendarDays, routes: [{ id: 'kalender', label: 'Kalender' }] },
+  {
+    id: 'analyse',
+    label: 'Analyse',
+    icon: LineChart,
+    routes: [
+      { id: 'muskeln', label: 'Muskeln' },
+      { id: 'fortschritt', label: 'Fortschritt' },
+      { id: 'statistik', label: 'Statistik' },
+      { id: 'rueckblick', label: 'Woche' },
+    ],
+  },
+  {
+    id: 'profil',
+    label: 'Profil',
+    icon: UserRound,
+    routes: [
+      { id: 'profil', label: 'Einstellungen' },
+      { id: 'uebungen', label: 'Übungen' },
+      { id: 'ernaehrung', label: 'Ernährung' },
+      { id: 'wissenschaft', label: 'Wissenschaft' },
+    ],
+  },
 ];
-const MOBILE_MAIN: Route[] = ['uebersicht', 'training', 'kalender', 'muskeln'];
+const groupOf = (r: Route) => GROUPS.find((g) => g.routes.some((x) => x.id === r)) ?? GROUPS[0];
+const LAST_KEY = 'stimulus-nav-last';
+const lastRoutes = (): Partial<Record<GroupId, Route>> => {
+  try {
+    return JSON.parse(localStorage.getItem(LAST_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+};
 
 export default function App() {
   const hydrated = useStore((s) => s.hydrated);
@@ -63,7 +75,6 @@ export default function App() {
   const { route, go } = useRouter();
   const focusNav = useFocusNav((x) => x.show);
   const toast = useToast((s) => s.msg);
-  const [more, setMore] = useState(false);
   const searchOpen = useSearch((x) => x.open);
   const setSearchOpen = useSearch((x) => x.set);
   const start = useStartScreen();
@@ -101,7 +112,21 @@ export default function App() {
       </div>
     );
 
-  const nav = NAV.filter((n) => n.id !== 'ernaehrung' || nutritionEnabled);
+  const group = groupOf(route);
+  const subRoutes = group.routes.filter((r) => r.id !== 'ernaehrung' || nutritionEnabled);
+  // zuletzt besuchte Seite je Bereich merken – „Analyse“ öffnet wieder dort, wo man war
+  try {
+    const l = lastRoutes();
+    if (l[group.id] !== route) localStorage.setItem(LAST_KEY, JSON.stringify({ ...l, [group.id]: route }));
+  } catch {
+    /* ignore */
+  }
+  const openGroup = (g: (typeof GROUPS)[number]) => {
+    if (focusNav) useFocusNav.getState().close?.();
+    const last = lastRoutes()[g.id];
+    const ok = last && g.routes.some((r) => r.id === last) && (last !== 'ernaehrung' || nutritionEnabled);
+    go(g.id === group.id ? g.routes[0].id : ok ? last! : g.routes[0].id);
+  };
   const Page = {
     uebersicht: Dashboard,
     training: Training,
@@ -129,34 +154,40 @@ export default function App() {
           </div>
         </div>
         <nav className="flex flex-col gap-0.5">
-          {nav.map((n) => (
+          {GROUPS.map((g) => (
             <button
-              key={n.id}
-              onClick={() => go(n.id)}
+              key={g.id}
+              onClick={() => openGroup(g)}
               className={cn(
                 'flex h-10 items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition',
-                route === n.id ? 'bg-raised text-fg' : 'text-muted hover:bg-surface hover:text-fg',
+                group.id === g.id ? 'bg-raised text-fg' : 'text-muted hover:bg-surface hover:text-fg',
               )}
             >
-              <n.icon size={18} strokeWidth={1.8} />
-              {n.label}
-              {n.id === 'training' && active && <span className="ml-auto h-2 w-2 rounded-full bg-rec-green" />}
+              <g.icon size={18} strokeWidth={1.8} />
+              {g.label}
+              {g.id === 'training' && active && <span className="ml-auto h-2 w-2 rounded-full bg-rec-green" />}
             </button>
           ))}
         </nav>
-        <button
-          onClick={() => go('wissenschaft')}
-          className={cn(
-            'mt-auto flex h-10 items-center gap-3 rounded-xl px-3 text-[13px] text-muted hover:bg-surface hover:text-fg',
-            route === 'wissenschaft' && 'bg-raised text-fg',
-          )}
-        >
-          <BookOpen size={17} strokeWidth={1.8} /> Wissenschaft & Regeln
-        </button>
       </aside>
 
       <div className="lg:pl-64">
       <main className="safe-t mx-auto max-w-5xl pb-[calc(96px+env(safe-area-inset-bottom,0px))] pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))] pt-4 sm:pt-6 lg:px-10 lg:pb-16">
+        {subRoutes.length > 1 && (
+          <div className="scroll-x -mx-4 mb-3 flex gap-1.5 px-4 pt-1 sm:mx-0 sm:px-0" role="tablist" aria-label={group.label} data-testid="subtabs">
+            {subRoutes.map((r) => (
+              <button
+                key={r.id}
+                role="tab"
+                aria-selected={route === r.id}
+                onClick={() => go(r.id)}
+                className={cn('h-9 shrink-0 rounded-full px-4 text-[13.5px] font-medium transition', route === r.id ? 'bg-fg text-bg' : 'bg-raised text-muted hover:text-fg')}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div key={route} className="animate-fade-up">
           <Page />
         </div>
@@ -166,63 +197,26 @@ export default function App() {
       {/* Mobile: schwebende Navigationsleiste */}
       <nav className={cn('pointer-events-none fixed inset-x-0 bottom-0 flex justify-center pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))] lg:hidden', focusNav ? 'z-[75] animate-fade-up' : 'z-30')}>
         <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-line/10 bg-surface/80 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl">
-          {MOBILE_MAIN.map((id) => {
-            const n = NAV.find((x) => x.id === id)!;
-            const on = route === id;
+          {GROUPS.map((g) => {
+            const on = group.id === g.id;
             return (
               <button
-                key={id}
-                onClick={() => {
-                  // aus dem Fokusmodus heraus: Fokus schließen (Training läuft weiter), dann Seite öffnen
-                  if (focusNav) useFocusNav.getState().close?.();
-                  go(id);
-                }}
-                aria-label={n.label}
+                key={g.id}
+                onClick={() => openGroup(g)}
+                aria-label={g.label}
                 aria-current={on ? 'page' : undefined}
                 className={cn(
                   'relative grid h-12 w-12 place-items-center rounded-full transition active:scale-95',
                   on ? 'bg-fg text-bg shadow-lg' : 'bg-raised/70 text-muted hover:text-fg',
                 )}
               >
-                <n.icon size={20} strokeWidth={on ? 2.1 : 1.8} />
-                {id === 'training' && active && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-rec-green ring-2 ring-surface" />}
+                <g.icon size={20} strokeWidth={on ? 2.1 : 1.8} />
+                {g.id === 'training' && active && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-rec-green ring-2 ring-surface" />}
               </button>
             );
           })}
-          <button
-            onClick={() => {
-              if (focusNav) useFocusNav.getState().close?.();
-              setMore(true);
-            }}
-            aria-label="Mehr"
-            className={cn(
-              'grid h-12 w-12 place-items-center rounded-full transition active:scale-95',
-              !MOBILE_MAIN.includes(route) ? 'bg-fg text-bg' : 'bg-raised/70 text-muted hover:text-fg',
-            )}
-          >
-            <MoreHorizontal size={20} strokeWidth={1.8} />
-          </button>
         </div>
       </nav>
-
-      <Sheet open={more} onClose={() => setMore(false)} title="Mehr">
-        <div className="grid grid-cols-2 gap-2 pb-2">
-          {[...nav.filter((n) => !MOBILE_MAIN.includes(n.id)), { id: 'wissenschaft' as Route, label: 'Wissenschaft & Regeln', icon: BookOpen }].map((n) => (
-            <button
-              key={n.id}
-              onClick={() => {
-                go(n.id);
-                setMore(false);
-              }}
-              className={cn('flex items-center gap-3 rounded-2xl bg-raised px-4 py-4 text-left text-[14px] font-medium', route === n.id && 'ring-1 ring-accent/50')}
-            >
-              <n.icon size={19} strokeWidth={1.8} className="text-muted" />
-              {n.label}
-            </button>
-          ))}
-          <WrappedMenuEntry />
-        </div>
-      </Sheet>
 
       <RestTimer />
       <CompletionHost />
