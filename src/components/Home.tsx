@@ -197,36 +197,22 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
     page === 0 ? 'Ab heute' : page === 1 ? 'Nächste 7 Tage' : page === -1 ? 'Letzte 7 Tage' : `${Number(days[0].slice(8))}.${Number(days[0].slice(5, 7))}. – ${Number(days[6].slice(8))}.${Number(days[6].slice(5, 7))}.`;
   return (
     <section>
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[19px] font-semibold tracking-tight">Wann hast du Zeit?</h2>
-          <div className="text-[12px] text-muted">
-            {drag ? (
-              <span className="font-medium text-accent">Auf den neuen Tag ziehen und loslassen</span>
-            ) : (
-              <>Antippen: Zeit → Ohne Gym → Vielleicht → Keine Zeit · Trainingstag gedrückt halten & ziehen: verschieben</>
-            )}
-          </div>
-        </div>
-        <div className="flex gap-1">
-          <button onClick={() => openStart(true)} aria-label="Verfügbarkeit planen" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg">
-            <SlidersHorizontal size={18} />
-          </button>
-          <button onClick={() => go('kalender')} aria-label="Kalender" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg">
-            <CalendarDays size={18} />
-          </button>
-        </div>
-      </div>
-      <div className="mb-2 flex items-center justify-between">
+      <div className="mb-2 flex items-center justify-between gap-1">
         <button aria-label="Frühere Tage" onClick={() => turn(-1)} disabled={page <= -8} className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-raised disabled:opacity-30">
           <ChevronLeft size={17} />
         </button>
-        <button onClick={() => page !== 0 && turn(-page)} className={cn('text-[12.5px] font-medium', page === 0 ? 'text-muted' : 'text-accent')}>
-          {rangeLabel}
-          {page !== 0 && ' · zurück zu heute'}
+        <button onClick={() => page !== 0 && turn(-page)} className={cn('min-w-0 flex-1 truncate text-left text-[12.5px] font-medium', page === 0 ? 'text-muted' : 'text-accent', drag && 'text-accent')}>
+          {drag ? 'Auf den neuen Tag ziehen und loslassen' : rangeLabel}
+          {!drag && page !== 0 && ' · zurück zu heute'}
         </button>
         <button aria-label="Spätere Tage" onClick={() => turn(1)} disabled={page >= 3} className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-raised disabled:opacity-30">
           <ChevronRight size={17} />
+        </button>
+        <button onClick={() => openStart(true)} aria-label="Verfügbarkeit planen" className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg">
+          <SlidersHorizontal size={17} />
+        </button>
+        <button onClick={() => go('kalender')} aria-label="Kalender" className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg">
+          <CalendarDays size={17} />
         </button>
       </div>
       <div
@@ -285,7 +271,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
               aria-current={d === selected ? 'date' : undefined}
               aria-label={`${relDayLabel(d)}: ${STATUS_LABEL[look]}${look === 'rest' && away && a === 'yes' ? ', ohne Gym' : ''} – tippen zum Umschalten`}
               className={cn(
-                'relative flex flex-col items-center gap-2 rounded-full border pb-3 pt-3 transition active:scale-95',
+                'relative flex flex-col items-center gap-1.5 rounded-full border py-2 transition active:scale-95',
                 look === 'yes' || look === 'done'
                   ? 'border-rec-green/40 bg-rec-green/[0.08]'
                   : look === 'away'
@@ -359,23 +345,23 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
           );
         })}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[11px] text-muted">
-        <span className="flex items-center gap-1.5">
+      <div className="mt-2 flex items-center justify-between gap-x-2 whitespace-nowrap text-[10.5px] text-muted">
+        <span className="flex items-center gap-1">
           <span className="h-2 w-2 rounded-full bg-rec-green shadow-[0_0_6px_2px_rgb(var(--rec-green)/0.6)]" /> Zeit
         </span>
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-1">
           <span className="h-2 w-2 rounded-full bg-rec-yellow shadow-[0_0_6px_2px_rgb(var(--rec-yellow)/0.6)]" /> Vielleicht
         </span>
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-1">
           <House size={10} className="text-sky-300" strokeWidth={2.5} /> Ohne Gym
         </span>
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-1">
           <span className="h-2 w-2 rounded-full bg-rec-red shadow-[0_0_6px_2px_rgb(var(--rec-red)/0.6)]" /> Keine Zeit
         </span>
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-1">
           <Moon size={10} className="text-rest" fill="currentColor" /> Ruhetag
         </span>
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-1">
           <span className="h-2 w-2 rounded-full bg-line/20" /> offen
         </span>
       </div>

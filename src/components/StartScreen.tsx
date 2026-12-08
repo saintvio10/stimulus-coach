@@ -21,8 +21,8 @@ export const useStartScreen = create<{ open: boolean | null; set: (v: boolean) =
 /** Soll der Startbildschirm automatisch erscheinen? Erster Start oder noch nicht heute gefragt. */
 export function shouldAutoOpen(d: AppData): boolean {
   if (d.sessions.some((s) => s.status === 'active')) return false;
-  if (!d.settings.onboarded) return true;
-  return d.planOptions.askedOn !== dateKey();
+  // nur beim allerersten Start (Einrichtung) – danach öffnet die App direkt auf Home; Verfügbarkeit über die Wochenleiste
+  return !d.settings.onboarded;
 }
 
 const STATES: { v: Availability; label: string }[] = [
