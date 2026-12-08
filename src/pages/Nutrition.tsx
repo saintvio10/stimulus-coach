@@ -10,7 +10,7 @@ import { addDays, cn, dateKey, fmtDate, fmtNum, relDayLabel } from '../lib/utils
 import { ChartTooltip, axisProps } from './Progress';
 import { AiCostCard } from '../components/FoodAdd';
 import { DaySummary, MealList } from '../components/MealsView';
-import { burnedOn, dayTargets, sumEntries } from '../engine/meals';
+import { dayTargets, sumEntries } from '../engine/meals';
 
 export default function NutritionPage() {
   const s = useStore();
@@ -19,8 +19,7 @@ export default function NutritionPage() {
   const n = s.nutrition[day] ?? { entries: [], creatine: false };
   const t = s.settings.targets;
   const eaten = sumEntries(n.entries);
-  const burned = burnedOn(s.activities, day, s.profile.weight, dateKey());
-  const targets = dayTargets(t, s.profile.weight, burned);
+  const targets = dayTargets(t, s.profile.weight);
   const advice = calorieAdvice(s as unknown as AppData);
   const week = Array.from({ length: 14 }, (_, i) => addDays(dateKey(), -13 + i)).map((d) => {
     const x = s.nutrition[d];
@@ -62,7 +61,7 @@ export default function NutritionPage() {
         </Button>
       </div>
 
-      <DaySummary eaten={eaten} burned={burned} t={targets} />
+      <DaySummary eaten={eaten} t={targets} />
       <MealList day={day} targets={targets} />
 
       <Card className="grid grid-cols-2 gap-4">

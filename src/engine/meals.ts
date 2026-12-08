@@ -1,5 +1,5 @@
-import type { Activity, FoodEntry, MealId, MealSplitId, Settings } from '../lib/types';
-import { activityMinutes, type ActivityType } from './activities';
+import type { FoodEntry, MealId, MealSplitId, NutritionDay, Settings } from '../lib/types';
+import { addDays } from '../lib/utils';
 
 /**
  * Mahlzeiten: Tagesziele (kcal, Eiweiß, Fett, Kohlenhydrate) auf Frühstück, Mittag, Abend und Snacks verteilen.
@@ -44,8 +44,8 @@ export interface DayTargets {
 }
 
 /** Tagesziele: kcal = Mitte des Zielkorridors; Fett 27 % (mind. 0,8 g/kg); Kohlenhydrate = Rest */
-export function dayTargets(t: Settings['targets'], weight: number, extraKcal = 0): DayTargets {
-  const kcal = Math.round((t.kcalMin + t.kcalMax) / 2 + extraKcal);
+export function dayTargets(t: Settings['targets'], weight: number): DayTargets {
+  const kcal = Math.round((t.kcalMin + t.kcalMax) / 2);
   const protein = t.protein;
   const fat = Math.round(Math.max(0.8 * weight, (0.27 * kcal) / 9));
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
@@ -87,20 +87,28 @@ export function sumEntries(entries: FoodEntry[]) {
 }
 
 /**
- * Zusätzlich verbrannte kcal durch Aktivitäten (Ski, Wandern …) – MET-Werte aus dem Compendium of Physical Activities.
- * Netto über dem Ruheumsatz ((MET − 1) × kg × h), weil der Grundbedarf im Kalorienziel schon steckt.
- * Krafttraining zählt nicht extra: Es ist im Ziel enthalten (das Ziel stammt aus deinem tatsächlichen Gewichtsverlauf).
- * Skifahren mit ~30 % Liftzeit → effektiver MET niedriger als reine Abfahrt.
+ * Häufig gegessen: gleiche Einträge (Name) der letzten 60 Tage zählen; was zu dieser Mahlzeit gegessen wurde, zählt doppelt, was zu anderen Mahlzeiten gehört halb,
+ * zuletzt Gegessenes leicht bevorzugt. So steht der Riegel, den du fast jeden Nachmittag isst, bei den Snacks ganz vorn.
  */
-const MET: Record<ActivityType, number> = { ski: 4.3, walk: 3.5, hike: 6, run: 9, bike: 7, swim: 6.5, climb: 7, ball: 7, other: 4 };
-const INT_MET: Record<Activity['intensity'], number> = { light: 0.75, medium: 1, hard: 1.3 };
-
-export function activityKcal(a: Activity, weight: number): number {
-  const met = (MET[a.type as ActivityType] ?? MET.other) * (INT_MET[a.intensity] ?? 1);
-  return Math.round(Math.max(0, met - 1) * weight * (activityMinutes(a) / 60));
-}
-
-/** Verbrannt an einem Tag: nur absolvierte Aktivitäten (vorgemerkte zählen erst am Tag selbst) */
-export function burnedOn(activities: Activity[] | undefined, day: string, weight: number, today: string): number {
-  return (activities ?? []).filter((a) => a.date === day && (!a.planned || day === today)).reduce((s, a) => s + activityKcal(a, weight), 0);
+export function frequentFoods(nutrition: Record<string, NutritionDay>, meal: MealId | undefined, today: string, limit = 8): (Omit<FoodEntry, 'id' | 'meal'> & { count: number })[] {
+  const map = new Map<string, { e: FoodEntry; count: number; score: number; last: string }>();
+  for (let i = 0; i <= 60; i++) {
+    const day = addDays(today, -i);
+    for (const e of nutrition[day]?.entries ?? []) {
+      const k = e.name.trim().toLowerCase();
+      const w = (!meal || !e.meal ? 1 : e.meal === meal ? 2 : 0.5) * (1 - i / 120);
+      const cur = map.get(k);
+      if (cur) {
+        cur.count++;
+        cur.score += w;
+      } else map.set(k, { e, count: 1, score: w, last: day });
+    }
+  }
+  return [...map.values()]
+    .sort((a, b) => b.score - a.score || (a.last < b.last ? 1 : -1))
+    .slice(0, limit)
+    .map(({ e, count }) => {
+      const { id: _id, meal: _meal, ...rest } = e;
+      return { ...rest, count };
+    });
 }

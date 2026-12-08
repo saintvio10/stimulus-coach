@@ -1,12 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ArrowRight, Camera, Info, Plus, ScanBarcode, Search, Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
 import type { FoodEntry, MealId, MealSplitId } from '../lib/types';
-import { cn, fmtNum } from '../lib/utils';
+import { cn, dateKey, fmtNum } from '../lib/utils';
 import { Button, Card, Field, Input, Ring, Sheet } from './ui';
 import { BarcodeSheet, FoodSearchSheet, PhotoSheet } from './FoodAdd';
-import { MEALS, MEAL_SPLITS, dayTargets, groupByMeal, mealSplitOf, mealTargets, proteinPerMealMin, sumEntries, type DayTargets, type MealTarget } from '../engine/meals';
+import { MEALS, MEAL_SPLITS, frequentFoods, groupByMeal, mealByTime, mealSplitOf, mealTargets, proteinPerMealMin, sumEntries, type DayTargets, type MealTarget } from '../engine/meals';
 
 const QUICK: Omit<FoodEntry, 'id'>[] = [
   { name: 'Proteinshake (30 g Whey)', kcal: 120, protein: 24 },
@@ -19,7 +19,7 @@ const fmtK = (x: number) => fmtNum(Math.round(x), 0);
 
 /* ───────────────────────── Tagesübersicht: Bogen + Makros ───────────────────────── */
 
-export function DaySummary({ eaten, burned, t }: { eaten: ReturnType<typeof sumEntries>; burned: number; t: DayTargets }) {
+export function DaySummary({ eaten, t }: { eaten: ReturnType<typeof sumEntries>; t: DayTargets }) {
   const left = t.kcal - eaten.kcal;
   const v = Math.max(0, Math.min(1, eaten.kcal / Math.max(1, t.kcal)));
   // Bogen über 240° (unten offen)
@@ -51,7 +51,7 @@ export function DaySummary({ eaten, burned, t }: { eaten: ReturnType<typeof sumE
             <div className="mt-1 text-[13px] text-muted">{over ? 'zu viel' : 'Übrig'}</div>
           </div>
         </div>
-        <Stat value={fmtK(burned)} label="Verbrannt" hint="Zusätzlich durch Aktivitäten wie Ski oder Wandern – wird zum Ziel addiert. Krafttraining steckt schon im Ziel." />
+        <Stat value={fmtK(t.kcal)} label="Ziel" />
       </div>
       <div className="mt-1 grid grid-cols-3 gap-4">
         <Macro label="Kohlenhydrate" value={eaten.carbs} goal={t.carbs} />
@@ -103,6 +103,9 @@ export function MealList({ day, targets }: { day: string; targets: DayTargets })
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
   const meal = open && 'meal' in open && open.meal !== 'other' ? open.meal : undefined;
+  // Mahlzeit nach Uhrzeit; fällt sie in der gewählten Aufteilung weg (z. B. kein Frühstück), dann Snack
+  const byTime = mealByTime();
+  const autoMeal: MealId = mt.find((x) => x.id === byTime)!.kcal > 0 ? byTime : 'snack';
   const rows = MEALS.filter((m) => mt.find((x) => x.id === m.id)!.kcal > 0 || groups[m.id].length);
   return (
     <>
@@ -112,6 +115,10 @@ export function MealList({ day, targets }: { day: string; targets: DayTargets })
           {MEAL_SPLITS[split].label} <Info size={13} className="-mt-0.5 inline" />
         </button>
       </div>
+      <Button variant="primary" size="lg" className="w-full" onClick={() => setOpen({ kind: 'add', meal: autoMeal })} data-testid="add-now">
+        <Plus size={18} strokeWidth={2.6} /> Essen eintragen
+        <span className="font-normal opacity-70">· {mealLabel(autoMeal)}</span>
+      </Button>
       <Card className="overflow-hidden p-0" data-testid="meal-list">
         <ul className="divide-y divide-line/[0.08]">
           {rows.map((m) => {
@@ -163,7 +170,7 @@ export function MealList({ day, targets }: { day: string; targets: DayTargets })
         </ul>
       </Card>
 
-      {open?.kind === 'add' && open.meal !== 'other' && <MealAddSheet day={day} meal={open.meal} onClose={close} onPick={(kind) => setOpen({ kind, meal: open.meal })} />}
+      {open?.kind === 'add' && open.meal !== 'other' && <MealAddSheet day={day} initial={open.meal} onClose={close} onPick={(kind, m) => setOpen({ kind, meal: m })} />}
       {open?.kind === 'detail' && <MealDetailSheet day={day} meal={open.meal} target={open.meal === 'other' ? undefined : mt.find((x) => x.id === open.meal)} onClose={close} onAdd={() => open.meal !== 'other' && setOpen({ kind: 'add', meal: open.meal })} />}
       <PhotoSheet open={open?.kind === 'photo'} onClose={close} day={day} meal={meal} />
       {open?.kind === 'barcode' && <BarcodeSheet open onClose={close} day={day} meal={meal} />}
@@ -175,48 +182,63 @@ export function MealList({ day, targets }: { day: string; targets: DayTargets })
 
 const mealLabel = (m: MealId | 'other') => (m === 'other' ? 'Ohne Mahlzeit' : MEALS.find((x) => x.id === m)!.label);
 
-function MealAddSheet({ day, meal, onClose, onPick }: { day: string; meal: MealId; onClose: () => void; onPick: (k: 'photo' | 'barcode' | 'search') => void }) {
+function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial: MealId; onClose: () => void; onPick: (k: 'photo' | 'barcode' | 'search', meal: MealId) => void }) {
   const s = useStore();
   const toast = useToast((t) => t.show);
+  const [meal, setMeal] = useState<MealId>(initial);
   const [form, setForm] = useState({ name: '', kcal: '', protein: '' });
-  const recent = useMemo(() => {
-    // zuletzt zu dieser Mahlzeit gegessen zuerst, dann allgemein
-    const seen = new Map<string, FoodEntry>();
-    const days = Object.keys(s.nutrition).sort().reverse();
-    for (const pass of [true, false]) for (const d of days) for (const e of s.nutrition[d].entries) if ((!pass || e.meal === meal) && !seen.has(e.name)) seen.set(e.name, e);
-    return [...seen.values()].slice(0, 8).map(({ id: _id, meal: _meal, ...rest }) => rest);
-  }, [s.nutrition, meal]);
+  const freq = frequentFoods(s.nutrition, meal, dateKey());
+  const list = freq.length >= 4 ? freq : [...freq, ...QUICK.filter((q) => !freq.some((f) => f.name === q.name)).map((q) => ({ ...q, count: 0 }))].slice(0, 6);
   const add = (e: Omit<FoodEntry, 'id'>) => {
     s.addFood(day, { ...e, meal });
     toast(`${e.name} → ${mealLabel(meal)}`);
   };
   return (
-    <Sheet open onClose={onClose} title={`${mealLabel(meal)} hinzufügen`}>
+    <Sheet open onClose={onClose} title="Essen eintragen">
       <div className="flex flex-col gap-4" data-testid="meal-add">
+        <div className="grid grid-cols-4 gap-1 rounded-full bg-raised p-1" role="radiogroup" aria-label="Mahlzeit">
+          {MEALS.map((m) => (
+            <button
+              key={m.id}
+              role="radio"
+              aria-checked={meal === m.id}
+              onClick={() => setMeal(m.id)}
+              className={cn('h-9 rounded-full text-[12.5px] font-medium transition', meal === m.id ? 'bg-fg text-bg' : 'text-muted')}
+            >
+              {m.id === 'breakfast' ? 'Frühstück' : m.id === 'lunch' ? 'Mittag' : m.id === 'dinner' ? 'Abend' : 'Snack'}
+            </button>
+          ))}
+        </div>
         <div className="grid grid-cols-3 gap-2">
-          <Button variant="secondary" size="lg" onClick={() => onPick('photo')}>
-            <Camera size={17} /> Foto
+          <Button variant="secondary" size="lg" className="px-2" onClick={() => onPick('photo', meal)}>
+            <Camera size={17} className="shrink-0" /> Foto
           </Button>
-          <Button variant="secondary" size="lg" onClick={() => onPick('barcode')}>
-            <ScanBarcode size={17} /> Barcode
+          <Button variant="secondary" size="lg" className="px-2" onClick={() => onPick('barcode', meal)}>
+            <ScanBarcode size={17} className="shrink-0" /> Barcode
           </Button>
-          <Button variant="secondary" size="lg" onClick={() => onPick('search')}>
-            <Search size={17} /> Suchen
+          <Button variant="secondary" size="lg" className="px-2" onClick={() => onPick('search', meal)}>
+            <Search size={17} className="shrink-0" /> Suchen
           </Button>
         </div>
         <div>
-          <div className="label mb-1.5">Schnell</div>
-          <div className="flex flex-wrap gap-1.5">
-            {[...recent, ...QUICK.filter((q) => !recent.some((r) => r.name === q.name))].slice(0, 10).map((q) => (
-              <button
-                key={q.name}
-                onClick={() => add(q)}
-                className="rounded-full border border-line/10 px-3 py-1.5 text-left text-[12.5px] text-muted hover:text-fg"
-              >
-                + {q.name} <span className="tnum opacity-60">{q.kcal}</span>
-              </button>
+          <div className="label mb-1">{freq.length ? 'Häufig gegessen' : 'Vorschläge'}</div>
+          <ul className="flex flex-col divide-y divide-line/[0.06]" data-testid="frequent">
+            {list.map((q) => (
+              <li key={q.name}>
+                <button onClick={() => add(Object.fromEntries(Object.entries(q).filter(([k]) => k !== 'count')) as Omit<FoodEntry, 'id'>)} className="flex w-full items-center gap-3 py-2.5 text-left">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[14px]">{q.name}</div>
+                    <div className="tnum text-[12px] text-muted">
+                      {q.kcal} kcal · {fmtNum(q.protein)} g Eiweiß{q.count > 1 ? ` · ${q.count}× gegessen` : ''}
+                    </div>
+                  </div>
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-raised">
+                    <Plus size={16} />
+                  </span>
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
         <form
           className="grid grid-cols-[1fr_4.5rem_4.5rem_auto] items-end gap-2"
@@ -374,4 +396,3 @@ function SplitSheet({ targets, onClose }: { targets: DayTargets; onClose: () => 
   );
 }
 
-export { dayTargets };

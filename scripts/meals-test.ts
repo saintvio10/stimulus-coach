@@ -1,6 +1,6 @@
 // Mahlzeiten: Tagesziele, Aufteilung, Eiweiß pro Mahlzeit, Zuordnung, Aktivitätsverbrauch
-import { MEAL_SPLITS, activityKcal, burnedOn, dayTargets, groupByMeal, mealByTime, mealTargets, proteinPerMealMin, sumEntries } from '../src/engine/meals';
-import type { Activity, FoodEntry, MealSplitId } from '../src/lib/types';
+import { MEAL_SPLITS, dayTargets, frequentFoods, groupByMeal, mealByTime, mealTargets, proteinPerMealMin, sumEntries } from '../src/engine/meals';
+import type { FoodEntry, MealSplitId, NutritionDay } from '../src/lib/types';
 
 let fails = 0;
 const ok = (c: boolean, m: string) => {
@@ -38,13 +38,16 @@ ok(g.breakfast.length === 2 && g.other.length === 1 && g.dinner.length === 1 && 
 const sum = sumEntries(g.breakfast);
 ok(sum.kcal === 500 && sum.protein === 35 && sum.carbs === 50 && sum.fat === 10, 'Summe je Mahlzeit inkl. fehlender KH/Fett-Werte');
 
-const ski: Activity = { id: 'a', date: '2026-12-17', type: 'ski', minutes: 300, intensity: 'medium' };
-const k = activityKcal(ski, 80);
-ok(k > 1000 && k < 1600, `5 h Ski (80 kg) ≈ ${k} kcal zusätzlich`);
-ok(burnedOn([ski], '2026-12-17', 80, '2026-12-18') === k, 'absolvierter Skitag zählt');
-ok(burnedOn([{ ...ski, planned: true }], '2026-12-17', 80, '2026-12-10') === 0, 'vorgemerkter Skitag zählt vorher noch nicht');
-ok(burnedOn([{ ...ski, planned: true }], '2026-12-17', 80, '2026-12-17') === k, 'vorgemerkter Skitag zählt am Tag selbst');
-ok(dayTargets(targets, 80, k).kcal === 3000 + k, `Skitag: Ziel steigt auf ${dayTargets(targets, 80, k).kcal} kcal`);
+// Häufig gegessen: der Riegel, der fast täglich als Snack kommt, steht bei den Snacks vorn
+const nut: Record<string, NutritionDay> = {};
+const day = (i: number) => `2026-12-${String(8 - i).padStart(2, '0')}`;
+for (let i = 0; i < 7; i++) nut[day(i)] = { creatine: false, entries: [{ id: `r${i}`, name: 'ESN Designer Bar (ESN) · 45 g', kcal: 180, protein: 14, meal: 'snack' }, { id: `h${i}`, name: 'Haferflocken mit Milch', kcal: 450, protein: 18, meal: 'breakfast' }] };
+nut[day(1)].entries.push({ id: 'x', name: 'Pizza', kcal: 900, protein: 35, meal: 'dinner' });
+const fs = frequentFoods(nut, 'snack', day(0));
+ok(fs[0].name.startsWith('ESN') && fs[0].count === 7 && fs[0].kcal === 180, `Snacks: zuerst ${fs[0].name} (${fs[0].count}×)`);
+const fb = frequentFoods(nut, 'breakfast', day(0));
+ok(fb[0].name === 'Haferflocken mit Milch' && fb.length === 3 && fb[2].name === 'Pizza', `Frühstück: zuerst ${fb[0].name}, seltenes zuletzt`);
+ok(!('id' in fs[0]) && !('meal' in fs[0]), 'Vorschlag ohne alte ID/Mahlzeit – wird als neuer Eintrag gespeichert');
 
 console.log(fails ? `\n${fails} Fehler` : '\nalle ok');
 if (fails) (globalThis as { process?: { exit: (n: number) => void } }).process?.exit(1);
