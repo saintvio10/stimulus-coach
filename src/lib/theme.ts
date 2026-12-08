@@ -13,7 +13,7 @@ export function applyTheme(pref: ThemePref) {
   const root = document.documentElement;
   if (eff === 'light') root.dataset.theme = 'light';
   else delete root.dataset.theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', eff === 'light' ? '#f2f2f7' : '#09090b');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', eff === 'light' ? '#f2f2f7' : '#000000');
   document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', eff === 'light' ? 'default' : 'black-translucent');
   try {
     localStorage.setItem(KEY, pref);

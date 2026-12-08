@@ -6,7 +6,7 @@
    .theme-dark erzwingt das dunkle Thema für immersive Vollbild-Ansichten (Fokus, Abschluss, Rückblick). */
 :root,
 .theme-dark {
-  --bg: 9 9 11;
+  --bg: 0 0 0;
   --surface: 19 19 22;
   --raised: 28 28 32;
   --line: 255 255 255;
