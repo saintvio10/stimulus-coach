@@ -13,6 +13,7 @@ import { Button, Chip, Field, Input, Sheet } from './ui';
 import { ChartTooltip, axisProps } from '../pages/Progress';
 import { HomeWorkoutSheet } from './HomeWorkout';
 import { QuickAvailability } from './Coach';
+import { TripSheet } from './Plans';
 
 /** Aktivität außerhalb des Studios eintragen (Ski, Spazieren …) */
 export function ActivitySheet({ open, onClose, date: initialDate }: { open: boolean; onClose: () => void; date?: string }) {
@@ -36,7 +37,7 @@ export function ActivitySheet({ open, onClose, date: initialDate }: { open: bool
     <Sheet
       open={open}
       onClose={onClose}
-      title="Aktivität eintragen"
+      title={date > dateKey() ? 'Sporttermin planen' : 'Aktivität eintragen'}
       footer={
         <Button
           variant="primary"
@@ -44,8 +45,9 @@ export function ActivitySheet({ open, onClose, date: initialDate }: { open: bool
           className="w-full"
           onClick={() => {
             if (!draft.minutes && !draft.steps && !draft.km) return toast('Bitte Dauer, Schritte oder km angeben');
-            s.addActivity({ date, type, minutes: draft.minutes, steps: draft.steps, km: draft.km, intensity });
-            toast(`${t.label} gespeichert – Regeneration & Plan aktualisiert`);
+            const planned = date > dateKey();
+            s.addActivity({ date, type, minutes: draft.minutes, steps: draft.steps, km: draft.km, intensity, ...(planned ? { planned: true } : {}) });
+            toast(planned ? `${t.label} geplant – der Plan schont die betroffenen Muskeln davor` : `${t.label} gespeichert – Regeneration & Plan aktualisiert`);
             setMinutes('');
             setSteps('');
             setKm('');
@@ -84,7 +86,19 @@ export function ActivitySheet({ open, onClose, date: initialDate }: { open: bool
                 {relDayLabel(d).split(',')[0]}
               </Chip>
             ))}
+            <input
+              type="date"
+              aria-label="Anderes Datum"
+              value={date}
+              onChange={(e) => e.target.value && setDate(e.target.value)}
+              className="h-8 rounded-full border border-line/10 bg-raised px-3 text-[13px] text-fg"
+            />
           </div>
+          {date > dateKey() && (
+            <p className="mt-2 rounded-xl bg-accent/10 px-3 py-2 text-[12px]" data-testid="act-planned-note">
+              Geplant: zählt für die Planung (z. B. am Vortag weniger Beine), aber nicht als absolviert. Nach dem Termin fragt die App kurz, ob er stattgefunden hat.
+            </p>
+          )}
         </div>
         <div className="grid grid-cols-3 gap-2">
           <Field label="Dauer (min)">
@@ -374,6 +388,7 @@ export function AddMenu() {
   const [home, setHome] = useState(false);
   const [wt, setWt] = useState(false);
   const [more, setMore] = useState(false);
+  const [trip, setTrip] = useState(false);
   const today = dateKey();
   const recent = (s.activities ?? []).filter((a) => a.date >= addDays(today, -6)).slice().reverse();
   const item = (icon: React.ReactNode, title: string, sub: string, run: () => void) => (
@@ -398,7 +413,8 @@ export function AddMenu() {
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Hinzufügen">
         <div className="flex flex-col gap-2">
-          {item('⛷️', 'Aktivität eintragen', 'Ski, Spazieren, Wandern … – auch für morgen', () => setAct(true))}
+          {item('⛷️', 'Aktivität eintragen', 'Ski, Spazieren, Wandern … – auch vorausplanen', () => setAct(true))}
+          {item('✈️', 'Reise planen', 'Zeitraum mit Studio, Kurzhanteln oder ohne Geräte', () => setTrip(true))}
           {item('🏠', 'Training ohne Gym', 'Körpergewicht, Hantel & Flaschen', () => setHome(true))}
           {item('⚖️', 'Gewicht eintragen', 'Schieberegler ab deinem letzten Gewicht', () => setWt(true))}
           {item('🗓️', 'Zeit & Verfügbarkeit', 'Heute/Morgen Zeit, nur 1× diese Woche …', () => setMore(true))}
@@ -410,7 +426,7 @@ export function AddMenu() {
                   <li key={a.id} className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2 text-[12.5px]">
                     <span className="min-w-0 flex-1 truncate">
                       <span className="text-muted">{relDayLabel(a.date).split(',')[0]}: </span>
-                      {activityLabel(a)} <span className="text-muted">· {INTENSITY[a.intensity].label}</span>
+                      {activityLabel(a)} <span className="text-muted">· {INTENSITY[a.intensity].label}{a.planned ? ' · geplant' : ''}</span>
                     </span>
                     <button aria-label="Aktivität löschen" onClick={() => s.removeActivity(a.id)} className="grid h-7 w-7 place-items-center rounded-full text-muted hover:text-fg">
                       <Trash2 size={13} />
@@ -423,6 +439,7 @@ export function AddMenu() {
         </div>
       </Sheet>
       <ActivitySheet open={act} onClose={() => setAct(false)} />
+      {trip && <TripSheet open onClose={() => setTrip(false)} />}
       <HomeWorkoutSheet open={home} onClose={() => setHome(false)} />
       <WeightSheet open={wt} onClose={() => setWt(false)} />
       <Sheet open={more} onClose={() => setMore(false)} title="Zeit & Verfügbarkeit">

@@ -188,7 +188,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
     }
     haptic(pr ? [20, 30, 20] : 14);
     s.setWeightFrom(session.id, se.uid, cur.id, w);
-    s.updateSet(session.id, se.uid, cur.id, { done: true, weight: w, reps: effReps, ...(uni ? { repsL: reps, repsR } : {}), rir: doneRir, rirSet: rirTouched, failure: fail });
+    s.updateSet(session.id, se.uid, cur.id, { done: true, weight: w, reps: effReps, ...(uni ? { repsL: reps, repsR, sides: ex.linkSides === false ? ('split' as const) : ('linked' as const) } : {}), rir: doneRir, rirSet: rirTouched, failure: fail });
     const last = setIndex === se.sets.length - 1;
     // Pause: nur aktiv gewähltes Versagen verlängert (die Vorauswahl ist keine Angabe)
     const rest = restAfterSet(se, effReps, rirTouched ? doneRir : se.targetRir, rirTouched && fail, { compound: ex.compound, weight: w });

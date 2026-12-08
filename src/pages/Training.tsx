@@ -55,6 +55,7 @@ import { BodyMap, targetFills } from '../components/BodyMap';
 import { MUSCLE, MUSCLES } from '../lib/muscles';
 import { cn, dateKey, fmtClock, fmtNum, fmtShortDay, nextWeight, prevWeight, fmtMin, addDays, loadHint } from '../lib/utils';
 import { unlockAudio } from '../components/RestTimer';
+import { sideMeasured } from '../engine/sides';
 
 export default function Training() {
   const active = useStore((s) => s.sessions.find((x) => x.status === 'active'));
@@ -417,7 +418,7 @@ function ExerciseCard({
       rir: doneRir,
       failure: doneFailure,
       rirSet: st.rirSet ?? false,
-      ...(uni ? { repsL: repL ?? advice.repTarget, repsR: repR ?? advice.repTarget } : {}),
+      ...(uni ? { repsL: repL ?? advice.repTarget, repsR: repR ?? advice.repTarget, sides: ex.linkSides === false ? ('split' as const) : ('linked' as const) } : {}),
     });
     const isLast = idx === se.sets.length - 1;
     // Supersatz: kurzer Wechsel zur Partnerübung, sonst volle Pause
@@ -709,8 +710,8 @@ function ExerciseCard({
                           // verknüpft: beide Seiten gleich; getrennt: nur diese Seite (für die Progression zählt die schwächere)
                           const set = (v: number | null) =>
                             linked
-                              ? s.updateSet(session.id, se.uid, st.id, { repsL: v, repsR: v, reps: v })
-                              : s.updateSet(session.id, se.uid, st.id, { [key]: v, [otherKey]: other, reps: v == null ? other : other == null ? v : Math.min(v, other) });
+                              ? s.updateSet(session.id, se.uid, st.id, { repsL: v, repsR: v, reps: v, sides: 'linked' })
+                              : s.updateSet(session.id, se.uid, st.id, { [key]: v, [otherKey]: other, reps: v == null ? other : other == null ? v : Math.min(v, other), sides: 'split' });
                           return (
                             <div key={side} className="relative min-w-0">
                               <span className="pointer-events-none absolute -left-1 -top-1 z-10 grid h-4 w-4 place-items-center rounded-full bg-accent text-[9px] font-bold text-white">{side}</span>
@@ -798,7 +799,7 @@ function ExerciseCard({
                     <div className="tnum pl-[2.25rem] text-[11.5px] text-muted">
                       {prIds.has(st.id) && <span className="gold-text mr-1.5 font-semibold">🏆 Rekord</span>}
                       {(st.reps ?? 0) >= se.repMax && <span className="mr-1.5 font-semibold text-rec-green">✓ oberes Ende</span>}
-                      {ex.unilateral && st.repsL != null && st.repsR != null && `Links ${st.repsL} · Rechts ${st.repsR} · `}
+                      {ex.unilateral && sideMeasured(st) && `Links ${st.repsL} · Rechts ${st.repsR} · `}
                       <span className={cn(st.rir != null && st.rir <= se.targetRir + 1 && 'font-semibold text-rec-green')}>RIR {st.rir ?? '–'}</span>
                       {st.failure && ' · Muskelversagen'}
                     </div>

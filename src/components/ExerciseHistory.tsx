@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import type { Exercise, Session } from '../lib/types';
 import { cn, e1rm, fmtNum, fmtShortDay } from '../lib/utils';
 import { ScrubChart } from './ScrubChart';
+import { SideBalance } from './SideBalance';
 
 /** Verlauf einer Übung: letzte Einheiten mit allen Sätzen, RIR, e1RM und Vergleichbarkeits-Hinweisen */
 export function ExerciseHistory({ ex, sessions, excludeSessionId }: { ex: Exercise; sessions: Session[]; excludeSessionId?: string }) {
@@ -74,7 +75,12 @@ export function ExerciseHistory({ ex, sessions, excludeSessionId }: { ex: Exerci
               </div>
             );
           })}
-          <p className="text-[11px] text-muted">e1RM = geschätzte Maximalkraft aus Gewicht, Wdh. und RIR – macht Einheiten mit unterschiedlichen Gewichten vergleichbar. Stagnation erkennt die App erst über mindestens 3 Einheiten, nie aus einer einzelnen schwächeren.</p>
+          {ex.unilateral && (
+            <div className="mt-1 border-t border-line/[0.06] pt-2.5">
+              <SideBalance ex={ex} sessions={sessions} compact />
+            </div>
+          )}
+          <p className="text-[11px] text-muted">e1RM = geschätzte Maximalkraft aus Gewicht und geschafften Wdh. (bei einseitigen Übungen die schwächere Seite) – macht Einheiten mit unterschiedlichen Gewichten vergleichbar. Stagnation erkennt die App erst über mindestens 3 Einheiten, nie aus einer einzelnen schwächeren.</p>
         </div>
       )}
     </div>

@@ -392,7 +392,8 @@ export function overallStats(data: AppData, days: number | null, today = dateKey
   const weeks = Math.max(1, spanDays / 7);
   const musc = new Map<MuscleId, number>();
   for (const st of stats) for (const m of st.muscles) musc.set(m.muscle, (musc.get(m.muscle) ?? 0) + m.sets);
-  const acts = (data.activities ?? []).filter((a) => a.date >= from);
+  // nur absolvierte Aktivitäten (geplante zählen erst nach Bestätigung)
+  const acts = (data.activities ?? []).filter((a) => !a.planned && a.date >= from);
   return {
     sessions: ss.length,
     hours: stats.reduce((a, x) => a + x.durationMin, 0) / 60,
@@ -487,7 +488,7 @@ export function weekReview(data: AppData, start: string, targetOf: (m: MuscleId)
   const gaps = st.filter((x) => x.avgGapSec != null);
   const muscles = MUSCLES.filter((m) => !m.indirectOnly).map((m) => ({ muscle: m.id, sets: cur.m.get(m.id) ?? 0, target: targetOf(m.id), prev: prev.m.get(m.id) ?? 0 }));
   const reached = muscles.filter((m) => m.sets >= m.target * 0.9).length;
-  const acts = (data.activities ?? []).filter((a) => a.date >= start && a.date <= end);
+  const acts = (data.activities ?? []).filter((a) => !a.planned && a.date >= start && a.date <= end);
   const wAvg = (from: string, to: string) => {
     const w = data.body.filter((b) => b.weight && b.date >= from && b.date <= to).map((b) => b.weight!);
     return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null;

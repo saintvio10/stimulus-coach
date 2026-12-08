@@ -9,6 +9,7 @@ import { RANGE_DAYS, doneSessions, exerciseSeries, inRange, personalRecords, wee
 import type { AppData } from '../lib/types';
 import { dateKey, fmtDate, fmtNum, fmtShortDay } from '../lib/utils';
 import { WeightChart, useWeightSeries } from '../components/Extras';
+import { SideBalance } from '../components/SideBalance';
 
 export const axisProps = {
   tick: { fill: 'rgb(var(--muted))', fontSize: 11 },
@@ -129,6 +130,11 @@ export default function ProgressPage() {
           </div>
         ) : (
           <Empty title="Noch keine Daten im Zeitraum" text="Absolvierte Sätze erscheinen hier automatisch. Wähle ggf. einen längeren Zeitraum." />
+        )}
+        {ex?.unilateral && (
+          <div className="mt-4">
+            <SideBalance ex={ex} sessions={done} />
+          </div>
         )}
       </Card>
 

@@ -109,6 +109,8 @@ export interface SetLog {
   doneAt?: number;
   /** letzte Änderung (Abhaken oder nachträgliche Korrektur) – entscheidet beim Import, welcher Stand neuer ist */
   editedAt?: number;
+  /** einseitige Übung: Seiten getrennt gemessen ('split') oder gemeinsam eingetragen ('linked'); fehlt bei älteren Sätzen */
+  sides?: 'linked' | 'split';
 }
 
 export type AdviceType = 'new' | 'increase' | 'extend' | 'hold' | 'decrease' | 'deload';
@@ -275,6 +277,20 @@ export interface Activity {
   km?: number;
   intensity: 'light' | 'medium' | 'hard';
   note?: string;
+  /** vorausgeplant (z. B. Skitag nächste Woche) – zählt für die Planung, aber erst nach Bestätigung als absolviert */
+  planned?: boolean;
+}
+
+/** Trainingsmöglichkeit unterwegs */
+export type TripGear = 'gym' | 'otherGym' | 'dumbbells' | 'none';
+
+/** Reise als Zeitraum – beeinflusst, welche Übungen an diesen Tagen geplant werden (nicht die Verfügbarkeit) */
+export interface Trip {
+  id: string;
+  name: string;
+  from: string;
+  to: string;
+  gear: TripGear;
 }
 
 export interface FoodEntry {
@@ -390,6 +406,8 @@ export interface AppData {
   updatedAt: number;
   /** Stand vor dem Laden der Beispieldaten – „Beispieldaten entfernen“ stellt ihn wieder her */
   demoBackup?: { timeFactor?: number; timeSamples?: number; volumeAdjust?: AppData['volumeAdjust']; nutritionDays: string[] };
+  /** Reisen (Zeiträume mit anderer Trainingsmöglichkeit) */
+  trips?: Trip[];
 }
 
 export interface VolumeAdjust {

@@ -1,6 +1,7 @@
 import type { Activity, AppData, MuscleId } from '../lib/types';
 import { HOUR, dateKey, parseKey } from '../lib/utils';
 import { eventsFromSessions, type StimulusEvent } from './fatigue';
+import { activityCounts } from './trips';
 
 export type ActivityType = 'ski' | 'walk' | 'hike' | 'run' | 'bike' | 'swim' | 'climb' | 'ball' | 'other';
 
@@ -50,6 +51,8 @@ export function activityEvents(activities: Activity[], now = Date.now()): Stimul
   const out: StimulusEvent[] = [];
   const today = dateKey(now);
   for (const a of activities ?? []) {
+    // geplante Termine nur, solange sie noch bevorstehen (unbestätigt Vergangenes hat evtl. nicht stattgefunden)
+    if (!activityCounts(a, today)) continue;
     // Standard 15 Uhr; heute eingetragen = schon passiert (zählt sofort, auch morgens)
     const t = a.date === today ? Math.min(parseKey(a.date).getTime() + 15 * HOUR, now - 60_000) : parseKey(a.date).getTime() + 15 * HOUR;
     for (const [m, f] of Object.entries(activityMuscles(a)) as [MuscleId, number][]) {

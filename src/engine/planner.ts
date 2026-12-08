@@ -1,11 +1,13 @@
 import { JOINT_LABEL, painConflict } from './joints';
 import { REGION_LABEL } from '../data/exercises';
 import { MUSCLE, MUSCLE_IDS, priorityWeight, weeklyTarget, GROUP_LABEL, frequencyFactor, isTopPriority, prioText, allEqualPriority, topGroupsLabel, sessionCapOf } from '../lib/muscles';
+import type { TripGear } from '../lib/types';
 import type { AppData, Exercise, HomeFocusValue, MuscleId, ProgressionAdvice, Session } from '../lib/types';
 import { focusLabel, focusMuscles } from './homeFocus';
 import { DAY, HOUR, addDays, clamp, dateKey, diffDays, endOfWeek, fmtDate, fmtNum, parseKey, relDayLabel, startOfWeek, weekdayOf, minutesFor, fmtMin, homeFeasible } from '../lib/utils';
 import { computeAllStates, eventsFromSessions, F_GREEN, type MuscleState, type StimulusEvent, recoveryInfo } from './fatigue';
 import { ACTIVITY_TYPES, activityLoad, activityMuscles, allEvents } from './activities';
+import { activityCounts, tripHomeMode, tripOn, tripRange } from './trips';
 import { adviseExercise, exposures, bestE1rm, maxedOut } from './progression';
 import { readinessAdjust, readinessScore } from './readiness';
 import { recentHard } from './srpe';
@@ -134,6 +136,8 @@ export interface PlannedSession {
   rest: boolean;
   /** Training ohne Gym (unterwegs) */
   home?: HomeMode;
+  /** Reise an diesem Tag (Name + Trainingsmöglichkeit) */
+  trip?: { id: string; name: string; gear: TripGear };
   /** Grundabdeckung bei seltenem Termin: was nicht hineinpasst bzw. warum (für Vorschau und Tests) */
   coverageNote?: string;
   /** Grundabdeckung: abgedeckte bzw. fehlende Bewegungsgruppen */
@@ -150,7 +154,7 @@ export interface Plan {
   restDays: {
     date: string;
     reason: string;
-    kind?: 'cap' | 'consecutive' | 'spacing';
+    kind?: 'cap' | 'consecutive' | 'spacing' | 'sport';
     because?: 'today' | 'preferred';
     /** kein verfügbarer Tag im Planungsfenster ist mit deinen Limits vereinbar – ein anderer Tag kann nicht nachrücken */
     noAlternative?: boolean;
@@ -263,6 +267,13 @@ export function buildSession(o: BuildOpts): PlannedSession {
   const carry: Partial<Record<MuscleId, number>> = {};
   for (const e of o.events) if (e.t > windowStart && e.t <= at) carry[e.muscle] = (carry[e.muscle] ?? 0) + e.sets;
   const scores = scoreMuscles(states, tpl.mask, data, at, o.sessionsPerWeek, carry);
+  // Sporttermin am Folgetag (z. B. Skifahren): stark beanspruchte Muskeln heute schonen, damit sie frisch sind
+  const nextDay = addDays(o.date, 1);
+  const upcoming = (data.activities ?? []).filter((a) => a.date === nextDay && activityCounts(a, o.today ?? dateKey()));
+  const preLoad: Partial<Record<MuscleId, number>> = {};
+  for (const a of upcoming) for (const [m, v] of Object.entries(activityMuscles(a)) as [MuscleId, number][]) preLoad[m] = (preLoad[m] ?? 0) + v;
+  const spared = (Object.entries(preLoad) as [MuscleId, number][]).filter(([m, v]) => v >= 1 && scores[m] && !MUSCLE[m].indirectOnly).map(([m]) => m);
+  for (const m of spared) scores[m] = { ...scores[m]!, score: scores[m]!.score * 0.3 };
   const readiness = isToday ? readinessScore(data.checkIns[o.date]) : null;
   const radj0 = readinessAdjust(readiness);
   // „Wie war's?“: letzte Einheit als sehr hart bewertet (≤ 48 h) → heute ca. 10 % weniger Volumen (sofern nicht schon mehr reduziert)
@@ -564,6 +575,10 @@ export function buildSession(o: BuildOpts): PlannedSession {
 
   // Progression & Feinjustierung
   const reasonsPre: string[] = [];
+  if (spared.length)
+    reasonsPre.push(
+      `Morgen ${upcoming.map((x) => `${ACTIVITY_TYPES[x.type as keyof typeof ACTIVITY_TYPES]?.label ?? x.type}${x.planned ? ' (geplant)' : ''}`).join(', ')}: ${spared.map((m) => MUSCLE[m].short).join(', ')} heute bewusst wenig, damit sie dafür frisch sind.`,
+    );
   const planned: PlannedExercise[] = items.map((it) => {
     const st = states[it.ex.primary];
     const tgt = scores[it.ex.primary].target;
@@ -741,7 +756,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
     } else if (o.focusMuscles && !o.focusMuscles.includes(m)) {
       reason = 'Heute nicht gewählt (Schwerpunkt beim Training ohne Gym) – wird an den nächsten Tagen eingeplant.';
     } else if (sc.rec < 0.35) {
-      const act = (data.activities ?? []).filter((a) => at - parseKey(a.date).getTime() < 48 * HOUR && at >= parseKey(a.date).getTime() && (activityMuscles(a)[m] ?? 0) >= 0.5);
+      const act = (data.activities ?? []).filter((a) => activityCounts(a, o.today ?? dateKey()) && at - parseKey(a.date).getTime() < 48 * HOUR && at >= parseKey(a.date).getTime() && (activityMuscles(a)[m] ?? 0) >= 0.5);
       reason = `Noch ermüdet (${recoveryInfo(st, at).label}, Modellschätzung${act.length ? `, u. a. durch ${act.map((a) => ACTIVITY_TYPES[a.type as keyof typeof ACTIVITY_TYPES]?.label ?? a.type).join(', ')}` : st.lastAny ? `, letzter Reiz vor ${Math.round((at - st.lastAny) / HOUR)} h` : ''}) – voraussichtlich bereit ${relDayLabel(dateKey(st.readyAt))}.`;
     } else if ((tpl.mask[m] ?? 0) === 0) {
       reason = `Nicht Teil von „${tpl.label}“${nextLabel ? ` – nächste Gelegenheit: ${nextLabel}` : ''}.`;
@@ -978,15 +993,20 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
   const { uncertain, weekCap } = data.planOptions;
   const lastDone = doneSessions.map((s) => s.date).sort().pop();
 
+  // Tage mit großem Sporttermin (z. B. Skitag, auch geplant): kein zusätzliches Studio-Training an diesem Tag
+  const sportDays = new Map<string, string>();
+  for (const a of data.activities ?? [])
+    if (a.date >= today && activityCounts(a, today) && activityLoad(a) >= 4)
+      sportDays.set(a.date, `${ACTIVITY_TYPES[a.type as keyof typeof ACTIVITY_TYPES]?.label ?? 'Sport'}${a.planned ? ' (geplant)' : ''}`);
   const pickWindow = (win: string[], prevFixed: string[]) => {
-    let ds = win.filter((d) => data.availability[d] === 'yes');
-    const explicitMaybe = win.filter((d) => data.availability[d] === 'maybe');
+    let ds = win.filter((d) => data.availability[d] === 'yes' && !sportDays.has(d));
+    const explicitMaybe = win.filter((d) => data.availability[d] === 'maybe' && !sportDays.has(d));
     // „Vielleicht“-Tage füllen bis zur erwarteten Frequenz auf (vorläufig).
     // Ist gar nichts markiert, schlägt die App Standardtage vor.
     const target = Math.max(1, Math.round((data.settings.sessionsPerWeek * win.length) / 7));
     const nothingMarked = !ds.length && !explicitMaybe.length;
     if (ds.length < target && (explicitMaybe.length || nothingMarked)) {
-      const cands = explicitMaybe.length ? explicitMaybe.filter((d) => !ds.includes(d)) : win.filter((d) => !ds.includes(d) && availOf(d) === 'maybe');
+      const cands = explicitMaybe.length ? explicitMaybe.filter((d) => !ds.includes(d)) : win.filter((d) => !ds.includes(d) && availOf(d) === 'maybe' && !sportDays.has(d));
       const extra = pickSpread(cands, [...ds, ...prevFixed], target - ds.length);
       extra.forEach((d) => tentativeSet.add(d));
       ds = [...ds, ...extra].sort();
@@ -995,12 +1015,15 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
   };
 
   const restDays: Plan['restDays'] = [];
+  for (const [d, label] of sportDays)
+    if (d < addDays(today, PLAN_DAYS * 2) && data.availability[d] !== 'no')
+      restDays.push({ date: d, kind: 'sport', reason: `${label}: an diesem Tag kein Studio-Training – zählt für die Ruhetag-Regel wie ein Trainingstag, aber nicht als Trainingsvolumen.` });
   // ───── Limits (gelten in allen Planungsarten, auch „unsicher“) ─────
   // max. maxConsecutive Trainingstage am Stück (inkl. bereits absolvierter Tage und schwerer Aktivitäten),
   // max. maxSessionsPerWeek Trainingstage in jedem rollierenden 7-Tage-Fenster. Gezählt werden Tage, nicht Einheiten:
   // eine zweite Einheit am selben Tag (z. B. „Noch Zeit?“) verlängert weder die Kette noch das Wochenlimit.
   const maxCons = Math.max(1, data.settings.maxConsecutive || 3);
-  const doneDates = new Set([...countedSessions.map((s) => s.date), ...(data.activities ?? []).filter((a) => activityLoad(a) >= 4).map((a) => a.date)]);
+  const doneDates = new Set([...countedSessions.map((s) => s.date), ...(data.activities ?? []).filter((a) => activityLoad(a) >= 4 && activityCounts(a, today)).map((a) => a.date)]);
   const sessionDates = [...new Set(countedSessions.map((s) => s.date))];
   const cap = Math.max(1, data.settings.maxSessionsPerWeek || 4);
   /** größte Zahl an Trainingstagen (absolviert + geplant) in irgendeinem 7-Tage-Fenster, das einen geplanten Tag enthält */
@@ -1211,7 +1234,8 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
     const usedTemplates: TemplateId[] =
       lastReal && lastReal.split in TEMPLATES && diffDays(today, lastReal.date) <= 3 ? [lastReal.split as TemplateId] : [];
 
-    const homeOf = (d: string): HomeMode | undefined => (d === today && opts.home ? opts.home : awaySet.has(d) ? 'weights' : undefined);
+    // Vorrang: heute ausdrücklich gewählt > Tag als „ohne Gym“ markiert > Reise (Kurzhanteln/ohne Geräte) > Studio
+    const homeOf = (d: string): HomeMode | undefined => (d === today && opts.home ? opts.home : awaySet.has(d) ? 'weights' : tripHomeMode(tripOn(data, d)));
     for (let i = 0; i < allDates.length; i++) {
       const d = allDates[i];
       const strat = i < dates.length ? strategy : strategy2;
@@ -1281,6 +1305,16 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
       if (best.home && !best.label.startsWith('Unterwegs')) {
         best.label = `Unterwegs · ${best.label.split(' (')[0]}`;
         if (awaySet.has(d)) best.reasons.unshift('Ohne Gym: nur Übungen mit Körpergewicht, deiner Hantel und Flaschen. Was du hier trainierst, rechnet der Plan für die folgenden Studio-Tage mit ein.');
+      }
+      const trip = tripOn(data, d);
+      if (trip && !(d === today && opts.home) && !awaySet.has(d)) {
+        best.trip = { id: trip.id, name: trip.name, gear: trip.gear };
+        const where = `Reise „${trip.name}“ (${tripRange(trip)})`;
+        if (trip.gear === 'otherGym')
+          best.reasons.unshift(`${where}, anderes Studio: Geräteübungen wie gewohnt, die Gewichte sind nur ein Richtwert (andere Geräte). Diese Einheit zählt fürs Volumen, aber nicht für deine Gewichtsempfehlungen.`);
+        else if (trip.gear === 'dumbbells') best.reasons.unshift(`${where}, nur Kurzhanteln: Übungen mit Kurzhanteln und Körpergewicht. Was hier fehlt, holt der Plan an den Studio-Tagen danach nach.`);
+        else if (trip.gear === 'none') best.reasons.unshift(`${where}, ohne Geräte: nur Körpergewichtsübungen. Was hier fehlt, holt der Plan an den Studio-Tagen danach nach.`);
+        else best.reasons.unshift(`${where}: normales Studio – Plan wie gewohnt.`);
       }
       sessions.push(best);
       for (const pe of best.exercises) prevPlanned.push({ id: pe.exerciseId, t: at });

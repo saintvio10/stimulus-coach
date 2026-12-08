@@ -9,7 +9,9 @@ import { MONTHS, WEEKDAYS_LONG, addDays, cn, dateKey, fmtNum, parseKey, relDayLa
 import { sessionSets, sessionVolume } from '../engine/stats';
 import { ExerciseIcon } from '../components/ExerciseAnimation';
 import { ActivitySheet } from '../components/Extras';
-import { INTENSITY, activityLabel } from '../engine/activities';
+import { ConfirmPlanned, TripSheet, UpcomingPlans } from '../components/Plans';
+import { TRIP_GEAR, tripOn, tripRange } from '../engine/trips';
+import { ACTIVITY_TYPES, INTENSITY, activityLabel } from '../engine/activities';
 
 export default function CalendarPage() {
   const s = useStore();
@@ -35,11 +37,13 @@ export default function CalendarPage() {
     // gleiche Farben wie die Wochenleiste auf der Startseite
     const look = done ? 'done' : past ? 'past' : rest && explicit !== 'no' ? 'rest' : explicit === 'yes' ? (away.has(d) ? 'away' : 'yes') : explicit === 'maybe' ? 'maybe' : explicit === 'no' ? 'no' : 'open';
     const firstOfMonth = d.slice(8) === '01';
+    const trip = tripOn(s, d);
+    const act = (s.activities ?? []).find((a) => a.date === d);
     return (
       <button
         key={d}
         onClick={() => setDay(d)}
-        aria-label={`${relDayLabel(d)}: ${running ? 'Training läuft' : LOOK_LABEL[look]}${planned && !running ? ' · Training geplant' : ''}`}
+        aria-label={`${relDayLabel(d)}: ${running ? 'Training läuft' : LOOK_LABEL[look]}${planned && !running ? ' · Training geplant' : ''}${trip ? ` · Reise ${trip.name}` : ''}${act ? ` · ${act.planned ? 'geplant: ' : ''}${ACTIVITY_TYPES[act.type as keyof typeof ACTIVITY_TYPES]?.label ?? act.type}` : ''}`}
         className={cn(
           'relative flex aspect-square flex-col items-center justify-center gap-0.5 rounded-xl border text-[14px] font-medium transition active:scale-95',
           look === 'done'
@@ -61,6 +65,12 @@ export default function CalendarPage() {
         )}
       >
         {firstOfMonth && <span className="absolute left-1 top-0.5 text-[8.5px] font-semibold uppercase text-accent">{MONTHS[parseKey(d).getMonth()].slice(0, 3)}</span>}
+        {trip && <span className="absolute right-0.5 top-0 text-[9px] leading-none" title={`Reise: ${trip.name}`} aria-hidden>✈︎</span>}
+        {act && (
+          <span className={cn('absolute bottom-0 right-0.5 text-[10px] leading-none', act.planned && 'opacity-70')} aria-hidden>
+            {ACTIVITY_TYPES[act.type as keyof typeof ACTIVITY_TYPES]?.emoji ?? '✨'}
+          </span>
+        )}
         <span className="tnum">{Number(d.slice(8))}</span>
         <span className="flex h-1.5 items-center gap-0.5">
           {done ? (
@@ -117,6 +127,8 @@ export default function CalendarPage() {
           <Legend className="border border-accent">Vorläufig</Legend>
         </div>
       </Card>
+      <ConfirmPlanned />
+      <UpcomingPlans />
 
       <Card>
         <SectionTitle>Plan der nächsten Tage</SectionTitle>
@@ -170,7 +182,9 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
   const toast = useToast((t) => t.show);
   const [del, setDel] = useState<Session | null>(null);
   const [act, setAct] = useState(false);
+  const [tripEdit, setTripEdit] = useState(false);
   if (!day) return null;
+  const tripHere = tripOn(s, day);
   const acts = (s.activities ?? []).filter((a) => a.date === day);
   const today = dateKey();
   const sessions = s.sessions.filter((x) => x.date === day && x.status === 'done');
@@ -263,26 +277,50 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
           </div>
         ))}
         {!planned && !sessions.length && <p className="text-[13px] text-muted">Kein Training an diesem Tag.</p>}
-        {day <= today && (
-          <div>
-            <div className="label mb-2">Aktivitäten</div>
-            {acts.map((a) => (
-              <div key={a.id} className="mb-1.5 flex items-center gap-2 rounded-xl bg-raised px-3 py-2 text-[13px]">
-                <span className="flex-1">
-                  {activityLabel(a)} <span className="text-muted">· {INTENSITY[a.intensity].label}</span>
-                </span>
-                <button aria-label="Aktivität löschen" onClick={() => s.removeActivity(a.id)} className="text-muted hover:text-fg">
-                  <Trash2 size={14} />
+        <div>
+          <div className="label mb-2">{day > today ? 'Sporttermine (geplant)' : 'Aktivitäten'}</div>
+          {acts.map((a) => (
+            <div key={a.id} className={cn('mb-1.5 flex items-center gap-2 rounded-xl px-3 py-2 text-[13px]', a.planned ? 'border border-dashed border-line/20' : 'bg-raised')}>
+              <span className="flex-1">
+                {activityLabel(a)} <span className="text-muted">· {INTENSITY[a.intensity].label}{a.planned ? ' · geplant' : ''}</span>
+              </span>
+              {a.planned && day <= today && (
+                <button onClick={() => s.confirmActivity(a.id, true)} className="rounded-full bg-rec-green/15 px-2.5 py-1 text-[12px] font-semibold text-rec-green">
+                  Fand statt
                 </button>
-              </div>
-            ))}
-            <Button variant="secondary" size="sm" onClick={() => setAct(true)}>
-              + Aktivität (Ski, Spazieren …)
-            </Button>
-          </div>
-        )}
+              )}
+              <button aria-label="Aktivität löschen" onClick={() => s.removeActivity(a.id)} className="text-muted hover:text-fg">
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+          <Button variant="secondary" size="sm" onClick={() => setAct(true)}>
+            {day > today ? '+ Sporttermin planen (Ski …)' : '+ Aktivität (Ski, Spazieren …)'}
+          </Button>
+        </div>
+        <div>
+          <div className="label mb-2">Reise</div>
+          {tripHere ? (
+            <button onClick={() => setTripEdit(true)} className="flex w-full items-center gap-3 rounded-xl bg-raised px-3 py-2.5 text-left text-[13px]" data-testid="day-trip">
+              <span className="text-[18px]">✈︎</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{tripHere.name}</span>
+                <span className="block text-muted">
+                  {tripRange(tripHere)} · {TRIP_GEAR[tripHere.gear].emoji} {TRIP_GEAR[tripHere.gear].label}
+                </span>
+              </span>
+            </button>
+          ) : (
+            day >= today && (
+              <Button variant="secondary" size="sm" onClick={() => setTripEdit(true)}>
+                + Reise ab diesem Tag
+              </Button>
+            )
+          )}
+        </div>
       </div>
       <ActivitySheet key={day} open={act} onClose={() => setAct(false)} date={day} />
+      {tripEdit && <TripSheet open onClose={() => setTripEdit(false)} trip={tripHere} from={day} />}
       <Confirm
         open={!!del}
         onClose={() => setDel(null)}

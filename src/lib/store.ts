@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { produce } from 'immer';
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
-import type { Activity, AppData, Availability, BodyEntry, CheckIn, Exercise, FoodEntry, Session, SessionExercise, SetLog } from './types';
+import type { Activity, AppData, Availability, BodyEntry, CheckIn, Exercise, FoodEntry, Session, SessionExercise, SetLog, Trip } from './types';
 import { DEFAULT_EXERCISES } from '../data/exercises';
 import { LEGACY_CUES, cueHash } from '../data/legacyCues';
 import { DEFAULT_PRIORITIES } from './muscles';
@@ -78,6 +78,7 @@ export function defaultData(): AppData {
     volumeAdjust: {},
     activities: [],
     awayDays: [],
+    trips: [],
     updatedAt: Date.now(),
   };
 }
@@ -147,6 +148,7 @@ export function migrate(raw: Partial<AppData>): AppData {
     volumeAdjust: raw.volumeAdjust ?? {},
     activities: raw.activities ?? [],
     awayDays: raw.awayDays ?? [],
+    trips: raw.trips ?? [],
     deleted: raw.deleted ?? {},
     version: DATA_VERSION,
   };
@@ -266,6 +268,10 @@ interface Store extends AppData {
   addBody: (e: Omit<BodyEntry, 'id'>) => void;
   removeBody: (id: string) => void;
   addActivity: (a: Omit<Activity, 'id'>) => void;
+  /** geplanten Termin bestätigen (hat stattgefunden) oder verwerfen (fand nicht statt) */
+  confirmActivity: (id: string, happened: boolean) => void;
+  saveTrip: (t: Omit<Trip, 'id'> & { id?: string }) => void;
+  removeTrip: (id: string) => void;
   removeActivity: (id: string) => void;
   addFood: (date: string, f: Omit<FoodEntry, 'id'>) => void;
   removeFood: (date: string, id: string) => void;
@@ -356,6 +362,8 @@ export const useStore = create<Store>()(
                 why: p.why,
                 adviceType: p.advice.type,
                 lastWeight: p.advice.lastWeight,
+                // anderes Studio auf Reisen: Volumen zählt, für die Gewichtsempfehlung aber ignorieren (andere Geräte)
+                ...(plan?.trip?.gear === 'otherGym' ? { excluded: true } : {}),
               })),
           };
           mutate((d) => {
@@ -621,6 +629,30 @@ export const useStore = create<Store>()(
           mutate((d) => {
             d.activities.push({ ...a, id: uid() });
             d.activities.sort((x, y) => (x.date < y.date ? -1 : 1));
+          }),
+        confirmActivity: (id, happened) =>
+          mutate((d) => {
+            const a = d.activities.find((x) => x.id === id);
+            if (!a) return;
+            if (happened) delete a.planned;
+            else {
+              tombstone(d, id);
+              d.activities = d.activities.filter((x) => x.id !== id);
+            }
+          }),
+        saveTrip: (t) =>
+          mutate((d) => {
+            d.trips ??= [];
+            const [from, to] = t.from <= t.to ? [t.from, t.to] : [t.to, t.from];
+            const cur = t.id ? d.trips.find((x) => x.id === t.id) : undefined;
+            if (cur) Object.assign(cur, { ...t, from, to });
+            else d.trips.push({ ...t, from, to, id: uid() });
+            d.trips.sort((a, b) => (a.from < b.from ? -1 : 1));
+          }),
+        removeTrip: (id) =>
+          mutate((d) => {
+            tombstone(d, id);
+            d.trips = (d.trips ?? []).filter((x) => x.id !== id);
           }),
         removeActivity: (id) =>
           mutate((d) => {

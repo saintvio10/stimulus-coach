@@ -191,6 +191,8 @@ export function mergeData(local: AppData, incoming: AppData, policy: ConflictPol
   d.awayDays = [...new Set([...(d.awayDays ?? []), ...(incoming.awayDays ?? [])])];
   d.activities ??= [];
   for (const a of incoming.activities ?? []) if (!d.activities.some((x) => x.id === a.id)) d.activities.push(a);
+  d.trips ??= [];
+  for (const t of incoming.trips ?? []) if (!d.trips.some((x) => x.id === t.id)) d.trips.push(t);
 
   d.updatedAt = Date.now();
   return { data: d, report };
@@ -309,6 +311,9 @@ export function syncMerge(local: AppData, remote: AppData, now = Date.now()): Ap
   const acts = new Map<string, NonNullable<AppData['activities']>[number]>();
   for (const a of [...(older.activities ?? []), ...(newer.activities ?? [])]) if (alive(a.id)) acts.set(a.id, structuredClone(a));
   d.activities = [...acts.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const trips = new Map<string, NonNullable<AppData['trips']>[number]>();
+  for (const t of [...(older.trips ?? []), ...(newer.trips ?? [])]) if (alive(t.id)) trips.set(t.id, structuredClone(t));
+  d.trips = [...trips.values()].sort((a, b) => (a.from < b.from ? -1 : 1));
 
   // Ernährung: Einträge je Tag vereinigen
   d.nutrition = {};
