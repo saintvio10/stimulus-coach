@@ -205,3 +205,11 @@ input[type=number] { -moz-appearance: textfield; }
   .stagger > *, .skeleton { animation: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Satz abgehakt: Zeile gleitet nach oben weg, danach rückt der nächste Satz nach */
+@keyframes set-out {
+  0% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-18px) scale(0.97); }
+}
+.animate-set-out { animation: set-out 0.36s cubic-bezier(0.4, 0, 0.2, 1) both; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .animate-set-out { animation: none; } }

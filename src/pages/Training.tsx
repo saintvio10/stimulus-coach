@@ -63,7 +63,7 @@ import { cn, dateKey, fmtClock, fmtNum, fmtShortDay, nextWeight, prevWeight, fmt
 import { unlockAudio } from '../components/RestTimer';
 import { withUndo } from '../lib/undo';
 import { useLaunch } from '../lib/launch';
-import { useFlip, withTransition } from '../lib/motion';
+import { reducedMotion, useFlip, withTransition } from '../lib/motion';
 import { sideMeasured } from '../engine/sides';
 
 export default function Training() {
@@ -373,6 +373,11 @@ function ExerciseCard({
   const [menuFor, setMenuFor] = useState<string | null>(null);
   // kurze Animation am gerade abgehakten Satz / an der fertigen Übung
   const [justDone, setJustDone] = useState<string | null>(null);
+  // abgehakter Satz gleitet nach oben weg und wird zur schmalen „erledigt“-Zeile; antippen klappt ihn wieder auf
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const [openDone, setOpenDone] = useState<string | null>(null);
+  const setsRef = useRef<HTMLDivElement>(null);
+  useFlip(setsRef);
   const [exDone, setExDone] = useState(false);
   const [missing, setMissing] = useState<string | null>(null);
   const toast = useToast((t) => t.show);
@@ -444,6 +449,11 @@ function ExerciseCard({
     haptic(pr ? [20, 30, 20] : 14);
     setJustDone(setId);
     setTimeout(() => setJustDone((x) => (x === setId ? null : x)), 1100);
+    setOpenDone((x) => (x === setId ? null : x));
+    if (!reducedMotion()) {
+      setLeaving(setId);
+      setTimeout(() => setLeaving((x) => (x === setId ? null : x)), 380);
+    }
     if (se.sets.every((x) => x.done || x.id === setId)) {
       setExDone(true);
       setTimeout(() => setExDone(false), 1400);
@@ -689,7 +699,7 @@ function ExerciseCard({
             )}
           </div>
           {/* Sätze – für iPhone: große Stepper */}
-          <div className="flex flex-col gap-2">
+          <div ref={setsRef} className="flex flex-col gap-2">
             <div className="grid grid-cols-[1.75rem_1fr_1fr_3.25rem] gap-2 px-1 text-[10.5px] font-semibold uppercase tracking-wider text-muted">
               <span>#</span>
               <span className="text-center">{ex.equipment === 'bodyweight' ? 'Zusatz (kg)' : 'Gewicht (kg)'}</span>
@@ -701,8 +711,45 @@ function ExerciseCard({
             )}
             {se.sets.map((st, i) => {
               const activeSet = !st.done && se.sets.findIndex((x) => !x.done) === i;
+              // erledigt → schmale Zeile (außer gerade beim Wegfliegen oder bewusst aufgeklappt)
+              if (st.done && leaving !== st.id && openDone !== st.id) {
+                const reps = st.repsL != null && st.repsR != null ? (st.repsL === st.repsR ? `${st.repsL}` : `L ${st.repsL} / R ${st.repsR}`) : `${st.reps ?? '–'}`;
+                return (
+                  <button
+                    key={st.id}
+                    data-flip={st.id}
+                    onClick={() => {
+                      setOpenDone(st.id);
+                      // nach kurzer Zeit wieder einklappen, solange der Satz erledigt bleibt
+                      setTimeout(() => setOpenDone((x) => (x === st.id ? null : x)), 8000);
+                    }}
+                    className={cn('flex h-9 items-center gap-2.5 rounded-xl bg-rec-green/[0.08] px-2.5 text-left text-[13px]', justDone === st.id && 'animate-fade-up')}
+                    aria-label={`Satz ${i + 1} erledigt – antippen zum Ändern`}
+                    data-testid="set-done-row"
+                  >
+                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-rec-green text-bg">
+                      {justDone === st.id ? (
+                        <svg viewBox="0 0 24 24" width={13} height={13} className="check-draw" aria-hidden>
+                          <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      ) : (
+                        <Check size={12} strokeWidth={3.5} />
+                      )}
+                    </span>
+                    <span className="tnum font-medium text-muted">{i + 1}</span>
+                    <span className="tnum min-w-0 flex-1 truncate font-semibold">
+                      {st.weight ? `${fmtNum(st.weight)} kg × ` : ''}
+                      {reps}
+                      <span className="ml-1.5 font-normal text-muted">{st.failure ? 'MV' : st.rir != null ? `RIR ${st.rir}` : ''}</span>
+                    </span>
+                    {st.note && <MessageSquare size={13} className="shrink-0 text-accent" />}
+                    <span className="shrink-0 text-[11.5px] text-muted">ändern</span>
+                  </button>
+                );
+              }
               return (
-                <SwipeComplete key={st.id} disabled={st.done || se.skipped} onComplete={() => completeSet(st.id, i)}>
+                <div key={st.id} data-flip={st.id} className={cn(leaving === st.id && 'animate-set-out')}>
+                <SwipeComplete disabled={st.done || se.skipped} onComplete={() => completeSet(st.id, i)}>
                 <PressRow
                   onLong={() => setMenuFor(menuFor === st.id ? null : st.id)}
                   className={cn(
@@ -894,6 +941,7 @@ function ExerciseCard({
                   )}
                 </PressRow>
                 </SwipeComplete>
+                </div>
               );
             })}
             <LiveAdjustBanner sessionId={session.id} se={se} ex={ex} />
