@@ -310,9 +310,19 @@ export interface FoodEntry {
   foodId?: string;
   /** Mahlzeit (ältere Einträge haben keine) */
   meal?: MealId;
+  /** Bestandteile eines Gerichts (z. B. Müsli + Milch) – Werte jeweils für die Menge; die Summe steht im Eintrag */
+  parts?: FoodPart[];
 }
 
 export type MealId = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export interface FoodPart {
+  name: string;
+  grams: number;
+  kcal: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+}
 export type MealSplitId = 'balanced' | 'bigBreakfast' | 'bigDinner' | 'noBreakfast';
 
 /** Eintrag in „Meine Lebensmittel“ – Nährwerte je 100 g (aus Barcode/Open Food Facts, Foto-Schätzung oder selbst angelegt) */

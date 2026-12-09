@@ -554,6 +554,7 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
         source: 'photo',
         foodId: id,
         meal,
+        parts,
       });
       toast(`${name} gespeichert – ${Math.round(total.kcal)} kcal`);
       close();

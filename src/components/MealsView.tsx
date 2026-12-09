@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, Camera, Check, ChefHat, ChevronDown, Info, Minus, Pencil, Plus, ScanBarcode, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
-import type { AppData, FoodEntry, FoodItem, MealId, MealSplitId } from '../lib/types';
+import type { AppData, FoodEntry, FoodItem, FoodPart, MealId, MealSplitId } from '../lib/types';
 import { portion, searchBasics, searchMine } from '../lib/foods';
 import { applyCalorieChange, calorieAdvice, startingCalories } from '../engine/stats';
 import { cn, dateKey, fmtNum } from '../lib/utils';
@@ -383,6 +383,14 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
                   {e.name}
                 </div>
                 <div className="tnum text-[12px] text-muted">{macroLine(e)}</div>
+                {(() => {
+                  const ps = partsOf(e, s.foods);
+                  return ps && ps.length > 1 ? (
+                    <div className="mt-0.5 truncate text-[11.5px] text-fg/70" data-testid="entry-parts-line">
+                      {ps.map((x) => `${x.name} ${x.grams} g`).join(' · ')}
+                    </div>
+                  ) : null;
+                })()}
               </button>
               <select
                 aria-label="Mahlzeit ändern"
@@ -423,32 +431,103 @@ export function macroLine(e: Pick<FoodEntry, 'kcal' | 'protein' | 'carbs' | 'fat
 
 const numStr = (v?: number) => (v == null ? '' : String(Math.round(v * 10) / 10).replace('.', ','));
 
-/** Eintrag bearbeiten: Name, Menge, Nährwerte. Menge ändern → alle bekannten Werte proportional mitrechnen. */
+/** Bestandteile eines Eintrags: gespeichert am Eintrag oder (ältere Foto-Gerichte/Rezepte) aus dem Rezept auf die Menge umgerechnet */
+export function partsOf(e: FoodEntry, foods: FoodItem[] | undefined): FoodPart[] | null {
+  if (e.parts?.length) return e.parts;
+  const r = e.foodId ? foods?.find((f) => f.id === e.foodId)?.recipe : undefined;
+  if (!r?.ingredients.length) return null;
+  const k = e.grams && r.totalG ? e.grams / r.totalG : 1;
+  return r.ingredients.map((i) => scaleEntry({ ...i, grams: Math.round(i.grams * k) }, 1, k)).map((x, n) => ({ ...x, grams: Math.round(r.ingredients[n].grams * k) }));
+}
+
+/** Summe der Bestandteile; ein unbekannter Wert macht die Summe unbekannt (nicht zu niedrig) */
+export function sumParts(parts: FoodPart[]) {
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const sum = (k: 'protein' | 'carbs' | 'fat') => (parts.some((p) => p[k] == null) ? undefined : r1(parts.reduce((a, p) => a + (p[k] ?? 0), 0)));
+  return { grams: parts.reduce((a, p) => a + p.grams, 0), kcal: Math.round(parts.reduce((a, p) => a + p.kcal, 0)), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat') };
+}
+
+/** Eintrag bearbeiten: Name, Menge, Nährwerte – bei Gerichten die Bestandteile einzeln (Menge je Bestandteil rechnet mit). */
 export function EntryEditSheet({ day, entry, onClose }: { day: string; entry: FoodEntry; onClose: () => void }) {
   const s = useStore();
   const toast = useToast((t) => t.show);
   const baseName = entry.grams ? entry.name.replace(/ · \d+ g$/, '') : entry.name;
   const [f, setF] = useState({ name: baseName, grams: numStr(entry.grams), kcal: numStr(entry.kcal), protein: numStr(entry.protein), carbs: numStr(entry.carbs), fat: numStr(entry.fat) });
+  // Bestandteile: Werte für die jeweilige Menge + Ausgangsmenge, damit eine Mengenänderung proportional umrechnet
+  const initParts = partsOf(entry, s.foods);
+  const [parts, setParts] = useState<(FoodPart & { base: FoodPart })[] | null>(initParts ? initParts.map((p) => ({ ...p, base: p })) : null);
+  const [adding, setAdding] = useState(false);
+  const [q, setQ] = useState('');
+  const [pick, setPick] = useState<FoodItem | null>(null);
+  const [pg, setPg] = useState('');
   const setGrams = (g: string) => {
     const old = optNum(f.grams);
     const nu = optNum(g);
     const kcal = optNum(f.kcal);
-    if (old && nu && kcal != null) {
+    if (parts && old && nu) {
+      // ganzes Gericht skalieren → alle Bestandteile anteilig
+      setParts(parts.map((p) => ({ ...scaleEntry(p.base, p.base.grams || 1, Math.max(0, Math.round(((p.grams * nu) / old)))), name: p.name, grams: Math.round((p.grams * nu) / old), base: p.base })));
+      setF({ ...f, grams: g });
+    } else if (old && nu && kcal != null) {
       const sc = scaleEntry({ kcal, protein: optNum(f.protein), carbs: optNum(f.carbs), fat: optNum(f.fat) }, old, nu);
       setF({ ...f, grams: g, kcal: numStr(sc.kcal), protein: numStr(sc.protein), carbs: numStr(sc.carbs), fat: numStr(sc.fat) });
     } else setF({ ...f, grams: g });
   };
+  const setPartGrams = (i: number, g: string) => {
+    if (!parts) return;
+    const nu = optNum(g) ?? 0;
+    const next = parts.map((p, k) => (k === i ? { ...scaleEntry(p.base, p.base.grams || 1, nu), name: p.name, grams: Math.round(nu), base: p.base } : p));
+    setParts(next);
+    setF({ ...f, grams: numStr(next.reduce((a, p) => a + p.grams, 0)) });
+  };
+  const removePart = (i: number) => {
+    if (!parts) return;
+    const next = parts.filter((_, k) => k !== i);
+    setParts(next.length ? next : null);
+    if (next.length) setF({ ...f, grams: numStr(next.reduce((a, p) => a + p.grams, 0)) });
+  };
+  const addPart = () => {
+    const g = optNum(pg);
+    if (!pick || !g) return;
+    const pr = portion(pick, g);
+    const part: FoodPart = { name: pick.name, grams: Math.round(g), kcal: pr.kcal, protein: pr.protein, carbs: pr.carbs, fat: pr.fat };
+    // noch keine Bestandteile: bisheriger Eintrag wird erster Bestandteil
+    const cur = parts ?? [{ name: f.name.trim() || entry.name, grams: Math.round(optNum(f.grams) ?? 0), kcal: Math.round(optNum(f.kcal) ?? 0), protein: optNum(f.protein), carbs: optNum(f.carbs), fat: optNum(f.fat), base: undefined as unknown as FoodPart }].map((p) => ({ ...p, base: { ...p } as FoodPart }));
+    // „Müsli mit Milch“ + Milch → erster Bestandteil heißt nur noch „Müsli“
+    const word = pick.name.split(/[\s,]/)[0];
+    if (!parts && word && cur[0]) {
+      const re = new RegExp(`\\s+(mit|und|&|\\+)\\s+${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}.*$`, 'i');
+      const stripped = cur[0].name.replace(re, '').trim();
+      if (stripped && stripped !== cur[0].name) cur[0] = { ...cur[0], name: stripped, base: { ...cur[0].base, name: stripped } };
+    }
+    const next = [...cur, { ...part, base: part }];
+    setParts(next);
+    setF({ ...f, grams: numStr(next.reduce((a, p) => a + p.grams, 0)) });
+    setPick(null);
+    setQ('');
+    setPg('');
+    setAdding(false);
+  };
+  const found = q.trim().length >= 2 ? [...searchMine((s.foods ?? []).filter((x) => !x.recipe), q), ...searchBasics(q)].slice(0, 6) : [];
+  const tot = parts ? sumParts(parts) : null;
   const save = () => {
+    if (!f.name.trim()) return toast('Name angeben');
+    if (parts && tot) {
+      s.updateFood(day, entry.id, { name: f.name.trim(), grams: tot.grams || undefined, kcal: tot.kcal, protein: tot.protein, carbs: tot.carbs, fat: tot.fat, parts: parts.map(({ base: _b, ...p }) => p) });
+      toast('Eintrag geändert');
+      return onClose();
+    }
     const kcal = optNum(f.kcal);
-    if (!f.name.trim() || kcal == null) return toast('Name und Kalorien angeben');
+    if (kcal == null) return toast('Kalorien angeben');
     const grams = optNum(f.grams);
     s.updateFood(day, entry.id, {
-      name: grams && entry.grams ? `${f.name.trim()} · ${Math.round(grams)} g` : f.name.trim(),
+      name: grams && entry.grams && / · \d+ g$/.test(entry.name) ? `${f.name.trim()} · ${Math.round(grams)} g` : f.name.trim(),
       grams: grams != null ? Math.round(grams) : undefined,
       kcal: Math.round(kcal),
       protein: optNum(f.protein),
       carbs: optNum(f.carbs),
       fat: optNum(f.fat),
+      parts: undefined,
     });
     toast('Eintrag geändert');
     onClose();
@@ -468,24 +547,98 @@ export function EntryEditSheet({ day, entry, onClose }: { day: string; entry: Fo
         <Field label="Name">
           <Input id="e-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         </Field>
-        <Field label={entry.grams ? 'Menge in g (rechnet die Nährwerte mit)' : 'Menge in g (optional)'}>
+        <Field label={parts ? 'Menge gesamt in g (rechnet alle Bestandteile anteilig mit)' : entry.grams ? 'Menge in g (rechnet die Nährwerte mit)' : 'Menge in g (optional)'}>
           <Input id="e-grams" inputMode="decimal" placeholder="?" value={f.grams} onChange={(e) => setGrams(e.target.value)} />
         </Field>
-        <div className="grid grid-cols-4 gap-2">
-          {(
-            [
-              ['kcal', 'kcal'],
-              ['protein', 'Eiweiß g'],
-              ['carbs', 'KH g'],
-              ['fat', 'Fett g'],
-            ] as const
-          ).map(([k, l]) => (
-            <Field key={k} label={l}>
-              <Input id={`e-${k}`} inputMode="decimal" placeholder="?" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
-            </Field>
-          ))}
-        </div>
-        <p className="text-[11px] text-muted">Leer = unbekannt (zählt nicht als 0). Ohne bekannte Menge werden die Werte beim Ändern nicht umgerechnet.</p>
+        {parts && tot ? (
+          <>
+            <div data-testid="entry-parts">
+              <div className="label mb-1">Bestandteile</div>
+              <ul className="flex flex-col divide-y divide-line/[0.06] rounded-2xl bg-raised px-3">
+                {parts.map((p, i) => (
+                  <li key={i} className="flex items-center gap-2 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <input
+                        aria-label="Name des Bestandteils"
+                        value={p.name}
+                        onChange={(e) => setParts(parts.map((x, k) => (k === i ? { ...x, name: e.target.value, base: { ...x.base, name: e.target.value } } : x)))}
+                        className="w-full truncate bg-transparent text-[14px] font-medium outline-none"
+                      />
+                      <div className="tnum text-[11.5px] text-muted">{macroLine(p)}</div>
+                    </div>
+                    <Input aria-label={`${p.name} Menge in g`} inputMode="decimal" className="h-9 w-20 text-center text-[14px]" value={String(p.grams)} onChange={(e) => setPartGrams(i, e.target.value)} />
+                    <span className="text-[12px] text-muted">g</span>
+                    <Button size="icon" variant="ghost" aria-label={`${p.name} entfernen`} onClick={() => removePart(i)}>
+                      <Trash2 size={14} />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="tnum rounded-2xl bg-accent/10 px-3.5 py-2.5 text-[13px]" data-testid="entry-parts-sum">
+              <span className="font-semibold">Summe: </span>
+              {macroLine(tot)}
+            </div>
+          </>
+        ) : (
+          <div className="grid grid-cols-4 gap-2">
+            {(
+              [
+                ['kcal', 'kcal'],
+                ['protein', 'Eiweiß g'],
+                ['carbs', 'KH g'],
+                ['fat', 'Fett g'],
+              ] as const
+            ).map(([k, l]) => (
+              <Field key={k} label={l}>
+                <Input id={`e-${k}`} inputMode="decimal" placeholder="?" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+              </Field>
+            ))}
+          </div>
+        )}
+        {adding ? (
+          <div className="rounded-2xl bg-raised p-3" data-testid="part-add">
+            {pick ? (
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1 text-[13px]">
+                  <div className="truncate font-medium">{pick.name}</div>
+                  <div className="text-[11px] text-muted">{pick.kcal100} kcal je 100 g</div>
+                </div>
+                <Field label="Menge g">
+                  <Input id="part-g" inputMode="decimal" autoFocus className="w-20" value={pg} onChange={(e) => setPg(e.target.value)} />
+                </Field>
+                <Button variant="primary" size="icon" className="h-10 w-10" aria-label="Bestandteil übernehmen" onClick={addPart}>
+                  <Plus size={17} />
+                </Button>
+              </div>
+            ) : (
+              <>
+                <Input id="part-q" autoFocus placeholder="z. B. Milch, Haferflocken" value={q} onChange={(e) => setQ(e.target.value)} />
+                {found.length > 0 && (
+                  <ul className="mt-1.5 flex flex-col gap-1">
+                    {found.map((x) => (
+                      <li key={x.id}>
+                        <button className="w-full rounded-lg bg-bg/60 px-2.5 py-1.5 text-left text-[12.5px]" onClick={() => setPick(x)}>
+                          {x.name}
+                          {x.brand ? ` · ${x.brand}` : ''} <span className="text-muted">({x.kcal100} kcal/100 g)</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </div>
+        ) : (
+          <Button variant="secondary" onClick={() => setAdding(true)} data-testid="part-add-open">
+            <Plus size={15} /> {parts ? 'Bestandteil hinzufügen' : 'In Bestandteile aufteilen (z. B. + Milch)'}
+          </Button>
+        )}
+        <p className="text-[11px] text-muted">
+          {parts
+            ? 'Die Summe ergibt sich aus den Bestandteilen. Fehlt bei einem Bestandteil ein Wert, gilt er in der Summe als unbekannt.'
+            : 'Leer = unbekannt (zählt nicht als 0). Ohne bekannte Menge werden die Werte beim Ändern nicht umgerechnet. Beim Aufteilen wird der bisherige Eintrag zum ersten Bestandteil – dessen Menge dann anpassen.'}
+        </p>
       </div>
     </Sheet>
   );

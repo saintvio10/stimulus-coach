@@ -705,7 +705,7 @@ export const useStore = create<Store>()(
             if (!e) return;
             Object.assign(e, patch);
             // ausdrücklich gelöschte Werte (undefined) entfernen statt als Schlüssel stehen zu lassen
-            for (const k of ['protein', 'carbs', 'fat', 'grams'] as const) if (k in patch && patch[k] == null) delete e[k];
+            for (const k of ['protein', 'carbs', 'fat', 'grams', 'parts'] as const) if (k in patch && patch[k] == null) delete e[k];
           }),
         setDayComplete: (date, v) =>
           mutate((d) => {

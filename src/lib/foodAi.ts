@@ -58,6 +58,7 @@ export class FoodAiError extends Error {
 
 const SYSTEM = `Du schätzt Mahlzeiten auf Fotos für ein Ernährungstagebuch (Krafttraining, Muskelaufbau).
 Zerlege das Gericht in seine sichtbaren Bestandteile und schätze für jeden die Menge in Gramm sowie kcal, Eiweiß, Kohlenhydrate und Fett in Gramm für genau diese Menge.
+Getränke und Flüssigkeiten (Milch, Joghurt, Soße, Dressing, Öl) immer als eigenen Bestandteil aufführen – z. B. „Müsli“ und „Milch“ getrennt, nicht „Müsli mit Milch“.
 Nutze Teller, Besteck und Verpackungen als Größenreferenz. Denke an typisch verwendetes Öl, Butter oder Soße, wenn das Gericht gebraten oder angemacht aussieht, und führe es als eigenen Bestandteil auf.
 Schätze realistisch, nicht vorsichtig nach unten. Bewerte deine Sicherheit je Bestandteil (hoch, mittel, niedrig).
 Namen auf Deutsch, kurz (z. B. „Reis, gekocht“, „Hähnchenbrust, gebraten“).
