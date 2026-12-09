@@ -5,8 +5,10 @@ import { cn } from '../lib/utils';
 export function RestRing({ frac, left, size = 64, stroke = 6, done, children, className }: { frac: number; left: number; size?: number; stroke?: number; done?: boolean; children?: ReactNode; className?: string }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const soon = !done && left <= 10;
-  const v = done ? '--rec-green' : soon ? '--rec-orange' : '--accent';
+  const warn = !done && left <= 10;
+  // ab 3 s übernimmt der Sekunden-Puls (RestTimer), davor sanftes Atmen
+  const soon = warn && left > 3;
+  const v = done ? '--rec-green' : warn ? '--rec-orange' : '--accent';
   const color = `rgb(var(${v}))`;
   return (
     <div className={cn('relative grid shrink-0 place-items-center', soon && 'animate-pulse-soft', className)} style={{ width: size, height: size }} data-testid="rest-ring">

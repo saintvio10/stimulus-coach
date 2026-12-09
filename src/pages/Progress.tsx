@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { LegendDots, fadeArea, fadeDef } from '../components/ChartFade';
 import { Trash2 } from 'lucide-react';
@@ -12,6 +12,7 @@ import { WeightChart, useWeightSeries } from '../components/Extras';
 import { SideBalance } from '../components/SideBalance';
 import { Insight } from '../components/Insight';
 import { muscleStrength } from '../engine/strength';
+import { useLaunch } from '../lib/launch';
 import { MUSCLES } from '../lib/muscles';
 
 export const axisProps = {
@@ -58,6 +59,16 @@ export default function ProgressPage() {
   const prs = useMemo(() => [...personalRecords(s.sessions).values()].sort((a, b) => b.e1rm.value - a.e1rm.value), [s.sessions]);
   const weightSeries = useWeightSeries(365);
   const [form, setForm] = useState({ date: dateKey(), weight: '', arm: '', chest: '', waist: '' });
+  // Schnellaktion „Gewicht eintragen“ am App-Icon → Feld fokussieren
+  useEffect(() => {
+    if (!useLaunch.getState().take('weight')) return;
+    const t = setTimeout(() => {
+      const el = document.getElementById('b-w') as HTMLInputElement | null;
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      el?.focus();
+    }, 350);
+    return () => clearTimeout(t);
+  }, []);
   const num = (v: string) => (v === '' ? undefined : Number(v.replace(',', '.')));
   // Kernaussage: größter Kraftzuwachs – dieselbe Kennzahl wie Muskelanalyse und Lernfunktion (bester Satz, vergleichbare
   // Einheiten der letzten 6 Wochen, % pro 4 Wochen); Gewichtskorrekturen oder Bereichswechsel beginnen neu

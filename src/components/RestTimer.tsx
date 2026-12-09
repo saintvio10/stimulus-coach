@@ -193,17 +193,18 @@ export function RestTimer() {
   })();
   const nextTxt = nextSe && nextEx && nextSet ? `${nextEx.name} · ${bwEx && !nw ? 'KG' : nw != null ? `${fmtNum(nw)} kg` : '– kg'} × ${nextGoal ?? nextSet.reps ?? nextSe.repMin} · RIR ${nextSe.targetRir}${nextEx.unilateral ? ' je Arm' : ''}` : timer.label;
   return (
-    <div className={cn('pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 transition-[bottom] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:bottom-6 lg:left-64', barsHidden ? 'bottom-[calc(10px+env(safe-area-inset-bottom,0px))]' : 'bottom-[calc(80px+env(safe-area-inset-bottom,0px))]')} data-testid="rest-timer">
+    <div className={cn('pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 transition-[bottom] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:bottom-6 lg:left-64', barsHidden ? 'bottom-[calc(10px+env(safe-area-inset-bottom,0px))]' : 'bottom-[calc(80px+env(safe-area-inset-bottom,0px))]')} style={{ viewTransitionName: 'rest-timer' }} data-testid="rest-timer">
       <div
         ref={swipe.ref}
         style={{ touchAction: 'pan-y', transform: swipe.dragX ? `translateX(${swipe.dragX}px)` : undefined }}
-        className={`pointer-events-auto w-full max-w-md animate-fade-up overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl transition-transform ${
-          done ? 'border-rec-green/40 bg-rec-green/15' : 'border-line/10 bg-raised/90'
+        className={`pointer-events-auto w-full max-w-md overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl transition-[transform,background-color,border-color] duration-300 ${
+          done ? 'animate-done-flash border-rec-green/40 bg-rec-green/15' : 'animate-fade-up border-line/10 bg-raised/90'
         }`}
       >
         <div className="flex items-center gap-2 py-2 pl-2 pr-2">
           <button type="button" onClick={openFocus} aria-label="Fokus-Modus der aktuellen Übung öffnen" className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-            <RestRing frac={frac} left={left} done={done} size={42} stroke={4}>
+            {/* letzte 3 Sekunden: Ring pulsiert im Sekundentakt */}
+            <RestRing key={!done && left <= 3 ? `t${Math.ceil(left)}` : 'ring'} className={!done && left <= 3 ? 'animate-tick' : undefined} frac={frac} left={left} done={done} size={42} stroke={4}>
               <span className={cn('tnum text-[9.5px] font-bold', done ? 'text-rec-green' : 'text-muted')}>{done ? '✓' : `${Math.round(frac * 100)}%`}</span>
             </RestRing>
             <div className="min-w-0 flex-1">

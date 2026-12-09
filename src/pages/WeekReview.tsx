@@ -8,6 +8,7 @@ import { MUSCLE, isReached } from '../lib/muscles';
 import { addDays, cn, dateKey, fmtMin, fmtNum, parseKey, startOfWeek, MONTHS } from '../lib/utils';
 import { Card, SectionTitle } from '../components/ui';
 import { weekReview } from '../engine/sessionStats';
+import { CountUp, useAppeared } from '../lib/motion';
 import { weekTargets } from '../engine/targets';
 
 /** Kalenderwoche nach ISO 8601 */
@@ -68,6 +69,7 @@ export default function WeekReviewPage() {
   );
   const ring = 2 * Math.PI * 44;
   const reached = r.muscles.filter((m) => isReached(m.sets, m.target)).length;
+  const appeared = useAppeared();
 
   return (
     <div className="flex flex-col gap-4">
@@ -94,10 +96,12 @@ export default function WeekReviewPage() {
           <div className="relative grid h-28 w-28 shrink-0 place-items-center">
             <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90 drop-shadow-[0_0_14px_rgba(61,220,151,0.45)]">
               <circle cx="50" cy="50" r="44" fill="none" stroke="rgb(var(--line) / 0.1)" strokeWidth="8" />
-              <circle cx="50" cy="50" r="44" fill="none" stroke="rgb(var(--rec-green))" strokeWidth="8" strokeLinecap="round" strokeDasharray={ring} strokeDashoffset={ring * (1 - r.score / 100)} className="transition-[stroke-dashoffset] duration-700" />
+              <circle cx="50" cy="50" r="44" fill="none" stroke="rgb(var(--rec-green))" strokeWidth="8" strokeLinecap="round" strokeDasharray={ring} strokeDashoffset={ring * (1 - (appeared ? r.score : 0) / 100)} className="transition-[stroke-dashoffset] duration-1000 ease-out" />
             </svg>
             <div className="text-center">
-              <div className={cn('tnum text-[30px] font-bold leading-none', r.score >= 80 && 'text-rec-green')}>{r.score}</div>
+              <div className={cn('tnum text-[30px] font-bold leading-none', r.score >= 80 && 'text-rec-green')}>
+                <CountUp value={r.score} ms={1000} />
+              </div>
               <div className="mt-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted">Score</div>
             </div>
           </div>

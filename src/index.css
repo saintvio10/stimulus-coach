@@ -159,3 +159,49 @@ input[type=number] { -moz-appearance: textfield; }
   .wr-in, .wr-pop, .wr-grow { animation-duration: 0.01s; }
   .wr-blob { animation: none; }
 }
+
+/* Daumenzone: Hauptaktion in Fenstern bleibt unten sichtbar, auch wenn der Inhalt länger ist */
+.sheet-cta {
+  position: sticky;
+  bottom: -1.25rem;
+  z-index: 5;
+  margin: 0 -1.25rem -1.25rem;
+  padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  background: rgb(var(--surface));
+  border-top: 1px solid rgb(var(--line) / 0.08);
+}
+
+/* ───── Animationen ───── */
+/* Häkchen zeichnet sich */
+.check-draw path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: check-draw .32s .05s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes check-draw { to { stroke-dashoffset: 0; } }
+
+/* Listen erscheinen gestaffelt */
+.stagger > * { animation: fade-up .38s cubic-bezier(.2,.8,.2,1) both; }
+.stagger > *:nth-child(2) { animation-delay: 30ms; }
+.stagger > *:nth-child(3) { animation-delay: 60ms; }
+.stagger > *:nth-child(4) { animation-delay: 90ms; }
+.stagger > *:nth-child(5) { animation-delay: 120ms; }
+.stagger > *:nth-child(6) { animation-delay: 150ms; }
+.stagger > *:nth-child(7) { animation-delay: 180ms; }
+.stagger > *:nth-child(8) { animation-delay: 210ms; }
+.stagger > *:nth-child(n+9) { animation-delay: 240ms; }
+@keyframes fade-up { from { opacity: 0.001; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Platzhalter beim Laden */
+.skeleton { border-radius: 1rem; background: linear-gradient(90deg, rgb(var(--raised)) 0%, rgb(var(--line) / 0.09) 50%, rgb(var(--raised)) 100%); background-size: 200% 100%; animation: shimmer 1.6s linear infinite; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Seitenwechsel (View Transitions): kurz überblenden und leicht nach oben gleiten; Navigation bleibt stehen */
+::view-transition-old(root) { animation: vt-out .18s ease-in both; }
+::view-transition-new(root) { animation: vt-in .28s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(8px); } }
+::view-transition-group(*) { animation-duration: .38s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
+::view-transition-group(nav) { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .check-draw path { animation: none; stroke-dashoffset: 0; }
+  .stagger > *, .skeleton { animation: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

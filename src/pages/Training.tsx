@@ -37,7 +37,7 @@ import { buildPlan, planToday } from '../engine/planner';
 import { adviseExercise, exposures } from '../engine/progression';
 import { restAfterSet, transitionRest } from '../engine/rest';
 import { detectPRs, sessionSets, sessionVolume } from '../engine/stats';
-import { Badge, Button, Card, Chip, Confirm, GlowProgress, Input, PageHeader, Sheet } from '../components/ui';
+import { Badge, Button, Card, Chip, Confirm, GlowProgress, Input, PageHeader, RepeatButton, Sheet } from '../components/ui';
 import { PlanReasons, QuickAvailability, SessionPreview } from '../components/Coach';
 import { ExerciseAnimation, ExerciseIcon } from '../components/ExerciseAnimation';
 import { FocusPlayer } from '../components/FocusPlayer';
@@ -61,10 +61,15 @@ import { BodyMap, targetFills } from '../components/BodyMap';
 import { MUSCLE, MUSCLES } from '../lib/muscles';
 import { cn, dateKey, fmtClock, fmtNum, fmtShortDay, nextWeight, prevWeight, fmtMin, addDays, loadHint } from '../lib/utils';
 import { unlockAudio } from '../components/RestTimer';
+import { withUndo } from '../lib/undo';
+import { useLaunch } from '../lib/launch';
+import { useFlip, withTransition } from '../lib/motion';
 import { sideMeasured } from '../engine/sides';
 
 export default function Training() {
   const active = useStore((s) => s.sessions.find((x) => x.status === 'active'));
+  // Schnellaktion „Training starten“ am App-Icon: landet hier – laufendes Training oder der heutige Plan mit Start
+  useEffect(() => void useLaunch.getState().take('train'), []);
   return active ? <Workout session={active} /> : <PlanView />;
 }
 
@@ -112,6 +117,8 @@ function Workout({ session }: { session: Session }) {
   const [finishOpen, setFinishOpen] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [focusUid, setFocusUid] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  useFlip(listRef);
   const hasTimer = useStore((x) => !!x.timer);
   // Tippen auf den Pausen-Timer → Fokus-Modus der aktuellen Übung
   const focusPending = useFocusRequest((f) => f.pending);
@@ -119,7 +126,7 @@ function Workout({ session }: { session: Session }) {
     if (!focusPending) return;
     useFocusRequest.getState().consume();
     const cur = currentExercise(session) ?? session.exercises.find((e) => !e.skipped);
-    if (cur) setFocusUid(cur.uid);
+    if (cur) withTransition(() => setFocusUid(cur.uid));
   }, [focusPending, session]);
 
   useEffect(() => {
@@ -179,7 +186,7 @@ function Workout({ session }: { session: Session }) {
                 // aufgeklappte Übung nur, wenn dort noch Sätze offen sind – sonst die aktuelle (nächste offene) Übung
                 const openSe = session.exercises.find((e) => e.uid === openUid);
                 const cur = currentExercise(session);
-                setFocusUid((openSe && !openSe.skipped && openSe.sets.some((x) => !x.done) ? openSe.uid : cur?.uid) ?? session.exercises[0]?.uid ?? null);
+                withTransition(() => setFocusUid((openSe && !openSe.skipped && openSe.sets.some((x) => !x.done) ? openSe.uid : cur?.uid) ?? session.exercises[0]?.uid ?? null));
               }}
               disabled={!session.exercises.length}
             >
@@ -206,12 +213,14 @@ function Workout({ session }: { session: Session }) {
       )}
 
       {newbie && session.exercises.length > 0 && !session.exercises.some((e) => e.sets.some((x) => x.done)) && <p className="-mb-1 px-1 text-[11.5px] text-muted">Tipp: Übung nach links wischen, um sie zu entfernen, wenn du sie nicht schaffst.</p>}
+      {/* Übungen gleiten beim Umsortieren, Austauschen oder Hinzufügen an ihren Platz */}
+      <div ref={listRef} className="flex flex-col gap-3">
       {session.exercises.map((se, i) => {
         const ex = exMap.get(se.exerciseId);
         if (!ex) return null;
         return (
+          <div key={se.uid} data-flip={se.uid}>
           <ExerciseCard
-            key={se.uid}
             index={i}
             session={session}
             se={se}
@@ -225,17 +234,20 @@ function Workout({ session }: { session: Session }) {
             }}
             onSwap={() => setPicker({ mode: 'swap', uid: se.uid })}
             onBusy={() => setBusyUid(se.uid)}
-            onFocus={() => setFocusUid(se.uid)}
+            onFocus={() => withTransition(() => setFocusUid(se.uid))}
+            vt={!focusUid}
             onNext={() => {
               // von vorne suchen: eine vorher ausgelassene (besetzte) Übung kommt direkt danach wieder
               const nxt = nextExerciseAfter(useStore.getState().sessions.find((x) => x.id === session.id) ?? session, se.uid);
               if (nxt) setOpenUid(nxt.uid);
             }}
           />
+          </div>
         );
       })}
+      </div>
 
-      {focusUid && <FocusPlayer session={session} startUid={focusUid} onClose={() => setFocusUid(null)} />}
+      {focusUid && <FocusPlayer session={session} startUid={focusUid} onClose={() => withTransition(() => setFocusUid(null))} />}
       {busyUid && session.exercises.find((e) => e.uid === busyUid) && (
         <BusySheet
           open
@@ -335,7 +347,10 @@ function ExerciseCard({
   onBusy,
   onNext,
   onFocus,
+  vt,
 }: {
+  /** Übungsbild gleitet beim Öffnen des Fokus-Modus in dessen große Medienfläche */
+  vt?: boolean;
   index: number;
   session: Session;
   se: SessionExercise;
@@ -428,7 +443,7 @@ function ExerciseCard({
     }
     haptic(pr ? [20, 30, 20] : 14);
     setJustDone(setId);
-    setTimeout(() => setJustDone((x) => (x === setId ? null : x)), 700);
+    setTimeout(() => setJustDone((x) => (x === setId ? null : x)), 1100);
     if (se.sets.every((x) => x.done || x.id === setId)) {
       setExDone(true);
       setTimeout(() => setExDone(false), 1400);
@@ -524,7 +539,10 @@ function ExerciseCard({
       {open && (
         <div className="flex flex-col gap-4 px-3 pb-4 sm:px-4">
           {/* Große Übungskarte */}
-          <div className="relative h-[19vh] max-h-[170px] min-h-[130px] overflow-hidden rounded-[24px] bg-[radial-gradient(90%_70%_at_50%_40%,rgb(var(--raised)),rgb(var(--bg)))]">
+          <div
+            className="relative h-[19vh] max-h-[170px] min-h-[130px] overflow-hidden rounded-[24px] bg-[radial-gradient(90%_70%_at_50%_40%,rgb(var(--raised)),rgb(var(--bg)))]"
+            style={vt ? { viewTransitionName: 'ex-media' } : undefined}
+          >
             <ExerciseVisual ex={ex} />
             <button
               onClick={onFocus}
@@ -773,11 +791,20 @@ function ExerciseCard({
                       aria-label={st.done ? 'Satz zurücksetzen' : 'Satz abschließen'}
                       onClick={() => completeSet(st.id, i)}
                       className={cn(
-                        'grid h-12 place-items-center rounded-xl transition active:scale-95',
+                        'grid h-12 place-items-center rounded-xl transition-[background-color,color,transform] duration-300 active:scale-95',
                         st.done ? 'bg-rec-green text-bg' : activeSet ? 'bg-fg text-bg' : 'bg-bg text-muted',
                       )}
                     >
-                      {st.done ? <Undo2 size={18} /> : <Check size={22} />}
+                      {justDone === st.id ? (
+                        // gerade abgehakt: Häkchen zeichnet sich, danach „Zurücksetzen“-Symbol
+                        <svg viewBox="0 0 24 24" width={24} height={24} className="check-draw animate-pop" aria-hidden>
+                          <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      ) : st.done ? (
+                        <Undo2 size={18} className="animate-fade-up" />
+                      ) : (
+                        <Check size={22} />
+                      )}
                     </button>
                   </div>
                   {(activeSet || noteFor === st.id) && !st.done && (
@@ -840,9 +867,8 @@ function ExerciseCard({
                         active={false}
                         className="h-8 text-rec-red"
                         onClick={() => {
-                          s.removeSet(session.id, se.uid, st.id);
                           setMenuFor(null);
-                          toast(`Satz ${i + 1} gelöscht`);
+                          withUndo(`Satz ${i + 1} gelöscht`, ['sessions'], () => s.removeSet(session.id, se.uid, st.id));
                         }}
                       >
                         <Trash2 size={13} /> Löschen
@@ -861,7 +887,7 @@ function ExerciseCard({
                         value={st.note}
                         onChange={(e) => s.updateSet(session.id, se.uid, st.id, { note: e.target.value })}
                       />
-                      <Button size="icon" variant="ghost" className="h-10 w-10" onClick={() => s.removeSet(session.id, se.uid, st.id)} aria-label="Satz löschen">
+                      <Button size="icon" variant="ghost" className="h-10 w-10" onClick={() => withUndo('Satz gelöscht', ['sessions'], () => s.removeSet(session.id, se.uid, st.id))} aria-label="Satz löschen">
                         <Trash2 size={15} />
                       </Button>
                     </div>
@@ -966,7 +992,7 @@ function ExerciseCard({
                 size="sm"
                 variant="secondary"
                 onClick={() => {
-                  se.sets.filter((x) => !x.done).forEach((x) => s.removeSet(session.id, se.uid, x.id));
+                  withUndo('Übung abgeschlossen', ['sessions'], () => se.sets.filter((x) => !x.done).forEach((x) => s.removeSet(session.id, se.uid, x.id)));
                   setTimeout(onNext, 200);
                 }}
               >
@@ -996,7 +1022,7 @@ function ExerciseCard({
                   label="Satz entfernen"
                   onClick={() => {
                     const last = [...se.sets].reverse().find((x) => !x.done);
-                    if (last) s.removeSet(session.id, se.uid, last.id);
+                    if (last) withUndo('Satz entfernt', ['sessions'], () => s.removeSet(session.id, se.uid, last.id));
                   }}
                 />
               )}
@@ -1241,9 +1267,9 @@ function NumStepper({
         scrub.active && 'scale-[1.03] ring-2 ring-accent shadow-[0_0_16px_rgb(var(--accent)/0.35)]',
       )}
     >
-      <button type="button" disabled={disabled} onClick={() => tap(-1)} className="grid h-full w-9 shrink-0 place-items-center text-muted active:bg-raised disabled:opacity-40" aria-label={`${label} verringern`}>
+      <RepeatButton disabled={disabled} onStep={() => tap(-1)} className="grid h-full w-9 shrink-0 place-items-center text-muted active:bg-raised disabled:opacity-40" label={`${label} verringern`}>
         <Minus size={16} />
-      </button>
+      </RepeatButton>
       <input
         id={id}
         type="text"
@@ -1267,9 +1293,9 @@ function NumStepper({
           setDraft(null);
         }}
       />
-      <button type="button" disabled={disabled} onClick={() => tap(1)} className="grid h-full w-9 shrink-0 place-items-center text-muted active:bg-raised disabled:opacity-40" aria-label={`${label} erhöhen`}>
+      <RepeatButton disabled={disabled} onStep={() => tap(1)} className="grid h-full w-9 shrink-0 place-items-center text-muted active:bg-raised disabled:opacity-40" label={`${label} erhöhen`}>
         <Plus size={16} />
-      </button>
+      </RepeatButton>
     </div>
   );
 }

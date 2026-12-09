@@ -7,6 +7,7 @@ import { fmtG, offByBarcode, offSearch, portion, searchBasics, searchMine, type 
 import { AI_USAGE_EVENT, fmtUsd, loadUsage, summarizeUsage } from '../lib/aiUsage';
 import { FoodAiError, analyzeFoodPhoto, getAiKey, setAiKey, shrinkPhoto, type FoodGuess } from '../lib/foodAi';
 import { cn, fmtNum } from '../lib/utils';
+import { withUndo } from '../lib/undo';
 import { Button, Card, Field, Input, Sheet } from './ui';
 
 type NewFood = Omit<FoodItem, 'id' | 'uses' | 'lastUsed'> & { id?: string };
@@ -90,6 +91,7 @@ export function PortionPicker({ food, day, source, onDone, meal }: { food: NewFo
           />
         </div>
       </div>
+      <div className="sheet-cta flex flex-col gap-2">
       <div className="tnum flex items-baseline justify-between rounded-2xl bg-accent/10 px-3.5 py-3">
         <span className="text-[13px] text-muted">{fmtG(g)}</span>
         <span className="text-[17px] font-semibold">
@@ -108,6 +110,7 @@ export function PortionPicker({ food, day, source, onDone, meal }: { food: NewFo
       >
         Eintragen
       </Button>
+      </div>
     </div>
   );
 }
@@ -366,7 +369,7 @@ export function FoodSearchSheet({ open, onClose, day, meal }: { open: boolean; o
           {mine.length > 0 && (
             <div>
               <div className="label mb-1.5">Meine Lebensmittel</div>
-              <ul className="flex flex-col gap-1">{mine.map((f) => row(f, f.id, 'db', () => s.removeFoodItem(f.id)))}</ul>
+              <ul className="flex flex-col gap-1">{mine.map((f) => row(f, f.id, 'db', () => withUndo(`${f.name} entfernt`, ['foods'], () => s.removeFoodItem(f.id))))}</ul>
             </div>
           )}
           {basics.length > 0 && (
@@ -667,9 +670,11 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
                       </span>
                     </div>
                     <p className="text-[11.5px] text-muted">Schätzung – Mengen und Namen kannst du anpassen. Fotos liegen oft 20–30 % daneben, vor allem bei Öl und Soßen.</p>
-                    <Button variant="primary" size="lg" onClick={save} disabled={!rows.some((r) => r.on && r.g > 0)}>
-                      Eintragen
-                    </Button>
+                    <div className="sheet-cta">
+                      <Button variant="primary" size="lg" className="w-full" onClick={save} disabled={!rows.some((r) => r.on && r.g > 0)}>
+                        Eintragen
+                      </Button>
+                    </div>
                   </>
                 )}
                 {cost != null && (

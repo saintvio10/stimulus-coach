@@ -4,11 +4,12 @@ import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
 import type { AnimPattern, Equipment, Exercise, MuscleId } from '../lib/types';
 import { MUSCLE, MUSCLES } from '../lib/muscles';
-import { Badge, Button, Card, Chip, Confirm, Field, Input, PageHeader, Select, Sheet, Switch } from '../components/ui';
+import { Badge, Button, Card, Chip, Field, Input, PageHeader, Select, Sheet, Switch } from '../components/ui';
 import { ExerciseAnimation, ExerciseIcon, SPECS } from '../components/ExerciseAnimation';
 import { ExercisePicker } from './Training';
 import { cn, uid, weightSteps, fmtNum, dateKey, fmtShortDay } from '../lib/utils';
 import { DEFAULT_EXERCISES } from '../data/exercises';
+import { withUndo } from '../lib/undo';
 import { StackGenerator } from '../components/WeightSteps';
 
 const EQUIP: Record<Equipment, string> = {
@@ -208,7 +209,6 @@ function EditSheet({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
   const [e, setE] = useState<Exercise>(ex);
   const [weightsText, setWeightsText] = useState(ex.weights?.join(', ') ?? '');
   const [cuesText, setCuesText] = useState(ex.cues.join('\n'));
-  const [confirmDel, setConfirmDel] = useState(false);
   const steps = weightSteps(e, s.settings);
   const save = () => {
     if (!e.name.trim()) return toast('Bitte einen Namen eingeben');
@@ -246,7 +246,14 @@ function EditSheet({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
         <div className="flex items-center justify-between gap-2">
           <div className="flex gap-2">
             {e.custom && exists && (
-              <Button variant="danger" size="sm" onClick={() => setConfirmDel(true)}>
+              <Button variant="danger" size="sm" onClick={() => {
+                  withUndo('Übung gelöscht', ['exercises'], () =>
+                    s.mutate((d) => {
+                      d.exercises = d.exercises.filter((x) => x.id !== e.id);
+                    }),
+                  );
+                  onClose();
+                }}>
                 <Trash2 size={14} /> Löschen
               </Button>
             )}
@@ -421,21 +428,6 @@ function EditSheet({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
           <Switch id="ed-lock" checked={e.locked} onChange={(v) => setE({ ...e, locked: v })} label="Gesperrt" />
         </div>
       </div>
-      <Confirm
-        open={confirmDel}
-        onClose={() => setConfirmDel(false)}
-        onConfirm={() => {
-          s.mutate((d) => {
-            d.exercises = d.exercises.filter((x) => x.id !== e.id);
-          });
-          toast('Übung gelöscht');
-          onClose();
-        }}
-        title="Übung löschen?"
-        text="Vergangene Trainings mit dieser Übung bleiben gespeichert, werden aber nicht mehr zugeordnet."
-        confirmLabel="Löschen"
-        danger
-      />
     </Sheet>
   );
 }

@@ -51,7 +51,12 @@ export function useSwipeDismiss(
         const sc = scrollRef?.current ?? (selfScroll ? el : null);
         const inScroller = !!sc && sc.contains(e.target as Node);
         const atTop = !inScroller || sc!.scrollTop <= 0;
-        if (y > 0 && Math.abs(y) > Math.abs(x) * 1.2 && atTop) {
+        // nach oben: nur „Nachgeben“ (Gummiband), wenn der Inhalt selbst nicht scrollt
+        const canScroll = !!sc && sc.scrollHeight > sc.clientHeight + 1;
+        if (y < 0 && Math.abs(y) > Math.abs(x) * 1.2 && !canScroll) {
+          dragging = true;
+          setPhase('drag');
+        } else if (y > 0 && Math.abs(y) > Math.abs(x) * 1.2 && atTop) {
           dragging = true;
           setPhase('drag');
         } else {
@@ -65,7 +70,7 @@ export function useSwipeDismiss(
       if (now > lastT) vel = (yy - lastY) / (now - lastT);
       lastY = yy;
       lastT = now;
-      cur = Math.max(0, y);
+      cur = y >= 0 ? y : -Math.min(28, Math.sqrt(-y) * 2.2);
       setDy(cur);
     };
     const end = () => {

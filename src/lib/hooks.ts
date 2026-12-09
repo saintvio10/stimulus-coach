@@ -4,6 +4,7 @@ import { useStore } from './store';
 import type { AppData, MuscleId } from './types';
 import { buildPlan, personalTarget } from '../engine/planner';
 import { computeAllStates } from '../engine/fatigue';
+import { withTransition } from './motion';
 import { allEvents } from '../engine/activities';
 
 export function useData(): AppData {
@@ -48,12 +49,21 @@ export function useMuscleStates() {
 }
 
 // ───── Toast ─────
-export const useToast = create<{ msg: string | null; show: (m: string) => void }>((set) => ({
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+let toastSeq = 0;
+export const useToast = create<{ msg: string | null; id: number; action: ToastAction | null; show: (m: string, opts?: { action?: ToastAction; ms?: number }) => void; hide: () => void }>((set) => ({
   msg: null,
-  show: (m) => {
-    set({ msg: m });
-    setTimeout(() => set((s) => (s.msg === m ? { msg: null } : s)), 2400);
+  id: 0,
+  action: null,
+  show: (m, opts) => {
+    const id = ++toastSeq;
+    set({ msg: m, id, action: opts?.action ?? null });
+    setTimeout(() => set((s) => (s.id === id ? { msg: null, action: null } : s)), opts?.ms ?? (opts?.action ? 5000 : 2400));
   },
+  hide: () => set({ msg: null, action: null }),
 }));
 
 /** Fokusmodus ganz unten gescrollt → App-Navigation (Übersicht, Training, …) darüber einblenden */
@@ -115,7 +125,8 @@ export const useRouter = create<{ route: Route; go: (r: Route) => void }>((set) 
     } catch {
       /* ignore */
     }
-    set({ route: r });
+    // Seitenwechsel als kurzer, fließender Übergang (wo unterstützt)
+    withTransition(() => set({ route: r }));
     try {
       window.scrollTo({ top: 0 });
     } catch {
@@ -125,7 +136,10 @@ export const useRouter = create<{ route: Route; go: (r: Route) => void }>((set) 
 }));
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('hashchange', () => useRouter.setState({ route: readHash() }));
+  window.addEventListener('hashchange', () => {
+    const r = readHash();
+    if (r !== useRouter.getState().route) withTransition(() => useRouter.setState({ route: r }));
+  });
 }
 
 // ───── Globale Suche ─────

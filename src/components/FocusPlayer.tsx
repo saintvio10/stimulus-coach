@@ -21,9 +21,11 @@ import { BeatHint } from './BeatHint';
 import { haptic, usePullToClose, useScrub, useSwipeAdjust } from '../lib/gestures';
 import { RestRing } from './RestRing';
 import { useFocusNav, usePRCelebration, useSetPopup } from '../lib/hooks';
-import { GlowProgress } from './ui';
+import { GlowProgress, RepeatButton, SwipeDown } from './ui';
+import { ladder } from '../engine/capacity';
 import { FocusProgress } from './FocusProgress';
 import { BusySheet } from './BusySheet';
+import { withUndo } from '../lib/undo';
 import { isOpenEx, nextExerciseAfter } from '../engine/current';
 
 /** Vollbild-Fokusmodus: eine Übung, großer Timer, Satz erfassen, vor/zurück. */
@@ -213,6 +215,14 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
     // Nach der letzten Übung-Satz: erst Feedback zum Gewicht, dann weiter zur nächsten Übung
     if (last) setTimeout(() => setFbUid(se.uid), 350);
   };
+  // Gewichtsstufen des Geräts rund um das aktuelle Gewicht – beim Antippen der Zahl direkt wählbar
+  const weightChoices = (() => {
+    const all = ladder(w ?? rec ?? 0, ex, s.settings, 8);
+    const c = w ?? rec ?? 0;
+    const i = all.findIndex((x) => x >= c - 1e-6);
+    const at = i < 0 ? all.length - 1 : i;
+    return all.slice(Math.max(0, at - 6), at + 7);
+  })();
   const stepW = (dir: 1 | -1) => {
     const base = w ?? rec ?? 0;
     setW(dir > 0 ? nextWeight(base, ex, s.settings) : prevWeight(base, ex, s.settings));
@@ -263,7 +273,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
         </div>
 
         {/* Medienfläche */}
-        <div className="relative h-[34vh] max-h-[360px] min-h-[200px] w-full shrink-0 overflow-hidden rounded-[28px] bg-[rgb(var(--img-bg))]">
+        <div className="relative h-[34vh] max-h-[360px] min-h-[200px] w-full shrink-0 overflow-hidden rounded-[28px] bg-[rgb(var(--img-bg))]" style={{ viewTransitionName: 'ex-media' }}>
           <ExerciseVisual ex={ex} dark />
           <div className="absolute right-3 top-3 flex gap-1 rounded-2xl bg-bg/40 p-1.5 backdrop-blur">
             <BodyMap side="front" colors={{}} fills={fills} className="h-20 w-9" />
@@ -390,7 +400,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
             <GoalBanner ex={ex} se={se} advice={advice} prior={prior} dark />
             {ex.unilateral ? (
               <>
-                <Stepper label={ex.equipment === 'bodyweight' ? 'Zusatzgewicht' : 'Gewicht'} hint={loadHint(ex) || undefined} value={w == null || (ex.equipment === 'bodyweight' && !w) ? (ex.equipment === 'bodyweight' ? 'ohne' : '–') : `${fmtNum(w)} kg`} onMinus={() => stepW(-1)} onPlus={() => stepW(1)} edit={{ value: w, onSet: setW }} />
+                <Stepper label={ex.equipment === 'bodyweight' ? 'Zusatzgewicht' : 'Gewicht'} hint={loadHint(ex) || undefined} value={w == null || (ex.equipment === 'bodyweight' && !w) ? (ex.equipment === 'bodyweight' ? 'ohne' : '–') : `${fmtNum(w)} kg`} onMinus={() => stepW(-1)} onPlus={() => stepW(1)} edit={{ value: w, onSet: setW }} choices={ex.equipment === 'bodyweight' ? undefined : weightChoices} />
                 <div className="relative grid grid-cols-2 gap-3">
                   <Stepper label="Links · Wdh." value={String(reps)} onMinus={() => setL(Math.max(0, reps - 1))} onPlus={() => setL(reps + 1)} />
                   <Stepper label="Rechts · Wdh." value={String(repsR)} onMinus={() => setR(Math.max(0, repsR - 1))} onPlus={() => setR(repsR + 1)} />
@@ -411,7 +421,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
               </>
             ) : (
               <div className="grid grid-cols-2 gap-3">
-                <Stepper label={ex.equipment === 'bodyweight' ? 'Zusatzgewicht' : 'Gewicht'} hint={loadHint(ex) || undefined} value={w == null || (ex.equipment === 'bodyweight' && !w) ? (ex.equipment === 'bodyweight' ? 'ohne' : '–') : `${fmtNum(w)} kg`} onMinus={() => stepW(-1)} onPlus={() => stepW(1)} edit={{ value: w, onSet: setW }} />
+                <Stepper label={ex.equipment === 'bodyweight' ? 'Zusatzgewicht' : 'Gewicht'} hint={loadHint(ex) || undefined} value={w == null || (ex.equipment === 'bodyweight' && !w) ? (ex.equipment === 'bodyweight' ? 'ohne' : '–') : `${fmtNum(w)} kg`} onMinus={() => stepW(-1)} onPlus={() => stepW(1)} edit={{ value: w, onSet: setW }} choices={ex.equipment === 'bodyweight' ? undefined : weightChoices} />
                 <Stepper label="Wiederholungen" value={String(reps)} onMinus={() => setReps(Math.max(0, reps - 1))} onPlus={() => setReps(reps + 1)} />
               </div>
             )}
@@ -459,7 +469,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
                 <button
                   onClick={() => {
                     const last = [...se.sets].reverse().find((x) => !x.done);
-                    if (last) s.removeSet(session.id, se.uid, last.id);
+                    if (last) withUndo('Satz entfernt', ['sessions'], () => s.removeSet(session.id, se.uid, last.id));
                   }}
                 >
                   − Satz entfernen
@@ -468,7 +478,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
               {setIndex > 0 && (
                 <button
                   onClick={() => {
-                    se.sets.filter((x) => !x.done).forEach((x) => s.removeSet(session.id, se.uid, x.id));
+                    withUndo('Übung beendet', ['sessions'], () => se.sets.filter((x) => !x.done).forEach((x) => s.removeSet(session.id, se.uid, x.id)));
                     if (idx < list.length - 1) setIdx(idx + 1);
                   }}
                 >
@@ -562,7 +572,9 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
           const toneCls = { good: 'text-rec-green', mixed: 'text-rec-yellow', light: 'text-accent', heavy: 'text-rec-orange' };
           return (
             <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] backdrop-blur-sm" role="dialog" aria-label="Feedback zur Übung">
-              <div className="w-full max-w-lg animate-fade-up rounded-[28px] bg-surface p-5 ring-1 ring-line/10">
+              <SwipeDown onClose={() => close()} className="w-full max-w-lg">
+              <div className="w-full animate-sheet-up rounded-[28px] bg-surface p-5 ring-1 ring-line/10">
+                <div className="mx-auto -mt-2 mb-2 h-[5px] w-9 rounded-full bg-line/25" aria-hidden />
                 <div className="text-[12px] font-semibold uppercase tracking-[0.12em] text-rec-green">Übung geschafft</div>
                 <div className="mt-1 text-[20px] font-semibold leading-tight">{fex.name}</div>
                 <div className="tnum mt-1 text-[13px] text-fg/55">
@@ -619,6 +631,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
                   ))}
                 </div>
               </div>
+              </SwipeDown>
             </div>
           );
         })()}
@@ -635,6 +648,7 @@ function Stepper({
   onPlus,
   hint,
   edit,
+  choices,
 }: {
   label: string;
   value: string;
@@ -643,6 +657,8 @@ function Stepper({
   hint?: string;
   /** Zahl antippen → direkte Eingabe (Dezimalkomma); genauer Wert wird übernommen */
   edit?: { value: number | null; onSet: (v: number | null) => void };
+  /** beim Eintippen zusätzlich die verfügbaren Stufen (z. B. Gewichte des Geräts) zum direkten Antippen */
+  choices?: number[];
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   // auf der Zahl hoch/runter wischen = Wert ändern
@@ -664,9 +680,9 @@ function Stepper({
         {hint && <span className="ml-1 normal-case tracking-normal text-fg/60">{hint}</span>}
       </div>
       <div ref={scrub.ref} data-scrub className="mt-1 flex items-center justify-between gap-1" style={{ touchAction: 'none' }}>
-        <button onClick={onMinus} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-fg/10" aria-label={`${label} verringern`}>
+        <RepeatButton onStep={onMinus} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-fg/10 active:scale-95" label={`${label} verringern`}>
           <Minus size={16} />
-        </button>
+        </RepeatButton>
         {edit && draft != null ? (
           <span className="flex min-w-0 flex-1 justify-center">
             <input
@@ -701,10 +717,31 @@ function Stepper({
         ) : (
           <span className="tnum whitespace-nowrap text-[17px] font-semibold">{value}</span>
         )}
-        <button onClick={onPlus} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-fg/10" aria-label={`${label} erhöhen`}>
+        <RepeatButton onStep={onPlus} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-fg/10 active:scale-95" label={`${label} erhöhen`}>
           <Plus size={16} />
-        </button>
+        </RepeatButton>
       </div>
+      {edit && draft != null && choices && choices.length > 1 && (
+        <div className="scroll-x -mx-2 mt-2 flex gap-1.5 px-2 pb-0.5" data-testid="weight-choices">
+          {choices.map((c) => (
+            <button
+              key={c}
+              type="button"
+              // aktuelles Gewicht beim Öffnen in die Mitte der Liste holen
+              ref={c === edit.value ? (el) => el?.scrollIntoView({ inline: 'center', block: 'nearest' }) : undefined}
+              // vor dem Blur des Eingabefelds auslösen
+              onPointerDown={(e) => {
+                e.preventDefault();
+                edit.onSet(c);
+                setDraft(null);
+              }}
+              className={cn('tnum h-9 shrink-0 animate-fade-up rounded-full px-3 text-[13.5px] font-semibold', c === edit.value ? 'bg-fg text-bg' : 'bg-fg/10 text-fg')}
+            >
+              {fmtNum(c)}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

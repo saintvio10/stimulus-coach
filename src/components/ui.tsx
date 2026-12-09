@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useSwipeDismiss } from '../lib/swipeDismiss';
 import { X } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { useAppeared } from '../lib/motion';
 import type { RecoveryColor } from '../lib/muscles';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'outline';
@@ -271,6 +272,90 @@ function SheetBody({ onClose, title, children, footer, wide, top }: { onClose: (
   );
 }
 
+/**
+ * +/−-Knopf: Antippen = ein Schritt; gedrückt halten = wiederholt, immer schneller (mit leichter Vibration).
+ * Hält eigene Berührungen von umgebenden Wisch-Gesten (Zahlen-Wischen) fern.
+ */
+export function RepeatButton({
+  onStep,
+  className,
+  children,
+  disabled,
+  label,
+}: {
+  onStep: () => void;
+  className?: string;
+  children: ReactNode;
+  disabled?: boolean;
+  label: string;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const st = useRef<{ t?: ReturnType<typeof setTimeout>; n: number; repeated: boolean }>({ n: 0, repeated: false });
+  const stepRef = useRef(onStep);
+  stepRef.current = onStep;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const stopProp = (e: TouchEvent) => e.stopPropagation();
+    el.addEventListener('touchstart', stopProp, { passive: true });
+    return () => {
+      el.removeEventListener('touchstart', stopProp);
+      clearTimeout(st.current.t);
+    };
+  }, []);
+  const stop = () => clearTimeout(st.current.t);
+  const tick = () => {
+    const s = st.current;
+    s.repeated = true;
+    s.n++;
+    stepRef.current();
+    try {
+      navigator.vibrate?.(4);
+    } catch {
+      /* ignore */
+    }
+    s.t = setTimeout(tick, Math.max(60, 240 - s.n * 22));
+  };
+  return (
+    <button
+      ref={ref}
+      type="button"
+      disabled={disabled}
+      aria-label={label}
+      className={cn('select-none [-webkit-touch-callout:none]', className)}
+      onPointerDown={() => {
+        st.current.repeated = false;
+        st.current.n = 0;
+        stop();
+        st.current.t = setTimeout(tick, 420);
+      }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={() => {
+        if (st.current.repeated) {
+          st.current.repeated = false;
+          return;
+        }
+        stepRef.current();
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Beliebiges Panel per Wisch nach unten schließen (gleiches Verhalten wie bei Sheets) */
+export function SwipeDown({ onClose, children, className }: { onClose: () => void; children: ReactNode; className?: string }) {
+  const sw = useSwipeDismiss(onClose, { selfScroll: true });
+  return (
+    <div ref={sw.ref} style={sw.style} className={className}>
+      {children}
+    </div>
+  );
+}
+
 /** Kreisförmige Fortschrittsanzeige */
 export function Ring({
   value,
@@ -287,7 +372,8 @@ export function Ring({
 }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const v = Math.max(0, Math.min(1, value));
+  // startet leer und füllt sich beim Erscheinen
+  const v = useAppeared() ? Math.max(0, Math.min(1, value)) : 0;
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90">
@@ -302,7 +388,7 @@ export function Ring({
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - v)}
-          style={{ transition: 'stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1)' }}
+          style={{ transition: 'stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)' }}
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">{children}</div>
@@ -311,9 +397,10 @@ export function Ring({
 }
 
 export function Bar({ value, color = 'rgb(var(--accent))', className, marker }: { value: number; color?: string; className?: string; marker?: number }) {
+  const on = useAppeared();
   return (
     <div className={cn('relative h-1.5 w-full overflow-hidden rounded-full bg-raised', className)}>
-      <div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%`, background: color }} />
+      <div className="h-full rounded-full transition-all duration-700 ease-out" style={{ width: `${on ? Math.max(0, Math.min(1, value)) * 100 : 0}%`, background: color }} />
       {marker != null && <div className="absolute top-0 h-full w-px bg-fg/50" style={{ left: `${Math.min(1, marker) * 100}%` }} />}
     </div>
   );
@@ -399,10 +486,23 @@ export function Confirm({
   );
 }
 
-export function Toast({ message }: { message: string | null }) {
+export function Toast({ message, action, onAction }: { message: string | null; action?: { label: string } | null; onAction?: () => void }) {
   if (!message) return null;
+  // mit Aktion (z. B. „Rückgängig“): unten in der Daumenzone, über der Navigation; sonst oben als kurze Info
+  if (action)
+    return createPortal(
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] z-[95] flex justify-center px-4 lg:bottom-6" data-testid="undo-toast">
+        <div className="pointer-events-auto flex animate-toast-up items-center gap-3 rounded-full border border-line/10 bg-raised py-1.5 pl-4 pr-1.5 text-sm shadow-[0_12px_40px_rgba(0,0,0,0.55)]">
+          <span className="min-w-0 truncate">{message}</span>
+          <button onClick={onAction} className="shrink-0 rounded-full bg-fg px-3.5 py-1.5 text-[13px] font-semibold text-bg active:scale-95">
+            {action.label}
+          </button>
+        </div>
+      </div>,
+      document.body,
+    );
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+12px)] z-[60] flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+12px)] z-[95] flex justify-center px-4">
       <div className="animate-fade-up rounded-full border border-line/10 bg-raised px-4 py-2 text-sm shadow-xl">{message}</div>
     </div>,
     document.body,
@@ -426,7 +526,7 @@ export function GlowProgress({
   onDark?: boolean;
   children?: ReactNode;
 }) {
-  const v = Math.max(0, Math.min(1, value));
+  const v = useAppeared() ? Math.max(0, Math.min(1, value)) : 0;
   const fillW = `max(${height}px, ${v * 100}%)`;
   const labelBase = cn(
     // volle Balkenbreite, Text rechts – so beziehen sich die %-Werte des Clip-Pfads auf den ganzen Balken

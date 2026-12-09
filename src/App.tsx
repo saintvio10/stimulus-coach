@@ -19,6 +19,7 @@ import { SearchSheet } from './components/Search';
 import type { AppData } from './lib/types';
 import { Suspense, lazy, useEffect } from 'react';
 // Analyse, Rückblicke, Katalog und Wissen erst bei Bedarf laden (kleinerer Start; Training/Heute/Essen bleiben sofort da)
+const HAS_VT = typeof document !== 'undefined' && 'startViewTransition' in document;
 const CalendarPage = lazy(() => import('./pages/Calendar'));
 const ExercisesPage = lazy(() => import('./pages/Exercises'));
 const MusclesPage = lazy(() => import('./pages/Muscles'));
@@ -80,6 +81,7 @@ export default function App() {
   const { route, go } = useRouter();
   const focusNav = useFocusNav((x) => x.show);
   const toast = useToast((s) => s.msg);
+  const toastAction = useToast((s) => s.action);
   const searchOpen = useSearch((x) => x.open);
   const setSearchOpen = useSearch((x) => x.set);
   const start = useStartScreen();
@@ -200,8 +202,23 @@ export default function App() {
         )}
         <SaveErrorBanner />
         <DemoBanner />
-        <div key={route} className="animate-fade-up">
-          <Suspense fallback={<div className="py-16 text-center text-[13px] text-muted">Lädt …</div>}>
+        {/* mit View Transitions übernimmt der Browser den Übergang – sonst kurzes Einblenden */}
+        <div key={route} className={HAS_VT ? undefined : 'animate-fade-up'}>
+          <Suspense
+            fallback={
+              // Platzhalter in Form der Seite statt „Lädt …“
+              <div className="flex flex-col gap-4 pt-2" aria-busy="true" aria-label="Lädt" data-testid="page-skeleton">
+                <div className="skeleton h-4 w-24" />
+                <div className="skeleton h-8 w-48" />
+                <div className="skeleton h-40 w-full" />
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="skeleton h-24" />
+                  <div className="skeleton h-24" />
+                </div>
+                <div className="skeleton h-56 w-full" />
+              </div>
+            }
+          >
             <Page />
           </Suspense>
         </div>
@@ -210,6 +227,7 @@ export default function App() {
 
       {/* Mobile: schwebende Navigationsleiste */}
       <nav
+        style={{ viewTransitionName: 'nav' }}
         data-testid="bottom-nav"
         data-hidden={barsHidden && !focusNav ? 'true' : 'false'}
         className={cn(
@@ -247,7 +265,14 @@ export default function App() {
       <SetPopup />
       <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
       {start.open && <StartScreen onClose={() => start.set(false)} />}
-      <Toast message={toast} />
+      <Toast
+        message={toast}
+        action={toastAction}
+        onAction={() => {
+          toastAction?.run();
+          useToast.getState().hide();
+        }}
+      />
     </div>
   );
 }

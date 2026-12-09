@@ -7,7 +7,25 @@ import { gestureLock, haptic } from '../lib/gestures';
  * Satz per Wischen nach rechts abhaken: Unter der Zeile erscheint ein grüner Haken, ab ~40 % Breite (oder schnellem
  * Wisch) wird ausgelöst. Senkrechtes Scrollen und Zahlen-Wischen bleiben unberührt; der Wisch löscht nicht die Übung.
  */
-export function SwipeComplete({ children, onComplete, disabled, className }: { children: ReactNode; onComplete: () => void; disabled?: boolean; className?: string }) {
+export function SwipeComplete({
+  children,
+  onComplete,
+  disabled,
+  className,
+  label = 'Erledigt',
+  icon,
+  innerClassName,
+}: {
+  children: ReactNode;
+  onComplete: () => void;
+  disabled?: boolean;
+  className?: string;
+  /** Text unter der Zeile beim Wischen (Standard „Erledigt“) */
+  label?: string;
+  icon?: ReactNode;
+  /** Hintergrund der Zeile selbst, damit die Aktion darunter erst beim Wischen sichtbar wird */
+  innerClassName?: string;
+}) {
   const [dx, setDx] = useState(0);
   const [anim, setAnim] = useState(true);
   const root = useRef<HTMLDivElement>(null);
@@ -99,11 +117,13 @@ export function SwipeComplete({ children, onComplete, disabled, className }: { c
           )}
           aria-hidden
         >
-          <Check size={20} strokeWidth={3} style={{ transform: `scale(${Math.min(1.25, 0.7 + dx / 300)})` }} />
-          Erledigt
+          <span className="grid place-items-center" style={{ transform: `scale(${Math.min(1.25, 0.7 + dx / 300)})` }}>
+            {icon ?? <Check size={20} strokeWidth={3} />}
+          </span>
+          {label}
         </div>
       )}
-      <div className={cn('relative', anim && 'transition-transform duration-200 ease-out')} style={{ transform: dx ? `translateX(${dx}px)` : undefined }}>
+      <div className={cn('relative', innerClassName, anim && 'transition-transform duration-200 ease-out')} style={{ transform: dx ? `translateX(${dx}px)` : undefined }}>
         {children}
       </div>
     </div>

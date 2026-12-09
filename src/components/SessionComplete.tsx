@@ -7,13 +7,13 @@ import type { AppData, MuscleId, Session, SetLog } from '../lib/types';
 import { personalTarget } from '../engine/planner';
 import { MUSCLE } from '../lib/muscles';
 import { ScrubChart } from './ScrubChart';
-import { Confirm } from './ui';
 import { cn, fmtDate, fmtMin, fmtNum, fmtShortDay, relDayLabel } from '../lib/utils';
 import { bodyWeightAt, estimateKcal, exerciseComparison, sessionStats, sessionsThisWeek, fmtMinSec, KCAL_MET, type ExerciseCompare } from '../engine/sessionStats';
 import { streakInfo } from '../engine/stats';
 import { weeklyQuests } from '../engine/quests';
 import { RPE_SCALE, rpeLabel, sessionLoad } from '../engine/srpe';
 import { FigureFrame, MuscleFigure } from './MuscleFigure';
+import { withUndo } from '../lib/undo';
 import { BackupButton } from './Backup';
 
 /** Zahl hochzählen lassen (kurz, ~0,9 s) */
@@ -371,7 +371,6 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
   const streak = streakInfo(s.sessions, s.settings.sessionsPerWeek, session.date);
   // Wochen-Aufgaben, die genau diese Einheit erledigt hat (Ziele wie auf der Übersicht)
   const spw = usePlan().spw;
-  const [delOpen, setDelOpen] = useState(false);
   const toast = useToast((t) => t.show);
   const questsDone = useMemo(() => {
     const data = s as unknown as AppData;
@@ -636,26 +635,19 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
           >
             Alle Statistiken ansehen
           </button>
-          <button onClick={() => setDelOpen(true)} className="h-11 rounded-full text-[13.5px] font-medium text-rec-red/80" data-testid="delete-session">
+          <button
+            onClick={() => {
+              onClose();
+              withUndo('Training gelöscht', ['sessions', 'deleted', 'timer'], () => {
+                s.deleteSession(session.id);
+                if (s.timer) s.stopTimer();
+              });
+            }}
+            className="h-11 rounded-full text-[13.5px] font-medium text-rec-red/80" data-testid="delete-session">
             Training löschen
           </button>
         </div>
       </div>
-      <Confirm
-        open={delOpen}
-        onClose={() => setDelOpen(false)}
-        onConfirm={() => {
-          onClose();
-          s.deleteSession(session.id);
-          if (s.timer) s.stopTimer();
-          toast('Training gelöscht');
-        }}
-        title="Training löschen?"
-        text="Die Einheit wird endgültig entfernt (auch auf deinen anderen Geräten). Regeneration, Volumen und Empfehlungen werden neu berechnet."
-        confirmLabel="Löschen"
-        danger
-        top
-      />
     </div>
   );
 }

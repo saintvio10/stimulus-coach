@@ -31,6 +31,7 @@ import { RECOVERY_COLORS } from '../lib/muscles';
 import { sessionSets } from '../engine/stats';
 import { recPct, recoveryBarColor } from './RecoveryBars';
 import { recoveryInfo } from '../engine/fatigue';
+import { useAppeared } from '../lib/motion';
 import { currentExercise } from '../engine/current';
 
 function greeting() {
@@ -535,7 +536,7 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
               <Pill icon={<Layers size={14} />}>{planned.exercises.reduce((a, p) => a + p.sets, 0)} Sätze</Pill>
             </div>
             <MuscleWeekRings session={planned} />
-            <ul className="flex flex-col gap-1">
+            <ul className="stagger flex flex-col gap-1">
               {(all ? planned.exercises : planned.exercises.slice(0, 4)).map((p, i) => {
                 const ex = exMap.get(p.exerciseId);
                 if (!ex) return null;
@@ -880,7 +881,7 @@ function RestDayFill({ next, onNext }: { next: PlannedSession | null; onNext: (d
           </span>
         </div>
         {recovering.length ? (
-          <ul className="flex flex-col gap-2">
+          <ul className="stagger flex flex-col gap-2">
             {recovering.map(({ m, pct }) => (
               <li key={m.id} className="flex flex-col gap-1">
                 <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
@@ -1537,7 +1538,8 @@ function DoneToday({ session, nextPlanned, onNext }: { session: Session; nextPla
   const [prOpen, setPrOpen] = useState(false);
   const prCmp = useMemo(() => (prOpen ? exerciseComparison(session, s.sessions, s.exercises) : []), [prOpen, session, s.sessions, s.exercises]);
   const planned = st.plannedSets && st.plannedSets > 0 ? st.plannedSets : st.sets;
-  const ratio = planned ? Math.min(1, st.sets / planned) : 1;
+  const appeared = useAppeared();
+  const ratio = !appeared ? 0 : planned ? Math.min(1, st.sets / planned) : 1;
   const week = sessionsThisWeek(s.sessions, session.date);
   const goal = Math.max(1, s.settings.sessionsPerWeek);
   const R = 30;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronRight, Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useCompletion, usePlan, useToast } from '../lib/hooks';
-import { Badge, Button, Card, Confirm, PageHeader, SectionTitle, Sheet, Switch } from '../components/ui';
+import { Badge, Button, Card, PageHeader, SectionTitle, Sheet, Switch } from '../components/ui';
 import { DayDuration, SessionPreview } from '../components/Coach';
 import type { Availability, Session } from '../lib/types';
 import { MONTHS, WEEKDAYS_LONG, addDays, cn, dateKey, fmtNum, parseKey, relDayLabel, weekdayOf } from '../lib/utils';
@@ -11,6 +11,7 @@ import { ExerciseIcon } from '../components/ExerciseAnimation';
 import { ActivitySheet } from '../components/Extras';
 import { ActivityEdit, ConfirmPlanned, TripSheet, UpcomingPlans } from '../components/Plans';
 import { TRIP_GEAR, tripOn, tripRange } from '../engine/trips';
+import { withUndo } from '../lib/undo';
 import { ACTIVITY_TYPES, INTENSITY, activityLabel } from '../engine/activities';
 
 export default function CalendarPage() {
@@ -180,7 +181,6 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
   const s = useStore();
   const plan = usePlan();
   const toast = useToast((t) => t.show);
-  const [del, setDel] = useState<Session | null>(null);
   const [act, setAct] = useState(false);
   const [tripEdit, setTripEdit] = useState(false);
   const [editAct, setEditAct] = useState<string | null>(null);
@@ -259,7 +259,7 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
                   Zusammenfassung ansehen →
                 </button>
               </div>
-              <Button size="icon" variant="ghost" onClick={() => setDel(x)} aria-label="Training löschen">
+              <Button size="icon" variant="ghost" onClick={() => withUndo('Training gelöscht', ['sessions', 'deleted'], () => s.deleteSession(x.id))} aria-label="Training löschen">
                 <Trash2 size={15} />
               </Button>
             </div>
@@ -330,18 +330,6 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
       </div>
       <ActivitySheet key={day} open={act} onClose={() => setAct(false)} date={day} />
       {tripEdit && <TripSheet open onClose={() => setTripEdit(false)} trip={tripHere} from={day} />}
-      <Confirm
-        open={!!del}
-        onClose={() => setDel(null)}
-        onConfirm={() => {
-          if (del) s.deleteSession(del.id);
-          toast('Training gelöscht');
-        }}
-        title="Training löschen?"
-        text="Die Einheit wird endgültig entfernt. Regeneration, Volumen und Empfehlungen werden neu berechnet."
-        confirmLabel="Löschen"
-        danger
-      />
     </Sheet>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Camera, Check, ChefHat, ChevronDown, Info, Minus, Pencil, Plus, ScanBarcode, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
@@ -8,6 +8,10 @@ import { applyCalorieChange, calorieAdvice, startingCalories } from '../engine/s
 import { cn, dateKey, fmtNum } from '../lib/utils';
 import { Button, Card, Field, Input, Ring, Sheet, Switch } from './ui';
 import { BarcodeSheet, FoodSearchSheet, FoodThumb, PhotoSheet, PortionPicker } from './FoodAdd';
+import { withUndo } from '../lib/undo';
+import { useLaunch } from '../lib/launch';
+import { SwipeComplete } from './SwipeComplete';
+import { useAppeared, useCountUp, useFlip } from '../lib/motion';
 import { MEALS, MEAL_SPLITS, QUICK_FOODS, dayTargets, frequentFoods, groupByMeal, kcalStatus, mealByTime, mealSplitOf, mealSuggestions, mealTargets, optNum, proteinPerMealMin, scaleEntry, sumEntries, type DayTargets, type EntrySum, type MealTarget } from '../engine/meals';
 
 
@@ -31,7 +35,9 @@ export function DaySummary({ eaten, t }: { eaten: EntrySum; t: DayTargets }) {
   };
   const full = Math.max(1, t.kcalMax);
   const at = (k: number) => start + SWEEP * Math.max(0, Math.min(1, k / full));
-  const end = at(eaten.kcal);
+  // Bogen und Zahlen zählen beim Öffnen bzw. nach einem Eintrag sanft zum neuen Stand
+  const k = useCountUp(eaten.kcal);
+  const end = at(k);
   const [dx, dy] = pt(end);
   const color = st.state === 'above' ? 'rgb(var(--rec-orange))' : st.state === 'in' ? 'rgb(var(--rec-green))' : 'rgb(var(--accent))';
   const [goalOpen, setGoalOpen] = useState(false);
@@ -39,7 +45,7 @@ export function DaySummary({ eaten, t }: { eaten: EntrySum; t: DayTargets }) {
     <Card className="px-4 pb-5 pt-3" data-testid="day-summary">
       {goalOpen && <GoalSheet onClose={() => setGoalOpen(false)} />}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
-        <Stat value={logged ? fmtK(eaten.kcal) : '–'} label="Gegessen" />
+        <Stat value={logged ? fmtK(k) : '–'} label="Gegessen" />
         <div className="relative h-[150px] w-[176px]">
           <svg viewBox="0 0 200 175" className="h-full w-full" aria-hidden>
             <path d={arc(start, start + SWEEP)} fill="none" stroke="rgb(var(--line) / 0.12)" strokeWidth={SW} strokeLinecap="round" />
@@ -55,7 +61,7 @@ export function DaySummary({ eaten, t }: { eaten: EntrySum; t: DayTargets }) {
               </>
             ) : st.state === 'below' ? (
               <>
-                <div className="tnum text-[30px] font-bold leading-none tracking-tight">{fmtK(t.kcal - eaten.kcal)}</div>
+                <div className="tnum text-[30px] font-bold leading-none tracking-tight">{fmtK(t.kcal - k)}</div>
                 <div className="mt-1 text-[12px] text-muted">Übrig · Zielbereich ab {fmtK(t.kcalMin)}</div>
               </>
             ) : st.state === 'in' ? (
@@ -65,7 +71,7 @@ export function DaySummary({ eaten, t }: { eaten: EntrySum; t: DayTargets }) {
               </>
             ) : (
               <>
-                <div className="tnum text-[30px] font-bold leading-none tracking-tight text-rec-orange">+{fmtK(-st.toMax)}</div>
+                <div className="tnum text-[30px] font-bold leading-none tracking-tight text-rec-orange">+{fmtK(Math.max(0, k - t.kcalMax))}</div>
                 <div className="mt-1 text-[12px] text-muted">über dem Zielbereich</div>
               </>
             )}
@@ -119,12 +125,13 @@ function Macro({ label, sum, k, goal }: { label: string; sum: EntrySum; k: 'prot
   const value = sum[k];
   const unknown = sum.unknown[k];
   const allUnknown = sum.count > 0 && unknown === sum.count;
-  const v = goal > 0 ? Math.min(1, value / goal) : 0;
+  const on = useAppeared();
+  const v = on && goal > 0 ? Math.min(1, value / goal) : 0;
   return (
     <div className="flex flex-col items-center gap-1.5 text-center" data-testid={`macro-${k}`} data-unknown={unknown}>
       <div className="text-[12.5px] text-muted">{label}</div>
       <div className="relative h-1.5 w-full rounded-full bg-line/10">
-        {!allUnknown && <div className={cn('absolute inset-y-0 left-0 rounded-full', value > goal * 1.1 ? 'bg-rec-orange' : 'bg-accent', unknown > 0 && 'opacity-60')} style={{ width: `${v * 100}%` }} />}
+        {!allUnknown && <div className={cn('absolute inset-y-0 left-0 rounded-full', value > goal * 1.1 ? 'bg-rec-orange' : 'bg-accent', unknown > 0 && 'opacity-60')} style={{ width: `${v * 100}%`, transition: 'width .8s cubic-bezier(.2,.8,.2,1)' }} />}
       </div>
       <div className="tnum text-[12.5px] font-semibold">
         {sum.count === 0 ? '–' : allUnknown ? '?' : `${unknown > 0 ? '≥ ' : ''}${fmtK(value)}`} / {fmtK(goal)} g
@@ -150,6 +157,10 @@ export function MealList({ day, targets }: { day: string; targets: DayTargets })
   const byTime = mealByTime();
   const autoMeal: MealId = mt.find((x) => x.id === byTime)!.kcal > 0 ? byTime : 'snack';
   const rows = MEALS.filter((m) => mt.find((x) => x.id === m.id)!.kcal > 0 || groups[m.id].length);
+  // Schnellaktion „Essen eintragen“ am App-Icon → direkt das Eintragen der aktuellen Mahlzeit
+  useEffect(() => {
+    if (useLaunch.getState().take('food')) setOpen({ kind: 'add', meal: autoMeal });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <div className="mt-2 flex items-baseline justify-between px-1">
@@ -257,7 +268,7 @@ function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial:
         </div>
         <div>
           <div className="label mb-1">{freq.length ? 'Häufig gegessen' : 'Vorschläge'}</div>
-          <ul className="flex flex-col divide-y divide-line/[0.06]" data-testid="frequent">
+          <ul className="stagger flex flex-col divide-y divide-line/[0.06]" data-testid="frequent">
             {list.map((q) => (
               <li key={q.name}>
                 <button onClick={() => add(Object.fromEntries(Object.entries(q).filter(([k]) => k !== 'count')) as Omit<FoodEntry, 'id'>)} className="flex w-full items-center gap-3 py-2.5 text-left">
@@ -344,6 +355,8 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
   const minP = proteinPerMealMin(s.profile.weight);
   const imgOf = (id?: string) => (id ? s.foods?.find((f) => f.id === id)?.image : undefined);
   const main = meal === 'breakfast' || meal === 'lunch' || meal === 'dinner';
+  const entriesRef = useRef<HTMLUListElement>(null);
+  useFlip(entriesRef);
   const [edit, setEdit] = useState<FoodEntry | null>(null);
   const shown = (k: 'protein' | 'carbs' | 'fat') => (!sum.count ? '–' : sum.unknown[k] === sum.count ? '?' : `${sum.unknown[k] ? '≥' : ''}${fmtK(sum[k])}`);
   if (edit) return <EntryEditSheet day={day} entry={edit} onClose={() => setEdit(null)} />;
@@ -373,9 +386,21 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
             Noch {fmtK(minP - sum.protein)} g Eiweiß bis {minP} g (0,4 g/kg) – ab da nutzt eine Mahlzeit den Muskelaufbau voll aus.
           </p>
         )}
-        <ul className="flex flex-col divide-y divide-line/[0.06]">
+        <ul ref={entriesRef} className="flex flex-col divide-y divide-line/[0.06]">
           {entries.map((e) => (
-            <li key={e.id} className="flex items-center gap-2 py-2.5 text-[14px]">
+            <li key={e.id} data-flip={e.id}>
+            {/* nach rechts wischen = dasselbe noch einmal eintragen (z. B. zweiter Kaffee) */}
+            <SwipeComplete
+              label="Noch einmal"
+              icon={<Plus size={20} strokeWidth={3} />}
+              innerClassName="bg-surface"
+              onComplete={() => {
+                const { id: _id, ...rest } = e;
+                void _id;
+                withUndo(`${e.name.split(',')[0]} noch einmal eingetragen`, ['nutrition'], () => s.addFood(day, rest));
+              }}
+            >
+            <div className="flex items-center gap-2 py-2.5 text-[14px]">
               {imgOf(e.foodId) && <FoodThumb src={imgOf(e.foodId)} size={36} />}
               <button className="min-w-0 flex-1 text-left" onClick={() => setEdit(e)} aria-label={`${e.name} bearbeiten`}>
                 <div className="truncate">
@@ -405,9 +430,11 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
                   </option>
                 ))}
               </select>
-              <Button size="icon" variant="ghost" onClick={() => s.removeFood(day, e.id)} aria-label="Löschen">
+              <Button size="icon" variant="ghost" onClick={() => withUndo(`${e.name.split(',')[0]} gelöscht`, ['nutrition'], () => s.removeFood(day, e.id))} aria-label="Löschen">
                 <Trash2 size={14} />
               </Button>
+            </div>
+            </SwipeComplete>
             </li>
           ))}
           {!entries.length && <li className="py-6 text-center text-[13px] text-muted">Noch nichts eingetragen.</li>}
