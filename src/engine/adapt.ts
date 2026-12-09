@@ -1,7 +1,7 @@
 import { MUSCLE, MUSCLES } from '../lib/muscles';
 import type { AppData, MuscleId, Session, VolumeAdjust } from '../lib/types';
 import { addDays, clamp, dateKey, diffDays, e1rm, fmtNum } from '../lib/utils';
-import { exposures, workingWeight } from './progression';
+import { muscleStrength } from './strength';
 import { readinessScore } from './readiness';
 import { confirmedRir } from './style';
 
@@ -42,48 +42,11 @@ export function computeVolumeAdjust(data: AppData, now = Date.now()): { map: Par
     //   neu gesammelt: der Wechsel zu passenderen Gewichten ist kein Leistungsabfall
     // • schwache Tage (schweres Aufwärmen, Tagesform, Bereitschaft < 45) zählen nicht
     // • erst ab 3 vergleichbaren Einheiten über ≥ 10 Tage je Übung, Änderungen erst ab 4 Messpunkten je Muskel
-    const exIds = new Set(
-      recent.flatMap((s: Session) => s.exercises.filter((e) => !e.skipped && exById.get(e.exerciseId)?.primary === m).map((e) => e.exerciseId)),
-    );
-    let wsum = 0,
-      tsum = 0,
-      count = 0,
-      resets = 0;
-    for (const id of exIds) {
-      const ex = exposures(id, recent).reverse(); // älteste zuerst
-      count += ex.length;
-      let seg: { x: number; y: number }[] = [];
-      let prevW: number | null = null;
-      let prevRange = '';
-      for (const e of ex) {
-        const weak = e.warmup === 'hard' || e.declineReason === 'dayform' || (readinessScore(data.checkIns[e.date]) ?? 100) < 45;
-        if (weak) continue;
-        const w = workingWeight(e.sets);
-        const range = `${e.repMin}-${e.repMax}`;
-        if (prevW != null && ((w > 0 && w < prevW * 0.95) || range !== prevRange)) {
-          if (seg.length) resets++;
-          seg = [];
-        }
-        prevW = w;
-        prevRange = range;
-        const atW = e.sets.filter((x) => (x.weight ?? 0) === w);
-        const ys = atW.map((x) => e1rm(w, x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0, confirmedRir(x, e.targetRir))).filter((y) => y > 0);
-        if (!ys.length) continue;
-        // bester Satz am Arbeitsgewicht: misst die Kraft, nicht die Pausengestaltung (Folgesätze hängen stark von der Pause ab)
-        seg.push({ x: e.t / 86_400_000, y: Math.max(...ys) });
-      }
-      if (seg.length < 3 || seg[seg.length - 1].x - seg[0].x < 10) continue;
-      // Lineare Regression e1RM ~ Tage, hochgerechnet auf 4 Wochen, relativ zum Mittelwert
-      const pts = seg;
-      const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
-      const my = pts.reduce((a, p) => a + p.y, 0) / pts.length;
-      const den = pts.reduce((a, p) => a + (p.x - mx) ** 2, 0);
-      if (!den || !my) continue;
-      const slope = pts.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0) / den;
-      tsum += ((slope * 28) / my) * 100 * pts.length;
-      wsum += pts.length;
-    }
-    if (!enoughHistory || count < 3 || !wsum) {
+    // dieselbe Kennzahl wie in der Muskelanalyse: bester Satz am Arbeitsgewicht, gleiches Zeitfenster (src/engine/strength.ts)
+    const st = muscleStrength(data, m, now);
+    const { resets, count } = st;
+    const wsum = st.points;
+    if (!enoughHistory || count < 3 || st.best == null) {
       map[m] = {
         ...prev,
         reason:
@@ -95,7 +58,7 @@ export function computeVolumeAdjust(data: AppData, now = Date.now()): { map: Par
       };
       continue;
     }
-    const trend = tsum / wsum;
+    const trend = st.best;
     // Ursachen prüfen, bevor bei Stagnation Volumen ergänzt wird (mehr Sätze helfen nur, wenn Volumen der Engpass ist):
     // • Anstrengung: bestätigter RIR im Schnitt deutlich über dem Ziel → erst näher ans Versagen, nicht mehr Sätze
     // • Regelmäßigkeit: Lücken > 10 Tage zwischen Einheiten dieses Muskels → Frequenz/Anwesenheit ist der Engpass
@@ -119,17 +82,17 @@ export function computeVolumeAdjust(data: AppData, now = Date.now()): { map: Par
     let reason: string;
     if (wsum < 4 && avgSore < 2) {
       // Unsichere Datenlage: Trend anzeigen, aber nichts automatisch ändern
-      reason = `Trend ${trend >= 0 ? '+' : ''}${fmtNum(trend)} % aus nur ${wsum} vergleichbaren Einheiten – noch unsicher, Volumen bleibt`;
+      reason = `Bester Satz ${trend >= 0 ? '+' : ''}${fmtNum(trend)} % aus nur ${wsum} vergleichbaren Einheiten – noch unsicher, Volumen bleibt`;
     } else if (trend <= -2 || avgSore >= 2) {
       factor = clamp(+(prev.factor * 0.85).toFixed(2), 0.7, 1.3);
-      reason = trend <= -2 ? `Leistung ${fmtNum(trend)} % in 4 Wochen → Volumen −15 % für bessere Erholung (Modellregel, Schwelle anpassbar)` : 'Häufig starker Muskelkater → Volumen −15 % (Modellregel)';
+      reason = trend <= -2 ? `Kraft (bester Satz) ${fmtNum(trend)} % in 4 Wochen → Volumen −15 % für bessere Erholung (Modellregel, Schwelle anpassbar)` : 'Häufig starker Muskelkater → Volumen −15 % (Modellregel)';
     } else if (trend < 1.5 && (farFromFailure || longGap || lowSleep)) {
-      reason = `Stagnation (${trend >= 0 ? '+' : ''}${fmtNum(trend)} % in 4 Wochen), aber wahrscheinlich nicht wegen zu wenig Volumen: ${[farFromFailure ? 'Sätze endeten meist deutlich vor dem Ziel-RIR' : '', longGap ? 'Lücken über 10 Tage zwischen den Einheiten' : '', lowSleep ? 'wenig Schlaf (Ø < 6,5 h)' : ''].filter(Boolean).join(', ')} → Volumen bleibt`;
+      reason = `Stagnation (bester Satz ${trend >= 0 ? '+' : ''}${fmtNum(trend)} % in 4 Wochen), aber wahrscheinlich nicht wegen zu wenig Volumen: ${[farFromFailure ? 'Sätze endeten meist deutlich vor dem Ziel-RIR' : '', longGap ? 'Lücken über 10 Tage zwischen den Einheiten' : '', lowSleep ? 'wenig Schlaf (Ø < 6,5 h)' : ''].filter(Boolean).join(', ')} → Volumen bleibt`;
     } else if (trend < 1.5 && avgSore < 1.5 && (avgReady == null || avgReady >= 55)) {
       factor = clamp(+(prev.factor + 0.1).toFixed(2), 0.7, 1.3);
-      reason = `Stagnation (${trend >= 0 ? '+' : ''}${fmtNum(trend)} % in 4 Wochen) bei guter Erholung → +10 % Volumen (Modellregel, Schwelle anpassbar)`;
+      reason = `Stagnation (bester Satz ${trend >= 0 ? '+' : ''}${fmtNum(trend)} % in 4 Wochen) bei guter Erholung → +10 % Volumen (Modellregel, Schwelle anpassbar)`;
     } else if (trend >= 1.5) {
-      reason = `Fortschritt +${fmtNum(trend)} % in 4 Wochen → Volumen bleibt`;
+      reason = `Fortschritt: bester Satz +${fmtNum(trend)} % in 4 Wochen → Volumen bleibt`;
     } else {
       reason = 'Stagnation, aber Erholung eingeschränkt → Volumen bleibt, Fokus auf Schlaf/Regeneration';
     }

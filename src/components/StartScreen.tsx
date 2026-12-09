@@ -7,7 +7,7 @@ import { useRouter, useToast } from '../lib/hooks';
 import type { AppData, Availability } from '../lib/types';
 import { addDays, cn, dateKey, endOfWeek, weekdayOf, WEEKDAYS_LONG, fmtDate, fmtMin } from '../lib/utils';
 import { buildPlan, PLAN_DAYS } from '../engine/planner';
-import { generateDemo } from '../lib/demo';
+import { enterDemo } from '../lib/demoMode';
 import { exportData } from '../lib/store';
 import { ExerciseAnimation } from './ExerciseAnimation';
 import { Button, Chip, Switch } from './ui';
@@ -151,8 +151,8 @@ export function StartScreen({ onClose }: { onClose: () => void }) {
             </Button>
             <Button
               variant="ghost"
-              onClick={() => {
-                s.replaceAll(generateDemo(exportData()));
+              onClick={async () => {
+                await enterDemo().catch(() => undefined);
                 setStep('availability');
               }}
             >

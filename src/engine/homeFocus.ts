@@ -1,6 +1,6 @@
 import type { Exercise, HomeGroup, HomeFocusValue, MuscleId } from '../lib/types';
 import type { PlannedSession } from './planner';
-import { MUSCLE } from '../lib/muscles';
+import { MUSCLE, isReached } from '../lib/muscles';
 import { fmtNum } from '../lib/utils';
 
 /** Muskelgruppen, die man beim Training ohne Gym einzeln anwählen kann */
@@ -82,7 +82,7 @@ export function focusStatus(plan: PlannedSession, groups: HomeGroup[], exercises
     if (tired && direct < 1) return { group: g, tone: 'warn', text: `${tired.reason.replace(/ – voraussichtlich.*$/, '').replace(/\.$/, '')} – heute keine eigene Übung.` };
     if (target > 0 && vol7 >= target) return { group: g, tone: 'warn', text: `Wochenziel schon erreicht (${week}) – ${direct >= 1 ? `heute nur ${direct} ${direct === 1 ? 'Satz' : 'Sätze'}` : `heute nicht nötig${ind}`}.` };
     if (direct >= 1) {
-      const fill = vol7 + all >= target * 0.95;
+      const fill = isReached(vol7 + all, target);
       return { group: g, tone: 'ok', text: `${direct} ${direct === 1 ? 'Satz' : 'Sätze'} geplant (${week}${fill ? ' → damit ist das Wochenziel erreicht' : ''})${direct === 1 ? ' – mehr ist heute nicht nötig' : ''}.` };
     }
     return { group: g, tone: 'muted', text: ds[0]?.reason ?? 'Heute keine passende Übung.' };

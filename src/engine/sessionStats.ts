@@ -1,5 +1,5 @@
 import type { AppData, Exercise, MuscleId, Session, SetLog } from '../lib/types';
-import { MUSCLE, MUSCLES } from '../lib/muscles';
+import { MUSCLE, MUSCLES, isReached } from '../lib/muscles';
 import { addDays, dateKey, e1rm, fmtNum, startOfWeek, WEEKDAYS_LONG, weekdayOf } from '../lib/utils';
 import { sessionSets, sessionVolume, streakInfo, weekStreak } from './stats';
 import { activityMinutes } from './activities';
@@ -108,6 +108,14 @@ export interface SetDiff {
  *   2,5 % weniger Gewicht ≈ 1 Wdh. mehr nötig. Mehr Gewicht mit etwas weniger Wdh. (bis −5 %) gilt als besser;
  * – mehr als 20 % Unterschied: nicht vergleichbar (Kraftschätzungen über weit entfernte Wdh.-Bereiche sind unzuverlässig).
  */
+/**
+ * Gemeinsame Regel für Vergleichbarkeit über verschiedene Gewichte (Satzvergleich, Übungszusammenfassung, „seit Beginn“):
+ * Gewichte, die mehr als 20 % auseinanderliegen – egal in welche Richtung –, werden nicht über die Kraftschätzung verglichen
+ * (Epley ist über große Wdh.-Unterschiede unzuverlässig; oft steckt ein Geräte- oder Variantenwechsel dahinter).
+ */
+export const COMPARABLE_JUMP = 0.2;
+export const comparableWeights = (a: number, b: number) => a > 0 && b > 0 && Math.abs(a - b) <= COMPARABLE_JUMP * Math.max(a, b);
+
 export function compareSet(today: { weight: number; reps: number }, last: { weight: number; reps: number } | null): Omit<SetDiff, 'k'> {
   if (!last) return { today, last, pct: null, repDiff: null, verdict: 'new' };
   const w = today.weight,
@@ -117,7 +125,7 @@ export function compareSet(today: { weight: number; reps: number }, last: { weig
     const pct = w > 0 ? (perf(w, today.reps) / perf(w, last.reps) - 1) * 100 : (today.reps / Math.max(1, last.reps) - 1) * 100;
     return { today, last, pct, repDiff, verdict: repDiff > 0 ? 'better' : repDiff < 0 ? 'worse' : 'same' };
   }
-  if (w <= 0 || lw <= 0 || Math.abs(w - lw) > 0.2 * Math.max(w, lw)) return { today, last, pct: null, repDiff: null, verdict: 'na' };
+  if (!comparableWeights(w, lw)) return { today, last, pct: null, repDiff: null, verdict: 'na' };
   const pct = (perf(w, today.reps) / perf(lw, last.reps) - 1) * 100;
   const heavier = w > lw;
   const verdict = pct >= 0.5 || (heavier && pct > -5) ? 'better' : pct <= -0.5 ? 'worse' : 'same';
@@ -149,7 +157,11 @@ export function exerciseComparison(session: Session, history: Session[], exercis
       .map((s) => ({ s, m: metric(s.exercises.filter((e) => e.exerciseId === se.exerciseId).flatMap((e) => e.sets.filter((x) => x.done))) }))
       .filter((x): x is { s: Session; m: NonNullable<typeof cur> } => !!x.m && x.m.weighted === cur.weighted);
     const last = past[past.length - 1];
-    const firstP = past[0];
+    // „seit Beginn“ nur über eine durchgehend vergleichbare Kette (kein Sprung > 20 % zwischen zwei Einheiten, z. B. Gerätewechsel)
+    const chain = [...past.map((x) => x.m), cur];
+    let ci = chain.length - 1;
+    while (ci > 0 && (!cur.weighted || comparableWeights(chain[ci].best.weight, chain[ci - 1].best.weight))) ci--;
+    const firstP = ci < past.length ? past[ci] : undefined;
     const lastSets = last ? last.s.exercises.filter((e) => e.exerciseId === se.exerciseId).flatMap((e) => e.sets.filter((x) => x.done)) : [];
     const simple = (xs: SetLog[]) => xs.map((x) => ({ weight: x.weight ?? 0, reps: repsMin(x) }));
     const vol = (xs: SetLog[]) => xs.reduce((a, x) => a + (x.weight ?? 0) * repsMin(x), 0);
@@ -157,11 +169,11 @@ export function exerciseComparison(session: Session, history: Session[], exercis
     const dw = last && cur.weighted ? cur.best.weight - last.m.best.weight : 0;
     const weightUp = dw > 0 && pct != null && pct > -5 ? dw : null;
     // Faire Basis: Kraftschätzungen aus sehr unterschiedlichen Gewichten/Wdh.-Bereichen sind unzuverlässig (besonders bei
-    // kleinen Muskeln). Liegen die besten Sätze > 20 % auseinander und war heute leichter, wird am gleichen Gewicht
-    // verglichen – gibt es keins, gilt die Übung als „nicht direkt vergleichbar“ statt als schwächer.
+    // kleinen Muskeln). Liegen die besten Sätze > 20 % auseinander – leichter ODER schwerer, gleiche Regel wie beim
+    // Satzvergleich –, wird am gleichen Gewicht verglichen; gibt es keins, gilt die Übung als „nicht direkt vergleichbar“.
     let basis: ExerciseCompare['basis'] = 'best';
     let sameWeight: ExerciseCompare['sameWeight'] = null;
-    if (last && cur.weighted && dw < 0 && Math.abs(dw) > 0.2 * last.m.best.weight) {
+    if (last && cur.weighted && !comparableWeights(cur.best.weight, last.m.best.weight)) {
       const top = (xs: SetLog[]) => {
         const m = new Map<number, number>();
         for (const x of xs) if (x.done && x.weight && repsMin(x)) m.set(x.weight, Math.max(m.get(x.weight) ?? 0, repsMin(x)));
@@ -183,7 +195,10 @@ export function exerciseComparison(session: Session, history: Session[], exercis
     const notes: string[] = [];
     let positionDelta: number | null = null;
     if (last) {
-      if (basis === 'none') notes.push(`anderes Gewicht als zuletzt (${fmtNum(cur.best.weight)} statt ${fmtNum(last.m.best.weight)} kg) – nicht direkt vergleichbar`);
+      if (basis === 'none')
+        notes.push(
+          `${dw > 0 ? 'deutlich schwerer' : 'deutlich leichter'} als zuletzt (${fmtNum(cur.best.weight)} statt ${fmtNum(last.m.best.weight)} kg) – nicht direkt vergleichbar${dw > 0 ? ' (anderes Gerät oder andere Variante?)' : ''}`,
+        );
       if (basis === 'sameWeight') notes.push(`verglichen am gleichen Gewicht (${fmtNum(sameWeight!.weight)} kg), weil die schwersten Sätze zu verschieden waren`);
       const nToday = doneSets.length;
       const nLast = lastSets.length;
@@ -226,7 +241,7 @@ export function exerciseComparison(session: Session, history: Session[], exercis
       weightUp: basis === 'best' ? weightUp : null,
       history: [...past.slice(-7).map((x) => x.m.value), cur.value],
       historyPts: [...past.slice(-7).map((x) => ({ date: x.s.date, value: x.m.value, best: x.m.best })), { date: session.date, value: cur.value, best: cur.best }],
-      first: firstP && past.length >= 2 ? { date: firstP.s.date, pct: (cur.value / firstP.m.value - 1) * 100 } : null,
+      first: firstP && ci <= past.length - 2 ? { date: firstP.s.date, pct: (cur.value / firstP.m.value - 1) * 100 } : null,
       sets: simple(doneSets),
       prevSets: simple(lastSets),
       // Volumen nur bei gleicher Satzzahl vergleichen (weniger Sätze aus Zeitgründen ≠ schwächer)
@@ -474,7 +489,7 @@ export const weekSets = (data: AppData, start: string) => {
   return { ss, m };
 };
 
-export function weekReview(data: AppData, start: string, targetOf: (m: MuscleId) => number, today = dateKey()): WeekReview {
+export function weekReview(data: AppData, start: string, targetOf: (m: MuscleId) => number, today = dateKey(), freq = data.settings.sessionsPerWeek): WeekReview {
   const end = addDays(start, 6);
   const prevStart = addDays(start, -7);
   const all = data.sessions.filter((s) => s.status === 'done').sort((a, b) => a.startedAt - b.startedAt);
@@ -487,7 +502,7 @@ export function weekReview(data: AppData, start: string, targetOf: (m: MuscleId)
   const rirs = cur.ss.flatMap((s) => s.exercises.flatMap((e) => e.sets.filter((x) => x.done && x.rir != null).map((x) => x.rir!)));
   const gaps = st.filter((x) => x.avgGapSec != null);
   const muscles = MUSCLES.filter((m) => !m.indirectOnly).map((m) => ({ muscle: m.id, sets: cur.m.get(m.id) ?? 0, target: targetOf(m.id), prev: prev.m.get(m.id) ?? 0 }));
-  const reached = muscles.filter((m) => m.sets >= m.target * 0.9).length;
+  const reached = muscles.filter((m) => isReached(m.sets, m.target)).length;
   const acts = (data.activities ?? []).filter((a) => !a.planned && a.date >= start && a.date <= end);
   const wAvg = (from: string, to: string) => {
     const w = data.body.filter((b) => b.weight && b.date >= from && b.date <= to).map((b) => b.weight!);
@@ -498,7 +513,7 @@ export function weekReview(data: AppData, start: string, targetOf: (m: MuscleId)
   const prs = cur.ss.flatMap((s) => s.prs ?? []);
   // Wochen-Score 0–100: Volumen-Zielerreichung (60 %), Konstanz (25 %), Intensität (15 %)
   const volScore = muscles.reduce((a, m) => a + Math.min(1, m.target ? m.sets / m.target : 1), 0) / Math.max(1, muscles.length);
-  const consScore = Math.min(1, cur.ss.length / Math.max(1, data.settings.sessionsPerWeek));
+  const consScore = Math.min(1, cur.ss.length / Math.max(1, freq));
   const avgRir = rirs.length ? rirs.reduce((a, b) => a + b, 0) / rirs.length : null;
   const intScore = avgRir == null ? 0.7 : avgRir <= 2 ? 1 : avgRir <= 3 ? 0.7 : 0.4;
   const score = Math.round(100 * (0.6 * volScore + 0.25 * consScore + 0.15 * intScore));

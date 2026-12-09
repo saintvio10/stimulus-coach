@@ -4,11 +4,11 @@ import { useStore } from '../lib/store';
 import { gainCorridor } from '../engine/stats';
 import { usePlan } from '../lib/hooks';
 import type { AppData } from '../lib/types';
-import { MUSCLE } from '../lib/muscles';
+import { MUSCLE, isReached } from '../lib/muscles';
 import { addDays, cn, dateKey, fmtMin, fmtNum, parseKey, startOfWeek, MONTHS } from '../lib/utils';
 import { Card, SectionTitle } from '../components/ui';
 import { weekReview } from '../engine/sessionStats';
-import { personalTarget } from '../engine/planner';
+import { weekTargets } from '../engine/targets';
 
 /** Kalenderwoche nach ISO 8601 */
 export function isoWeek(key: string): number {
@@ -60,12 +60,14 @@ export default function WeekReviewPage() {
   // Standard: letzte abgeschlossene Woche
   const [start, setStart] = useState(addDays(thisWeek, -7));
   const plan = usePlan();
+  // abgeschlossene Wochen: festgehaltene Ziele dieser Woche (bzw. aus ihrer tatsächlichen Trainingshäufigkeit) – heutige Termine benoten sie nicht neu
+  const wt = useMemo(() => weekTargets(data, start, plan.spw, today), [start, plan.spw, s.weekTargets, s.sessions, s.volumeAdjust, s.profile, s.settings]); // eslint-disable-line react-hooks/exhaustive-deps
   const r = useMemo(
-    () => weekReview(data, start, (m) => personalTarget(data, m, plan.spw)),
-    [start, s.sessions, s.exercises, s.body, s.activities, s.settings, s.profile], // eslint-disable-line react-hooks/exhaustive-deps
+    () => weekReview(data, start, wt.targetOf, today, wt.source === 'live' ? data.settings.sessionsPerWeek : wt.spw),
+    [start, wt, s.sessions, s.exercises, s.body, s.activities, s.settings, s.profile], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const ring = 2 * Math.PI * 44;
-  const reached = r.muscles.filter((m) => m.sets >= m.target * 0.9).length;
+  const reached = r.muscles.filter((m) => isReached(m.sets, m.target)).length;
 
   return (
     <div className="flex flex-col gap-4">
@@ -107,7 +109,14 @@ export default function WeekReviewPage() {
             </p>
           </div>
         </div>
-        <p className="mt-3 text-[11px] text-muted">Score: 60 % Volumen-Zielerreichung je Muskel, 25 % Einheiten, 15 % Intensität (Nähe zum Versagen).</p>
+        <p className="mt-3 text-[11px] text-muted" data-testid="week-target-basis">
+          Score: 60 % Volumen-Zielerreichung je Muskel, 25 % Einheiten, 15 % Intensität (Nähe zum Versagen). Kalenderwoche Mo–So · erreicht ab 90 % ·{' '}
+          {wt.source === 'live'
+            ? `Ziele aktuell, ausgelegt auf ${fmtNum(wt.spw)} Einheit${wt.spw === 1 ? '' : 'en'} pro 7 Tage (ändern sich mit deiner Verfügbarkeit, solange die Woche läuft).`
+            : wt.source === 'saved'
+            ? `Ziele so festgehalten, wie sie in dieser Woche galten (${fmtNum(wt.spw)} Einheit${wt.spw === 1 ? '' : 'en'} pro 7 Tage).`
+            : `Ziele aus deiner tatsächlichen Trainingshäufigkeit dieser Woche (${fmtNum(wt.spw)} Einheit${wt.spw === 1 ? '' : 'en'}) – für diese Woche wurden noch keine Ziele festgehalten.`}
+        </p>
       </div>
 
       {r.sessions === 0 ? (
@@ -231,7 +240,10 @@ export function WeekReviewCard({ onOpen }: { onOpen: () => void }) {
   const data = s as unknown as AppData;
   const start = addDays(startOfWeek(dateKey()), -7);
   const plan = usePlan();
-  const r = useMemo(() => weekReview(data, start, (m) => personalTarget(data, m, plan.spw)), [s.sessions, s.exercises, s.body, s.settings, plan.spw]); // eslint-disable-line react-hooks/exhaustive-deps
+  const r = useMemo(() => {
+    const wt = weekTargets(data, start, plan.spw);
+    return weekReview(data, start, wt.targetOf, dateKey(), wt.source === 'live' ? data.settings.sessionsPerWeek : wt.spw);
+  }, [s.sessions, s.exercises, s.body, s.settings, s.weekTargets, plan.spw]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!r.sessions && !r.prevSessions) return null;
   const ring = 2 * Math.PI * 20;
   return (

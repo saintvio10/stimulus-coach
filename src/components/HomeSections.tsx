@@ -137,7 +137,7 @@ export function MoreOverview() {
     : 'Alle Muskeln erholt';
   const g = growth.muscles.filter((x) => x.status !== 'none');
   const cnt = (st: string[]) => g.filter((x) => st.includes(x.status)).length;
-  const growthText = g.length ? `${cnt(['build', 'likely'])} Aufbau · ${cnt(['maintain', 'stall'])} Erhalt · ${cnt(['decline', 'low'])} zu wenig` : 'Noch zu wenig Daten';
+  const growthText = g.length ? `${cnt(['build', 'likely'])} Aufbau · ${cnt(['maintain', 'stall'])} Erhalt · ${cnt(['low'])} zu wenig${cnt(['decline']) ? ` · ${cnt(['decline'])} Leistung sinkt` : ''}` : 'Noch zu wenig Daten';
   const avg = avgDurationMin(done);
   const statsText = done.length ? `${done.length} Trainings · Ø ${avg ? fmtMin(avg) : '–'} · ${s.sessions.filter((x) => x.status === 'done' && x.date >= dateKey(now - 30 * 864e5)).length} in 30 Tagen` : 'Noch keine Trainings';
   const prName = latestPr ? s.exercises.find((e) => e.id === latestPr.exerciseId)?.name ?? latestPr.exerciseId : null;

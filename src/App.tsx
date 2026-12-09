@@ -9,25 +9,27 @@ import { Toast } from './components/ui';
 import { RestTimer } from './components/RestTimer';
 import Dashboard from './pages/Dashboard';
 import Training from './pages/Training';
-import CalendarPage from './pages/Calendar';
-import ExercisesPage from './pages/Exercises';
-import MusclesPage from './pages/Muscles';
-import ProgressPage from './pages/Progress';
 import NutritionPage from './pages/Nutrition';
 import ProfilePage from './pages/Profile';
-import SciencePage from './pages/Science';
 import { useSupabaseAutoSync } from './lib/sync';
 import { Logo } from './components/Logo';
 import { StartScreen, shouldAutoOpen, useStartScreen } from './components/StartScreen';
+import { DemoBanner, SaveErrorBanner } from './components/StatusBanners';
 import { SearchSheet } from './components/Search';
 import type { AppData } from './lib/types';
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
+// Analyse, Rückblicke, Katalog und Wissen erst bei Bedarf laden (kleinerer Start; Training/Heute/Essen bleiben sofort da)
+const CalendarPage = lazy(() => import('./pages/Calendar'));
+const ExercisesPage = lazy(() => import('./pages/Exercises'));
+const MusclesPage = lazy(() => import('./pages/Muscles'));
+const ProgressPage = lazy(() => import('./pages/Progress'));
+const SciencePage = lazy(() => import('./pages/Science'));
+const StatsPage = lazy(() => import('./pages/Stats'));
+const WeekReviewPage = lazy(() => import('./pages/WeekReview'));
 import { useTheme } from './lib/theme';
 import { SessionComplete } from './components/SessionComplete';
 import { PRCelebration } from './components/PRCelebration';
 import { SetPopup } from './components/SetPopup';
-import StatsPage from './pages/Stats';
-import WeekReviewPage from './pages/WeekReview';
 
 /**
  * Navigation in 5 Bereichen. Analyse und Profil fassen mehrere Seiten zusammen (Reiter oben);
@@ -196,8 +198,12 @@ export default function App() {
           </div>
           </StickyBar>
         )}
+        <SaveErrorBanner />
+        <DemoBanner />
         <div key={route} className="animate-fade-up">
-          <Page />
+          <Suspense fallback={<div className="py-16 text-center text-[13px] text-muted">Lädt …</div>}>
+            <Page />
+          </Suspense>
         </div>
       </main>
       </div>

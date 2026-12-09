@@ -32,9 +32,17 @@ export default defineConfig(({ mode }) => {
               ],
             },
             workbox: {
-              globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+              // Übungsbilder (webp, ~1,6 MB) gehören zum Offline-Paket: im Studio ohne Netz trotzdem sichtbar
+              globPatterns: ['**/*.{js,css,html,svg,png,woff2,webp}'],
+              globIgnores: ['videos/**'],
               maximumFileSizeToCacheInBytes: 5_000_000,
               runtimeCaching: [
+                // Übungsvideos (zusammen ~18 MB): nach dem ersten Ansehen offline verfügbar, begrenzt; Range-Anfragen (iOS) werden aus dem Cache bedient
+                {
+                  urlPattern: ({ url }) => url.pathname.includes('/videos/') && url.pathname.endsWith('.mp4'),
+                  handler: 'CacheFirst',
+                  options: { cacheName: 'exercise-videos', rangeRequests: true, expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 180 }, cacheableResponse: { statuses: [200] } },
+                },
                 // Produktbilder von Open Food Facts: einmal gesehen → offline verfügbar
                 {
                   urlPattern: /^https:\/\/images\.openfoodfacts\.(org|net)\//,

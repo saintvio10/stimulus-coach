@@ -10,7 +10,7 @@ import { FigureFrame, MuscleFigure } from '../components/MuscleFigure';
 import { RecoveryBars } from '../components/RecoveryBars';
 import { GrowthCard } from '../components/GrowthCard';
 import { Insight } from '../components/Insight';
-import { MUSCLE, MUSCLES, RECOVERY_COLORS, RECOVERY_LABEL, minDose14, prioText, priorityWeight, weeklyTarget, type RecoveryColor } from '../lib/muscles';
+import { MUSCLE, MUSCLES, RECOVERY_COLORS, RECOVERY_LABEL, isReached, minDose14, prioText, priorityWeight, weeklyTarget, type RecoveryColor } from '../lib/muscles';
 import type { AppData, MuscleId } from '../lib/types';
 import { personalTarget } from '../engine/planner';
 import { weeklySeries } from '../engine/fatigue';
@@ -38,7 +38,7 @@ export default function MusclesPage() {
       const tgt = personalTarget(s as unknown as AppData, m.id, spw);
       return { m, tgt, vol: states[m.id].vol7, gap: tgt > 0 ? 1 - states[m.id].vol7 / tgt : 0 };
     });
-    const inTarget = rows.filter((r) => r.gap <= 0.1).length;
+    const inTarget = rows.filter((r) => isReached(r.vol, r.tgt)).length;
     const worst = [...rows].sort((a, b) => b.gap - a.gap)[0];
     const ready = rows.filter((r) => states[r.m.id].color === 'green').length;
     return { inTarget, total: rows.length, worst, ready };
@@ -52,10 +52,10 @@ export default function MusclesPage() {
         tone={insight.worst && insight.worst.gap > 0.4 ? 'yellow' : 'green'}
         title={
           insight.worst && insight.worst.gap > 0.1
-            ? `Diese Woche fehlt am meisten: ${insight.worst.m.label} (${fmtNum(insight.worst.vol)} von ${fmtNum(insight.worst.tgt)} Sätzen)`
-            : 'Alle Muskeln liegen diese Woche im Ziel'
+            ? `In den letzten 7 Tagen fehlt am meisten: ${insight.worst.m.label} (${fmtNum(insight.worst.vol)} von ${fmtNum(insight.worst.tgt)} Sätzen)`
+            : 'Alle Muskeln liegen in den letzten 7 Tagen im Ziel'
         }
-        text={`${insight.inTarget} von ${insight.total} Muskeln im Wochenziel · ${insight.ready} erholt und bereit`}
+        text={`${insight.inTarget} von ${insight.total} Muskeln im Wochenziel (letzte 7 Tage, ab 90 %) · ${insight.ready} erholt und bereit`}
       />
       <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
         <Card className="flex flex-col gap-3">
@@ -203,7 +203,7 @@ function MuscleDetails({ sel, states, events, plan }: { sel: MuscleId; states: R
       <div>
         <div className="mb-1.5 flex justify-between text-[12px]">
           <span className="text-muted">7-Tage-Volumen vs. Ziel</span>
-          <span className={cn('tnum', st.vol7 >= target * 0.95 && 'font-semibold text-rec-green')}>
+          <span className={cn('tnum', isReached(st.vol7, target) && 'font-semibold text-rec-green')}>
             {fmtNum(st.vol7)} / {fmtNum(target)} Sätze
           </span>
         </div>

@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { useNow, usePlan } from '../lib/hooks';
 import { DayPicker, HomeHeader, SwipeDays } from '../components/Home';
 import { dateKey } from '../lib/utils';
+import { useStore } from '../lib/store';
+import type { AppData } from '../lib/types';
+import { weekSnapshot } from '../engine/targets';
 import { BackupReminder } from '../components/Backup';
 import { RecentWorkouts } from '../components/RecentWorkouts';
 import { WrappedCard } from '../components/Wrapped';
@@ -20,6 +23,18 @@ export default function Dashboard() {
   const todayKey = dateKey(useNow());
   const [day, setDay] = useState(todayKey);
   useEffect(() => setDay(todayKey), [todayKey]);
+  // Wochenziele der laufenden Kalenderwoche festhalten – der Rückblick bewertet abgeschlossene Wochen damit stabil
+  const volumeAdjust = useStore((x) => x.volumeAdjust);
+  const profile = useStore((x) => x.profile);
+  useEffect(() => {
+    const st = useStore.getState();
+    if (st.demoMode) return;
+    const w = weekSnapshot(st as unknown as AppData, plan.spw, todayKey);
+    if (w)
+      st.mutate((d) => {
+        d.weekTargets = { ...(d.weekTargets ?? {}), [w.start]: w.snap };
+      });
+  }, [plan.spw, todayKey, volumeAdjust, profile]);
   return (
     <div className="flex flex-col gap-6">
       <HomeHeader />

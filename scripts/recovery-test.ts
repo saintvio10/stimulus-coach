@@ -16,16 +16,16 @@ for (const m of ['biceps', 'quads', 'chest', 'calves', 'lats'] as const) {
   console.log(`  ${m.padEnd(8)} ${r.label.padEnd(30)} · ${r.advice} (bereit ${new Date(r.readyAt).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })})`);
 }
 const bi = recoveryInfo(st.biceps, now);
-ok(/^(Morgen|Übermorgen|\w+) gegen \d+ Uhr erholt$/.test(bi.label) && !bi.label.includes('ca.') && bi.level === 'fresh', `Bizeps 8 Sätze vor 1 h → „${bi.label}“ (ohne „ca.“), frisch belastet`);
-ok(/· Noch \d+ Std\.$/.test(bi.short) && Number(bi.short.match(/Noch (\d+)/)![1]) === Math.ceil((bi.readyAt - now) / HOUR), `Reststunden aus derselben Schätzung: „${bi.short}“`);
+ok(/^(Morgen|Übermorgen|\w+) (früh|Mittag|Nachmittag|Abend|spätabends) erholt$/.test(bi.label) && !/\d+ Uhr/.test(bi.label) && bi.level === 'fresh', `Bizeps 8 Sätze vor 1 h → „${bi.label}“ (Tageszeit statt Uhrzeit), frisch belastet`);
+ok(/· noch ca\. .+ \(Schätzung\)$/.test(bi.short), `Restdauer gerundet und als Schätzung gekennzeichnet: „${bi.short}“`);
 const later = recoveryInfo(st.biceps, now + 5 * HOUR);
-ok(Number(later.short.match(/Noch (\d+)/)![1]) === Math.ceil((bi.readyAt - now) / HOUR) - 5, 'Reststunden aktuell beim späteren Öffnen (5 h später → 5 Std. weniger)');
+ok(later.readyAt === bi.readyAt && later.short !== '' , 'gleicher geschätzter Zeitpunkt beim späteren Öffnen');
 ok(bi.readyAt > now + 24 * HOUR, 'Bizeps braucht > 24 h');
 ok(recoveryInfo(st.lats, now).label === 'Erholt', 'Unbelasteter Muskel → „Erholt“');
-ok(recoveryWhen(now + 3 * HOUR, now) === 'Heute gegen 22 Uhr', `Fr 22 Uhr → „${recoveryWhen(now + 3 * HOUR, now)}“`);
-ok(recoveryWhen(now + 23 * HOUR, now) === 'Morgen gegen 18 Uhr', `Sa 18 Uhr → „${recoveryWhen(now + 23 * HOUR, now)}“`);
-ok(recoveryWhen(now + 42 * HOUR, now) === 'Übermorgen gegen 13 Uhr', 'So 13 Uhr → „Übermorgen gegen 13 Uhr“');
-ok(recoveryWhen(now + 56 * HOUR, now) === 'Montag gegen 3 Uhr', 'Mo 3 Uhr → „Montag gegen 3 Uhr“');
-ok(recoveryWhen(now + 23 * HOUR + 40 * 60_000, now) === 'Morgen gegen 19 Uhr', 'auf die volle Stunde gerundet');
+ok(recoveryWhen(now + 3 * HOUR, now) === 'Heute spätabends', `Fr 22 Uhr → „${recoveryWhen(now + 3 * HOUR, now)}“`);
+ok(recoveryWhen(now + 23 * HOUR, now) === 'Morgen Abend', `Sa 18 Uhr → „${recoveryWhen(now + 23 * HOUR, now)}“`);
+ok(recoveryWhen(now + 42 * HOUR, now) === 'Übermorgen Nachmittag', 'So 13 Uhr → „Übermorgen Nachmittag“');
+ok(recoveryWhen(now + 56 * HOUR, now) === 'Montag früh', 'Mo 3 Uhr → „Montag früh“');
+ok(recoveryWhen(now + 23 * HOUR + 40 * 60_000, now) === 'Morgen Abend', 'nur Tageszeit statt exakter Stunde');
 console.log(fails ? `${fails} FEHLER` : 'Alle Prüfungen bestanden');
 if (fails) (globalThis as { process?: { exit: (n: number) => void } }).process?.exit(1);

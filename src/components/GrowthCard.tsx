@@ -5,40 +5,36 @@ import type { AppData, MuscleId } from '../lib/types';
 import { MUSCLE } from '../lib/muscles';
 import { cn, fmtDate, fmtNum, scrollToTopOf } from '../lib/utils';
 import { weightTrendVerdict } from '../engine/stats';
-import { GROWTH_COLOR, GROWTH_LABEL, LEVEL_LABEL, muscleGrowth, type GrowthStatus, type MuscleGrowth } from '../engine/growth';
+import { GROWTH_COLOR, GROWTH_LABEL, muscleGrowth, type GrowthSignals, type GrowthStatus } from '../engine/growth';
 import { Card, SectionTitle } from './ui';
 import { FigureFrame, MuscleFigure } from './MuscleFigure';
 
-/** kleiner Balken: Tempo relativ zum Höchsttempo deines Trainingsstands */
-function TempoBar({ x }: { x: MuscleGrowth }) {
-  const pct = Math.min(100, (x.rate / 1.5) * 100);
-  return (
-    <span className="mt-1 flex items-center gap-1.5 text-[10.5px] text-muted">
-      <span className="h-1 w-12 overflow-hidden rounded-full bg-fg/10">
-        <span className="block h-full rounded-full bg-rec-green" style={{ width: `${Math.max(6, pct)}%` }} />
-      </span>
-      {LEVEL_LABEL[x.level]}
-    </span>
-  );
-}
+const pctTxt = (v: number) => `${v >= 0 ? '+' : ''}${fmtNum(v)} %`;
+const trio = (c: { up: number; flat: number; down: number }) =>
+  [c.up && `${c.up} ${c.up === 1 ? 'steigt' : 'steigen'}`, c.flat && `${c.flat} stabil`, c.down && `${c.down} ${c.down === 1 ? 'sinkt' : 'sinken'}`].filter(Boolean).join(' · ');
+const QUALITY: Record<GrowthSignals['quality'], string> = { low: 'gering', medium: 'mittel', good: 'gut' };
 
-function LeanTempo({ lean, historyDays }: { lean: { kg: number; max: number; level: keyof typeof LEVEL_LABEL }; historyDays: number }) {
-  const prelim = historyDays < 28;
-  const pct = lean.max ? Math.min(100, (lean.kg / lean.max) * 100) : 0;
+/** Statt einer Muskelmasse-Prognose: getrennte Signale, die sich aus deinen Daten begründen lassen */
+function Signals({ g, weightText }: { g: GrowthSignals; weightText: string }) {
+  const rows: [string, string][] = [
+    ['Trainingsreiz', `${g.stimulus.grow} im Aufbaubereich · ${g.stimulus.maintain} Erhalt · ${g.stimulus.low} darunter`],
+    ['Kraft (bester Satz)', g.withTrend ? trio(g.strength) : 'noch zu wenig vergleichbare Einheiten'],
+    ['Über alle Sätze', g.withTrend ? trio(g.multi) : '–'],
+    ['Körpergewicht', weightText],
+    ['Datenbasis', `${QUALITY[g.quality]} · ${g.points} vergleichbare Einheiten, ${g.withTrend} von ${g.muscles} Muskeln mit Kraftverlauf · ${Math.round(g.historyDays)} Tage Verlauf`],
+  ];
   return (
-    <div className="rounded-2xl bg-raised px-3.5 py-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[13px] font-medium">Aufbau-Tempo gesamt</span>
-        <span className="tnum text-[13px] font-semibold text-rec-green">~{fmtNum(lean.kg, 2)} kg Muskel/Monat</span>
-      </div>
-      <div className="mt-0.5 text-[11px] text-muted" data-testid="lean-note">
-        Modellschätzung{prelim ? ` · vorläufig (erst ${Math.max(1, Math.round(historyDays))} Tage Trainingsdaten)` : ''} – keine Messung, eine grobe Richtung.
-      </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-fg/10">
-        <div className="h-full rounded-full bg-[linear-gradient(90deg,rgb(var(--rec-yellow)),rgb(var(--rec-green)))]" style={{ width: `${Math.max(3, pct)}%` }} />
-      </div>
-      <div className="mt-1.5 text-[11.5px] text-muted">
-        {LEVEL_LABEL[lean.level]} – realistisch möglich bei deinem Trainingsstand: bis ~{fmtNum(lean.max, 2)} kg/Monat (mit genug Volumen, Kraftzuwachs und leichtem Kalorienüberschuss).
+    <div className="rounded-2xl bg-raised px-3.5 py-3" data-testid="growth-signals">
+      <dl className="flex flex-col gap-1.5 text-[12.5px]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex gap-2">
+            <dt className="w-[118px] shrink-0 font-medium">{k}</dt>
+            <dd className="tnum min-w-0 flex-1 text-fg/80">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-2 text-[11px] leading-relaxed text-muted">
+        Kraft = bester Satz am Arbeitsgewicht, „über alle Sätze“ = Ø aller Sätze (hängt stark von Pausen ab). Beide aus vergleichbaren Einheiten der letzten 6 Wochen; steigt ≥ +1 %, sinkt ≤ −3 % pro 4 Wochen. Leistung, keine Messung von Muskelmasse.
       </div>
     </div>
   );
@@ -85,12 +81,12 @@ export function GrowthCard() {
         )}
         {losing.length > 0 && (
           <div>
-            <span className="font-semibold text-rec-red">Zu wenig / Rückgang: </span>
+            <span className="font-semibold text-rec-red">Zu wenig Reiz / Leistung sinkt: </span>
             {losing.join(', ')}
           </div>
         )}
       </div>
-      <LeanTempo lean={g.lean} historyDays={(() => { const f = s.sessions.filter((x) => x.status === 'done').map((x) => x.startedAt); return f.length ? (Date.now() - Math.min(...f)) / 864e5 : 0; })()} />
+      <Signals g={g.signals} weightText={weightTrendVerdict(s as unknown as AppData).text} />
       <FigureFrame>
         <MuscleFigure fills={fills} selected={open ?? undefined} onSelect={(m) => toggle(open === m ? null : m)} onEmpty={() => setOpen(null)} className="w-full" />
       </FigureFrame>
@@ -114,34 +110,27 @@ export function GrowthCard() {
                   <span className="text-[12.5px] font-medium" style={{ color: x.status === 'likely' ? 'rgb(var(--rec-green))' : GROWTH_COLOR[x.status] }}>
                     {GROWTH_LABEL[x.status]}
                   </span>
-                  {x.rate > 0 && <TempoBar x={x} />}
+                  {x.trend != null && <span className="tnum text-[10.5px] text-muted">Kraft {pctTxt(x.trend)}</span>}
                 </span>
                 <ChevronDown size={15} className={cn('shrink-0 text-muted transition', isOpen && 'rotate-180')} />
               </button>
               {isOpen && (
                 <div className="mb-2 ml-5 flex animate-fade-up flex-col gap-1.5 rounded-xl bg-raised px-3 py-2.5 text-[12.5px] leading-relaxed">
                   <div>{x.text}</div>
-                  {x.rate > 0 && (
-                    <div>
-                      <span className="font-medium">Geschätztes Aufbau-Tempo: </span>~{fmtNum(x.rate, 1)} % Muskelgröße pro Monat (Spanne {fmtNum(x.rate * 0.6, 1)}–{fmtNum(x.rate * 1.4, 1)} %) · {LEVEL_LABEL[x.level]}
-                    </div>
-                  )}
                   {x.progress.length > 0 && (
                     <ul className="flex flex-col gap-0.5">
                       {x.progress.map((p) => (
                         <li key={p.name} className="tnum">
-                          <span className="font-medium">{p.name}:</span> {fmtNum(p.first.weight)} kg × {fmtNum(p.first.reps)} ({fmtDate(p.first.date)}) → {fmtNum(p.last.weight)} kg × {fmtNum(p.last.reps)} ({fmtDate(p.last.date)}) ·{' '}
-                          <span className={p.pct >= 1 ? 'text-rec-green' : p.pct <= -2 ? 'text-rec-orange' : 'text-muted'}>
-                            Kraft {p.pct >= 0 ? '+' : ''}
-                            {fmtNum(p.pct)} %/4 Wo.
-                          </span>
+                          <span className="font-medium">{p.name}:</span> bester Satz {fmtNum(p.first.weight)} kg × {fmtNum(p.first.reps)} ({fmtDate(p.first.date)}) → {fmtNum(p.last.weight)} kg × {fmtNum(p.last.reps)} ({fmtDate(p.last.date)}) ·{' '}
+                          <span className={p.pct >= 1 ? 'text-rec-green' : p.pct <= -3 ? 'text-rec-orange' : 'text-muted'}>Kraft {pctTxt(p.pct)}</span>
+                          <span className="text-muted"> · über alle Sätze {pctTxt(p.multiPct)} (je 4 Wo.)</span>
                         </li>
                       ))}
                     </ul>
                   )}
                   <div className="tnum text-muted">
                     Volumen Ø {fmtNum(x.weekly)}/Woche · Erhalt ab ~{fmtNum(Math.round(x.maintain))} · Aufbau ab ~{fmtNum(Math.round(x.grow))} · dein Ziel {fmtNum(x.target)}
-                    {x.trend != null && ` · Kraft ${x.trend >= 0 ? '+' : ''}${fmtNum(x.trend)} %/4 Wo.${x.trendFrom.length ? ` (${x.trendFrom.slice(0, 2).join(', ')})` : ''}`}
+                    {x.trend != null && ` · Kraft (bester Satz) ${pctTxt(x.trend)}/4 Wo.${x.multi != null ? ` · über alle Sätze ${pctTxt(x.multi)}` : ''} · ${x.points} vergleichbare Einheiten`}
                   </div>
                 </div>
               )}
@@ -149,12 +138,8 @@ export function GrowthCard() {
           );
         })}
       </ul>
-      <p className="rounded-xl bg-raised px-3 py-2 text-[12px] text-muted">
-        <span className="font-medium text-fg">Körpergewicht: </span>
-        {weightTrendVerdict(s as unknown as AppData).text}
-      </p>
       <p className="text-[11px] leading-relaxed text-muted">
-        Schätzung, keine Messung: Muskelwachstum sieht man direkt nur per Ultraschall/MRT. Die App kombiniert Wochenvolumen (Erhalt braucht ~⅓ des Aufbauvolumens), deinen Kraftverlauf aus vergleichbaren Einheiten und den Gewichtstrend. Muskel antippen für Details.
+        Einschätzung, keine Messung: Muskelwachstum sieht man direkt nur per Ultraschall/MRT. Die Einordnung kombiniert Wochenvolumen (Erhalt braucht ~⅓ des Aufbauvolumens), Kraft im besten Satz aus vergleichbaren Einheiten und den Gewichtstrend – deshalb bewusst ohne Kilogramm-Prognose. Muskel antippen für Details.
       </p>
     </Card>
   );
@@ -168,7 +153,8 @@ export function GrowthSummary({ onOpen }: { onOpen: () => void }) {
   const rows: { label: string; color: string; st: GrowthStatus[] }[] = [
     { label: 'Aufbau', color: 'text-rec-green', st: ['build', 'likely'] },
     { label: 'Erhalt', color: 'text-rec-yellow', st: ['maintain', 'stall'] },
-    { label: 'Zu wenig', color: 'text-rec-red', st: ['decline', 'low'] },
+    { label: 'Zu wenig', color: 'text-rec-red', st: ['low'] },
+    { label: 'Sinkt', color: 'text-rec-orange', st: ['decline'] },
   ];
   return (
     <button onClick={onOpen} className="flex w-full flex-col gap-2 rounded-[24px] border border-line/[0.08] bg-surface p-4 text-left transition active:scale-[0.99]">
@@ -187,9 +173,9 @@ export function GrowthSummary({ onOpen }: { onOpen: () => void }) {
         );
       })}
       <div className="flex gap-2 text-[13px]">
-        <span className="w-[72px] shrink-0 font-semibold text-fg/80">Tempo</span>
+        <span className="w-[72px] shrink-0 font-semibold text-fg/80">Kraft</span>
         <span className="tnum text-fg/80">
-          {LEVEL_LABEL[g.lean.level]} · ~{fmtNum(g.lean.kg, 2)} kg Muskel/Monat <span className="text-muted">(max. ~{fmtNum(g.lean.max, 2)})</span>
+          {g.signals.withTrend ? trio(g.signals.strength) : 'noch zu wenig Verlauf'} <span className="text-muted">(bester Satz · Datenbasis {QUALITY[g.signals.quality]})</span>
         </span>
       </div>
       {g.weeks < 3 && <span className="text-[11.5px] text-muted">Noch wenig Verlauf – nach ~3 Wochen zuverlässiger.</span>}

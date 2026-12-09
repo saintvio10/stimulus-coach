@@ -211,6 +211,10 @@ export function weeklyTarget(m: MuscleId, priorities: PrioInput, sessionsPerWeek
   return Math.round(meta.baseTarget * prioMult * frequencyFactor(sessionsPerWeek, f) * 2) / 2;
 }
 
+/** Ab diesem Anteil gilt ein Wochenziel in allen Ansichten als erreicht (Heute, Muskelanalyse, Wochenrückblick, Aufgaben) */
+export const TARGET_REACHED = 0.9;
+export const isReached = (done: number, target: number) => target <= 0 || done >= target * TARGET_REACHED;
+
 /** Mindestdosis über 14 Tage, damit kein Muskel dauerhaft vernachlässigt wird */
 export function minDose14(m: MuscleId, priorities: PrioInput, sessionsPerWeek: number, f: FreqFactors = {}): number {
   return Math.round(weeklyTarget(m, priorities, sessionsPerWeek, f) * 0.7 * 2) / 2;

@@ -462,7 +462,11 @@ export interface AppData {
   deleted?: Record<string, number>;
   updatedAt: number;
   /** Stand vor dem Laden der Beispieldaten – „Beispieldaten entfernen“ stellt ihn wieder her */
+  /** Beispielmodus: getrennter Datenbestand; deine echten Daten liegen gesichert unter einem eigenen Speicherschlüssel */
+  demoMode?: boolean;
   demoBackup?: { timeFactor?: number; timeSamples?: number; volumeAdjust?: AppData['volumeAdjust']; nutritionDays: string[] };
+  /** Wochenziele je Kalenderwoche (Montag), festgehalten solange die Woche läuft – abgeschlossene Wochen werden damit nicht nachträglich neu benotet */
+  weekTargets?: Record<string, WeekTargetSnapshot>;
   /** Reisen (Zeiträume mit anderer Trainingsmöglichkeit) */
   trips?: Trip[];
   /** eigene Lebensmittel-Datenbank (gescannt, per Foto erkannt oder angelegt) */
@@ -477,4 +481,10 @@ export interface VolumeAdjust {
   /** letzte tatsächliche Änderung des Faktors (Datum, Betrag) – damit Entlastungen nicht doppelt greifen */
   changedOn?: string;
   change?: number;
+}
+
+export interface WeekTargetSnapshot {
+  /** Einheiten pro 7 Tage, auf die die Ziele ausgelegt waren */
+  spw: number;
+  targets: Partial<Record<MuscleId, number>>;
 }

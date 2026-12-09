@@ -101,6 +101,7 @@ function applyLocal(merged: AppData) {
  * sonst wird mit dem neuen Serverstand erneut zusammengeführt. So überschreibt kein Gerät die Einträge eines anderen.
  */
 export async function syncNow(opts: { allowOtherAccount?: boolean } = {}): Promise<'synced' | 'uploaded' | 'downloaded' | 'unchanged'> {
+  if (useStore.getState().demoMode) throw new Error('Im Beispielmodus ist der Abgleich pausiert.');
   const c = await getClient();
   const user = await currentUser();
   if (!c || !user) throw new Error('Nicht angemeldet.');
@@ -151,6 +152,7 @@ export async function pushState(): Promise<number> {
  * (z. B. neues Gerät oder bewusst anderes Konto).
  */
 export async function pullState(force = false): Promise<'updated' | 'local-newer' | 'empty'> {
+  if (useStore.getState().demoMode) throw new Error('Im Beispielmodus ist der Abgleich pausiert.');
   const c = await getClient();
   const user = await currentUser();
   if (!c || !user) throw new Error('Nicht angemeldet.');
@@ -173,7 +175,7 @@ export async function pullState(force = false): Promise<'updated' | 'local-newer
  * liegen lokal (IndexedDB) und werden beim nächsten erfolgreichen Versuch zusammengeführt.
  */
 export function useSupabaseAutoSync() {
-  const enabled = useStore((s) => s.settings.supabase.autoSync && !!s.settings.supabase.url && !!s.settings.supabase.anonKey);
+  const enabled = useStore((s) => !s.demoMode && s.settings.supabase.autoSync && !!s.settings.supabase.url && !!s.settings.supabase.anonKey);
   useEffect(() => {
     if (!enabled) return;
     let timer: ReturnType<typeof setTimeout> | undefined;

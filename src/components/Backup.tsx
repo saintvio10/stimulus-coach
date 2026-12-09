@@ -38,8 +38,9 @@ export function BackupReminder() {
   const sessions = useStore((s) => s.sessions);
   const settings = useStore((s) => s.settings);
   const mutate = useStore((s) => s.mutate);
+  const demo = useStore((s) => !!s.demoMode);
   const { due, days, unsaved } = backupDue({ sessions, settings });
-  if (!due) return null;
+  if (!due || demo) return null;
   return (
     <div className="flex flex-col gap-2.5 rounded-3xl bg-raised p-3.5 ring-1 ring-rec-yellow/25">
       <div className="flex items-start gap-3">

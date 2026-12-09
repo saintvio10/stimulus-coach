@@ -7,7 +7,7 @@ import { useCompletion, useNow, useRouter, useSearch, useToast } from '../lib/ho
 import type { AppData, AnimPattern, Availability, HomeGroup, Session } from '../lib/types';
 import type { Plan, PlannedExercise, PlannedSession, TemplateId } from '../engine/planner';
 import { planTemplate, planToday, PLAN_DAYS, personalTarget, TEMPLATE_SHORT, TEMPLATES } from '../engine/planner';
-import { MUSCLES } from '../lib/muscles';
+import { MUSCLES, TARGET_REACHED, isReached } from '../lib/muscles';
 import { FigureFrame, MuscleFigure } from './MuscleFigure';
 import { MuscleQuick } from './MuscleQuick';
 import type { MuscleId } from '../lib/types';
@@ -676,7 +676,7 @@ function MuscleWeekRings({ session }: { session: PlannedSession }) {
     const tgt = Math.max(0.5, d.target);
     const done = Math.min(1, d.vol7 / tgt);
     const today = Math.min(1 - done, d.sets / tgt);
-    return { done, today, full: d.vol7 + d.sets >= tgt * 0.95 };
+    return { done, today, full: isReached(d.vol7 + d.sets, tgt) };
   };
   const sel = open ? list.find((d) => d.muscle === open) : undefined;
   const R = 15;
@@ -1206,7 +1206,7 @@ export function WeeklyNeed({ plan, compact }: { plan: Plan; compact?: boolean })
         .filter((x) => x.sets >= 1);
       const planned = days.reduce((a, x) => a + x.sets, 0);
       const gap = Math.max(0, target - done - planned);
-      const status: 'reached' | 'covered' | 'gap' = done >= target * 0.95 ? 'reached' : done + planned >= target * 0.9 ? 'covered' : 'gap';
+      const status: 'reached' | 'covered' | 'gap' = isReached(done, target) ? 'reached' : isReached(done + planned, target) ? 'covered' : 'gap';
       return { m, target, done, planned, gap, days, status };
     });
   const reached = rows.filter((r) => r.status === 'reached').length;
@@ -1214,7 +1214,7 @@ export function WeeklyNeed({ plan, compact }: { plan: Plan; compact?: boolean })
   const dayLbl = (d: string) => (d === today ? 'heute' : d === addDays(today, 1) ? 'morgen' : WEEKDAYS_SHORT[weekdayOf(d)]);
   // Körperkarte: Farbe = Anteil am Wochenziel (erledigt); geplante Einheiten als Text in der Liste
   // Figur: Farbe = Anteil am Wochenziel (erledigt); nicht begonnen bleibt grau
-  const fill = (x: number) => (x >= 0.95 ? 'rgb(var(--rec-green))' : x >= 0.5 ? 'rgb(var(--rec-yellow))' : x > 0.05 ? 'rgb(var(--rec-orange))' : null);
+  const fill = (x: number) => (x >= TARGET_REACHED ? 'rgb(var(--rec-green))' : x >= 0.5 ? 'rgb(var(--rec-yellow))' : x > 0.05 ? 'rgb(var(--rec-orange))' : null);
   const fills = Object.fromEntries(rows.map((r) => [r.m.id, fill(r.target ? r.done / r.target : 0)]).filter(([, c]) => c)) as Partial<Record<MuscleId, string>>;
   const totDone = rows.reduce((a, r) => a + (MUSCLE[r.m.id].indirectOnly ? 0 : states[r.m.id].direct7), 0);
   const totPlanned = plan.sessions.reduce((a, p) => a + p.exercises.reduce((b, e) => b + e.sets, 0), 0);

@@ -2,16 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpen, ChevronDown, Cloud, Copy, Download, Equal, Upload } from 'lucide-react';
 import { defaultData, exportData, migrate, useStore } from '../lib/store';
 import { backupNow } from '../lib/backup';
-import { useRouter, useToast } from '../lib/hooks';
+import { usePlan, useRouter, useToast } from '../lib/hooks';
+import { personalTarget } from '../engine/planner';
 import { Button, Card, Chip, Confirm, Field, Input, PageHeader, SectionTitle, Segmented, Select, Sheet, Switch } from '../components/ui';
-import { GROUP_LABEL, weeklyTarget, MUSCLES, allEqualPriority, movePriority, prioPlace } from '../lib/muscles';
+import { GROUP_LABEL, MUSCLES, allEqualPriority, movePriority, prioPlace } from '../lib/muscles';
 import { WEEKDAYS_SHORT, dateKey, downloadFile, fmtNum, fmtMin } from '../lib/utils';
-import { clearDemo, generateDemo, hasDemo } from '../lib/demo';
+import { clearDemo, hasDemo } from '../lib/demo';
+import { REAL_KEY, enterDemo, exitDemo } from '../lib/demoMode';
+import { idbStorage } from '../lib/store';
 import { mergeData, parseExport } from '../lib/merge';
 import type { AppData } from '../lib/types';
 import { requestNotify } from '../components/RestTimer';
 import { SUPABASE_SQL, currentUser, pullState, pushState, signIn, signOut } from '../lib/sync';
 import { AiKeySetup } from '../components/FoodAdd';
+import { cacheAllVideos } from '../data/exerciseVideos';
 
 export default function ProfilePage() {
   const s = useStore();
@@ -23,6 +27,7 @@ export default function ProfilePage() {
   const setP = (patch: Partial<typeof p>) => s.mutate((d) => Object.assign(d.profile, patch));
   const setS = (patch: Partial<typeof st>) => s.mutate((d) => Object.assign(d.settings, patch));
   const numIn = (v: string) => Number(v.replace(',', '.')) || 0;
+  const plan = usePlan();
 
   return (
     <div className="flex flex-col gap-4">
@@ -154,8 +159,8 @@ export default function ProfilePage() {
               <li key={g} className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2">
                 <span className="tnum w-5 text-[13px] font-semibold text-muted">{tied ? '' : prioPlace(g, p)}</span>
                 <span className="flex-1 text-[14px] font-medium">{GROUP_LABEL[g]}</span>
-                <span className="tnum hidden text-[12px] text-muted sm:inline">
-                  Ziel {ms.map((m) => fmtNum(weeklyTarget(m.id, p, st.sessionsPerWeek))).join(' / ')} Sätze/Woche
+                <span className="tnum text-[12px] text-muted" data-testid={`prio-target-${g}`}>
+                  {ms.map((m) => fmtNum(personalTarget(s as unknown as AppData, m.id, plan.spw))).join(' / ')} Sätze
                 </span>
                 {i > 0 && (
                   <button
@@ -196,6 +201,9 @@ export default function ProfilePage() {
             );
           })}
         </ol>
+        <p className="mt-2 text-[11.5px] leading-relaxed text-muted" data-testid="prio-target-note">
+          Sätze = aktuell wirksames Wochenziel je Muskel (letzte 7 Tage): ausgelegt auf {fmtNum(plan.spw)} Einheit{plan.spw === 1 ? '' : 'en'} pro 7 Tage laut Plan, inklusive gelernter Volumen-Anpassung – dieselbe Zahl wie in Heute, Muskelanalyse und Plan. Ändert sich deine Verfügbarkeit, ändert sich das Ziel mit.
+        </p>
         <p className="mt-3 text-[12px] text-muted">
           Höhere Priorität = höheres Wochenziel, früher in der Einheit und mehr Gewicht bei der Auswahl. <Equal size={11} className="inline" /> = gleich wichtig wie darüber. Kein Muskel fällt dabei komplett heraus; Änderungen gelten für künftige Pläne, absolvierte Trainings bleiben unverändert.
         </p>
@@ -284,6 +292,7 @@ export default function ProfilePage() {
           <ChevronDown size={18} className="text-muted transition group-open:rotate-180" />
         </summary>
         <div className="mt-4 flex flex-col gap-4">
+      <OfflineVideosCard />
       <Card>
         <SectionTitle>Gewichtsstufen der Geräte</SectionTitle>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -339,6 +348,7 @@ export default function ProfilePage() {
         open={reset}
         onClose={() => setReset(false)}
         onConfirm={() => {
+          void idbStorage.removeItem(REAL_KEY);
           s.replaceAll(defaultData());
           toast('Alle Daten zurückgesetzt');
         }}
@@ -348,6 +358,30 @@ export default function ProfilePage() {
         danger
       />
     </div>
+  );
+}
+
+function OfflineVideosCard() {
+  const [st, setSt] = useState<{ done: number; total: number; ok?: number } | null>(null);
+  if (import.meta.env.MODE === 'single' || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
+  return (
+    <Card>
+      <SectionTitle>Offline im Studio</SectionTitle>
+      <p className="mb-3 text-[12.5px] text-muted">
+        Übungsbilder sind automatisch offline verfügbar. Bewegungsvideos werden nach dem ersten Ansehen gespeichert – oder hier alle auf einmal (~18 MB, am besten im WLAN).
+      </p>
+      <Button
+        variant="outline"
+        disabled={!!st && st.ok == null}
+        onClick={async () => {
+          setSt({ done: 0, total: 1 });
+          const ok = await cacheAllVideos((done, total) => setSt({ done, total }));
+          setSt((x) => ({ ...(x ?? { done: 0, total: 0 }), ok }));
+        }}
+      >
+        {!st ? 'Alle Videos offline speichern' : st.ok == null ? `Lade … ${st.done}/${st.total}` : `${st.ok} Videos gespeichert`}
+      </Button>
+    </Card>
   );
 }
 
@@ -407,6 +441,7 @@ function DataCard({ onReset }: { onReset: () => void }) {
   };
   const doMerge = () => {
     if (!pending) return;
+    if (s.demoMode) return toast('Bitte zuerst den Beispielmodus beenden – Importe gehören zu deinen echten Daten.');
     // Beispieldaten aktiv → vorher vollständig entfernen, damit sich echte und Beispiel-Trainings nicht mischen
     const local = hasDemo(exportData() as AppData) ? clearDemo(exportData()) : exportData();
     const { data, report } = mergeData(local, migrate(pending), policy ?? 'local');
@@ -422,6 +457,7 @@ function DataCard({ onReset }: { onReset: () => void }) {
   };
   const doReplace = () => {
     if (!pending) return;
+    if (s.demoMode) return toast('Bitte zuerst den Beispielmodus beenden – Importe gehören zu deinen echten Daten.');
     s.replaceAll(migrate(pending));
     s.runAdaptation();
     toast(`Ersetzt: ${pending.sessions.length} Trainings`);
@@ -443,7 +479,7 @@ function DataCard({ onReset }: { onReset: () => void }) {
         return { total: pending.sessions.length, newOnes, act, conflicts: report.conflicts };
       })()
     : null;
-  const demo = hasDemo(s as unknown as AppData);
+  const demo = !!s.demoMode || hasDemo(s as unknown as AppData);
   return (
     <Card>
       <SectionTitle>Daten & Backup</SectionTitle>
@@ -530,22 +566,26 @@ function DataCard({ onReset }: { onReset: () => void }) {
         {demo ? (
           <Button
             variant="outline"
-            onClick={() => {
-              s.replaceAll(clearDemo(exportData()));
-              toast('Beispieldaten entfernt');
+            onClick={async () => {
+              const r = await exitDemo();
+              toast(r === 'restored' ? 'Beispielmodus beendet – deine Daten sind wieder da' : 'Beispieldaten entfernt');
             }}
           >
-            Beispieldaten entfernen
+            Beispielmodus beenden
           </Button>
         ) : (
           <Button
             variant="outline"
-            onClick={() => {
-              s.replaceAll(generateDemo(exportData()));
-              toast('6 Wochen Beispieldaten geladen');
+            onClick={async () => {
+              try {
+                await enterDemo();
+                toast('Beispielmodus: 6 Wochen Beispieldaten – deine Daten sind gesichert');
+              } catch (e) {
+                toast((e as Error).message);
+              }
             }}
           >
-            Beispieldaten laden
+            Beispieldaten ansehen
           </Button>
         )}
         <Button variant="danger" onClick={onReset}>

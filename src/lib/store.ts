@@ -13,6 +13,8 @@ import { optimalSetsFor, type PlannedSession } from '../engine/planner';
 import { calibrateTime, computeVolumeAdjust } from '../engine/adapt';
 import { adviseExercise } from '../engine/progression';
 import { exerciseStyle, styleTarget } from '../engine/style';
+import { clearDemo } from './demo';
+import { reportSave } from './saveStatus';
 
 const DATA_VERSION = 5;
 /** Geräte mit 2,5-kg-Stufen aus der Angabe vom 28.11. – nur Migration bestehender Daten, kein Standard für neue Profile */
@@ -87,7 +89,7 @@ export function defaultData(): AppData {
 }
 
 // ───────────── IndexedDB-Speicher mit LocalStorage-Fallback ─────────────
-const idbStorage: StateStorage = {
+export const idbStorage: StateStorage = {
   getItem: async (name) => {
     try {
       const v = await idbGet<string>(name);
@@ -102,16 +104,22 @@ const idbStorage: StateStorage = {
     }
   },
   setItem: async (name, value) => {
+    let idbErr = '';
     try {
       await idbSet(name, value);
+      if (name === 'stimulus-data') reportSave(true);
       return;
-    } catch {
-      /* Fallback */
+    } catch (e) {
+      idbErr = (e as Error)?.message ?? String(e);
     }
     try {
       localStorage.setItem(name, value);
-    } catch {
-      /* Speicher voll oder blockiert */
+      if (name === 'stimulus-data') reportSave(true);
+    } catch (e) {
+      // beide Speicher fehlgeschlagen: nicht still schlucken – sichtbarer Hinweis + Export möglich
+      const msg = `IndexedDB: ${idbErr || '–'} · LocalStorage: ${(e as Error)?.message ?? String(e)}`;
+      if (name === 'stimulus-data') reportSave(false, msg);
+      else throw new Error(msg);
     }
   },
   removeItem: async (name) => {
@@ -225,6 +233,13 @@ export function migrate(raw: Partial<AppData>): AppData {
     if (def?.location === 'home' && !x.custom) y = { ...def, favorite: x.favorite, locked: x.locked, linkSides: x.linkSides, weights: x.weights };
     return y;
   });
+  // Beispieldaten nie mit echten Daten gemischt: ältere Stände (Beispiele neben echten Einträgen) werden bereinigt –
+  // echte Einträge bleiben vollständig erhalten. Reiner Beispielbestand gilt als Beispielmodus.
+  if (!d.demoMode && d.sessions.some((x) => x.demo)) {
+    const real = d.sessions.some((x) => !x.demo) || d.body.some((b) => !b.demo);
+    if (real) return { ...clearDemo(d), demoMode: false };
+    d.demoMode = true;
+  }
   return d;
 }
 

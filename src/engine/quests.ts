@@ -1,5 +1,5 @@
 import type { AppData, MuscleId } from '../lib/types';
-import { MUSCLE, MUSCLES } from '../lib/muscles';
+import { MUSCLE, MUSCLES, isReached } from '../lib/muscles';
 import { dateKey, startOfWeek } from '../lib/utils';
 import { exerciseComparison, weekSets } from './sessionStats';
 
@@ -29,7 +29,7 @@ export function weeklyQuests(data: AppData, targetOf: (m: MuscleId) => number, t
   for (const s of wk.ss) for (const c of exerciseComparison(s, data.sessions, data.exercises)) if (c.improved) up.add(c.id);
   const strongerTarget = Math.min(3, Math.max(2, goal + 1));
   const muscles = MUSCLES.filter((m) => !m.indirectOnly);
-  const missing = muscles.filter((m) => (wk.m.get(m.id) ?? 0) < targetOf(m.id) * 0.9);
+  const missing = muscles.filter((m) => !isReached(wk.m.get(m.id) ?? 0, targetOf(m.id)));
   const reached = muscles.length - missing.length;
   const q = (id: QuestId, title: string, progress: number, target: number, hint: string): Quest => ({ id, title, hint, progress: Math.min(progress, target), target, done: progress >= target });
   return [
