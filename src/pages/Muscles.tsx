@@ -177,11 +177,11 @@ function MuscleDetails({ sel, states, events, plan }: { sel: MuscleId; states: R
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Tile label="Letztes Training" value={lastTxt} />
-        <Tile label="Erholung (Schätzung)" value={recoveryInfo(st).label} good={['idle', 'recovered'].includes(recoveryInfo(st).level)} />
+        <Tile label="Erholung" value={recoveryInfo(st).label} good={['idle', 'recovered'].includes(recoveryInfo(st).level)} />
         <Tile label="Direkte Sätze 7 / 14 T" value={`${fmtNum(st.direct7)} / ${fmtNum(st.direct14)}`} />
         <Tile label="Indirekte Sätze (geschätzt)" value={`${fmtNum(st.indirect7)} / ${fmtNum(st.indirect14)}`} />
         <Tile label="Volumenlast 7 T" value={`${fmtNum(st.load7 / 1000, 1)} t`} />
-        <Tile label="Wieder bereit (Schätzung)" value={readyTxt} />
+        <Tile label="Wieder bereit" value={readyTxt} />
       </div>
       <div className="rounded-xl bg-raised p-3 text-[12.5px]">
         <div className="font-medium">{recoveryInfo(st).advice}</div>

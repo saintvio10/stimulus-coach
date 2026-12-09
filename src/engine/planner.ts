@@ -631,7 +631,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
     const parts: string[] = [];
     if (!MUSCLE[it.ex.primary].indirectOnly) {
       const pt = prioText(MUSCLE[it.ex.primary].group, data.profile);
-      parts.push(`${MUSCLE[it.ex.primary].label}: ${pt ? `${pt}, ` : ''}7 Tage ${fmtNum(st.vol7)}/${fmtNum(sc.target)} Sätze, ${recoveryInfo(st, at).short} (Schätzung)`);
+      parts.push(`${MUSCLE[it.ex.primary].label}: ${pt ? `${pt}, ` : ''}7 Tage ${fmtNum(st.vol7)}/${fmtNum(sc.target)} Sätze, ${recoveryInfo(st, at).short}`);
     } else {
       parts.push(`Mehrgelenkig: trainiert ${Object.keys(it.ex.muscles).map((m) => MUSCLE[m as MuscleId].short).join(', ')}`);
     }

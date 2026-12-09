@@ -234,29 +234,18 @@ export function weeklySeries(events: StimulusEvent[], m: MuscleId, weeks: number
  */
 export type RecoveryLevel = 'idle' | 'recovered' | 'partial' | 'loaded' | 'fresh';
 
-/** „Morgen Abend“ – grob geschätzter Erholungszeitpunkt, bewusst nur als Tageszeit */
+/** „Morgen gegen 18 Uhr“ – Zeitpunkt der geschätzten Erholung, auf die volle Stunde gerundet */
 export function recoveryWhen(readyAt: number, at = Date.now()): string {
   if (readyAt - at <= 0.5 * HOUR) return 'jetzt';
   const d = new Date(Math.round(readyAt / HOUR) * HOUR);
   const dayDiff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(new Date(at).getFullYear(), new Date(at).getMonth(), new Date(at).getDate()).getTime()) / (24 * HOUR));
   const day = dayDiff === 0 ? 'Heute' : dayDiff === 1 ? 'Morgen' : dayDiff === 2 ? 'Übermorgen' : ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][d.getDay()];
-  // bewusst nur als Tageszeit: die Schätzung ist nicht stundengenau
-  const hh = d.getHours();
-  const part = hh < 10 ? 'früh' : hh < 13 ? 'Mittag' : hh < 17 ? 'Nachmittag' : hh < 22 ? 'Abend' : 'spätabends';
-  return `${day} ${part}`;
+  return `${day} gegen ${d.getHours()} Uhr`;
 }
 
 /** verbleibende Stunden bis zur geschätzten Erholung (aufgerundet, aus derselben Schätzung wie der Zeitpunkt) */
 export function recoveryHours(readyAt: number, at = Date.now()): number {
   return Math.max(0, Math.ceil((readyAt - at) / HOUR));
-}
-
-/** grobe Restdauer: „ca. 6 Std.“ (auf 2 Std. gerundet) bzw. „ca. 1½ Tage“ */
-export function recoveryRest(readyAt: number, at = Date.now()): string {
-  const h = recoveryHours(readyAt, at);
-  if (h < 24) return `ca. ${Math.max(2, Math.round(h / 2) * 2)} Std.`;
-  const dd = Math.round((h / 24) * 2) / 2;
-  return `ca. ${String(Math.floor(dd))}${dd % 1 ? '½' : ''} ${dd === 1 ? 'Tag' : 'Tage'}`;
 }
 
 export function recoveryInfo(st: MuscleState, at = Date.now()): { label: string; short: string; advice: string; basis: string; level: RecoveryLevel; readyAt: number } {
@@ -270,8 +259,8 @@ export function recoveryInfo(st: MuscleState, at = Date.now()): { label: string;
   const readyAt = st.readyAt;
   const pending = readyAt - at > 0.5 * HOUR;
   const w = recoveryWhen(readyAt, at);
-  const rest = `noch ${recoveryRest(readyAt, at)} (Schätzung)`;
-  // Angabe als grob geschätzte Tageszeit + Restdauer („Morgen Abend erholt · noch ca. 1½ Tage (Schätzung)“)
+  const rest = `Noch ${recoveryHours(readyAt, at)} Std.`;
+  // Angabe als geschätzter Zeitpunkt + Reststunden („Morgen gegen 18 Uhr erholt · noch 32 Std.“)
   if (st.color === 'gray') return { label: 'Erholt', short: 'erholt', advice: 'Länger nicht belastet – normal trainierbar.', basis, level: 'idle', readyAt };
   if (!pending) return { label: 'Erholt', short: 'erholt', advice: 'Normal trainierbar.', basis, level: 'recovered', readyAt };
   const label = `${w} erholt`;
@@ -282,4 +271,4 @@ export function recoveryInfo(st: MuscleState, at = Date.now()): { label: string;
 }
 
 export const RECOVERY_MODEL_NOTE =
-  'Zeitpunkt = grobe Schätzung der App (nur als Tageszeit, Restdauer gerundet): Ermüdung klingt pro Muskel exponentiell ab, gemeldeter Muskelkater und Bereitschaft verschieben sie. Die genauen Werte sind nicht durch Studien validiert – dein Gefühl und die ersten Sätze haben Vorrang.';
+  'Zeitpunkt = Schätzung der App (auf die volle Stunde gerundet, Reststunden aus derselben Schätzung): Ermüdung klingt pro Muskel exponentiell ab, gemeldeter Muskelkater und Bereitschaft verschieben sie. Die genauen Werte sind nicht durch Studien validiert – dein Gefühl und die ersten Sätze haben Vorrang.';
