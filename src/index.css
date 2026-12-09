@@ -7,13 +7,13 @@
 :root,
 .theme-dark {
   --bg: 0 0 0;
-  --surface: 19 19 22;
-  --raised: 28 28 32;
+  --surface: 11 11 13;
+  --raised: 19 19 22;
   --line: 255 255 255;
   --fg: 237 237 240;
   --muted: 142 142 154;
   --accent: 154 168 255;
-  --rec-gray: 82 82 92;
+  --rec-gray: 66 66 74;
   --rec-green: 61 220 151;
   --rec-yellow: 245 213 71;
   --rec-orange: 255 159 67;
@@ -24,10 +24,10 @@
   /* Ruhetage (Mond) */
   --rest: 196 185 255;
   --rest-strong: 139 124 246;
-  --rest-bg: 36 29 61;
+  --rest-bg: 26 21 46;
   --card-shadow: none;
-  --img-bg: 38 38 40;
-  --fig-bg: 35 35 37;
+  --img-bg: 14 14 15;
+  --fig-bg: 13 13 14;
   --gold-grad: linear-gradient(135deg, #fbe7a6 0%, #e6b85a 40%, #c99532 70%, #f3d27e 100%);
   color-scheme: dark;
 }

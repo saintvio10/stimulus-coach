@@ -15,7 +15,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
       className={cn(
         'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40',
         variant === 'primary' && 'bg-fg text-bg hover:bg-fg/90',
-        variant === 'secondary' && 'bg-raised text-fg hover:bg-[rgb(36_36_42)]',
+        variant === 'secondary' && 'bg-raised text-fg hover:bg-[rgb(26_26_30)]',
         variant === 'ghost' && 'text-muted hover:bg-raised hover:text-fg',
         variant === 'outline' && 'border border-line/10 text-fg hover:bg-raised',
         variant === 'danger' && 'bg-rec-red/15 text-rec-red hover:bg-rec-red/25',
