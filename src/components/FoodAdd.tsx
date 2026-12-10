@@ -5,7 +5,7 @@ import { useToast } from '../lib/hooks';
 import type { FoodItem, MealId } from '../lib/types';
 import { fmtG, offByBarcode, offSearch, portion, searchBasics, searchMine, type OffSearchResult } from '../lib/foods';
 import { AI_USAGE_EVENT, fmtUsd, loadUsage, summarizeUsage } from '../lib/aiUsage';
-import { FoodAiError, analyzeFoodPhoto, getAiKey, setAiKey, shrinkPhoto, type FoodGuess } from '../lib/foodAi';
+import { FoodAiError, analyzeFoodPhoto, analyzeFoodText, getAiKey, setAiKey, shrinkPhoto, type FoodGuess } from '../lib/foodAi';
 import { cn, fmtNum } from '../lib/utils';
 import { withUndo } from '../lib/undo';
 import { Button, Card, Field, Input, Sheet } from './ui';
@@ -472,12 +472,19 @@ export function AiKeySetup({ onSaved }: { onSaved?: () => void }) {
 
 type Row = FoodGuess & { on: boolean; g: number };
 
-export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClose: () => void; day: string; meal?: MealId }) {
+/**
+ * Mahlzeit per Foto – oder als Beschreibung (mode „text“, z. B. „Schokocroissant“): die KI zerlegt sie in Bestandteile mit
+ * Menge und Nährwerten; Mengen und Namen bleiben anpassbar, mehrere Bestandteile lassen sich als ein Gericht speichern.
+ */
+export function PhotoSheet({ open, onClose, day, meal, mode = 'photo', initialText = '' }: { open: boolean; onClose: () => void; day: string; meal?: MealId; mode?: 'photo' | 'text'; initialText?: string }) {
+  const isText = mode === 'text';
+  const [desc, setDesc] = useState(initialText);
   const s = useStore();
   const toast = useToast((t) => t.show);
   const [hasKey, setHasKey] = useState(!!getAiKey());
   const [photo, setPhoto] = useState<{ data: string; mediaType: 'image/jpeg'; preview: string } | null>(null);
   const [hint, setHint] = useState('');
+  const src: 'photo' | 'text' = isText ? 'text' : 'photo';
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -493,6 +500,7 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
   }, [open]);
   const reset = () => {
     setPhoto(null);
+    setDesc('');
     setRows(null);
     setErr(null);
     setHint('');
@@ -515,11 +523,12 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
     }
   };
   const run = async () => {
-    if (!photo) return;
+    if (!isText && !photo) return;
+    if (isText && !desc.trim()) return;
     setBusy(true);
     setErr(null);
     try {
-      const r = await analyzeFoodPhoto(photo, hint);
+      const r = isText ? await analyzeFoodText(desc) : await analyzeFoodPhoto(photo!, hint);
       setRows(r.items.map((i) => ({ ...i, on: true, g: i.grams })));
       setNote(r.note);
       setCost(r.usd);
@@ -532,6 +541,13 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
       setBusy(false);
     }
   };
+  // Beschreibung schon mitgegeben (aus „Essen eintragen“) → direkt schätzen
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (!open || !isText || autoRan.current || !initialText.trim() || !getAiKey()) return;
+    autoRan.current = true;
+    void run();
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   // Menge geändert → Nährwerte anteilig mitrechnen
   const scaled = (r: Row) => {
     const k = r.grams > 0 ? r.g / r.grams : 1;
@@ -554,7 +570,7 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
         carbs: r1(parts.reduce((a, p) => a + p.carbs, 0)),
         fat: r1(parts.reduce((a, p) => a + p.fat, 0)),
         grams: totalG,
-        source: 'photo',
+        source: src,
         foodId: id,
         meal,
         parts,
@@ -565,24 +581,65 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
     }
     for (const r of sel) {
       const per = 100 / Math.max(1, r.grams);
-      s.logFood(day, { name: r.name, kcal100: Math.round(r.kcal * per), protein100: Math.round(r.protein * per * 10) / 10, carbs100: Math.round(r.carbs * per * 10) / 10, fat100: Math.round(r.fat * per * 10) / 10, source: 'photo' }, r.g, 'photo', meal);
+      s.logFood(day, { name: r.name, kcal100: Math.round(r.kcal * per), protein100: Math.round(r.protein * per * 10) / 10, carbs100: Math.round(r.carbs * per * 10) / 10, fat100: Math.round(r.fat * per * 10) / 10, source: src }, r.g, src, meal);
     }
     toast(`${sel.length} ${sel.length === 1 ? 'Eintrag' : 'Einträge'} gespeichert – ${Math.round(total.kcal)} kcal`);
     close();
   };
   return (
-    <Sheet open={open} onClose={close} title="Mahlzeit per Foto">
+    <Sheet open={open} onClose={close} title={isText ? 'Essen beschreiben' : 'Mahlzeit per Foto'}>
       <div className="flex flex-col gap-3" data-testid="photo-sheet">
         {!hasKey ? (
           <>
-            <p className="text-[13px]">Für die Foto-Erkennung brauchst du einmalig einen eigenen Anthropic-API-Schlüssel.</p>
+            <p className="text-[13px]">Für die {isText ? 'Schätzung aus der Beschreibung' : 'Foto-Erkennung'} brauchst du einmalig einen eigenen Anthropic-API-Schlüssel.</p>
             <AiKeySetup onSaved={() => setHasKey(true)} />
           </>
         ) : (
           <>
             <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
             <input ref={gal} type="file" accept="image/*" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
-            {!photo && (
+            {isText && (
+              <form
+                className="flex flex-col gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void run();
+                }}
+              >
+                <textarea
+                  id="food-desc"
+                  autoFocus={!initialText}
+                  rows={2}
+                  enterKeyHint="go"
+                  value={desc}
+                  onChange={(e) => {
+                    setDesc(e.target.value);
+                    if (rows) setRows(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      void run();
+                    }
+                  }}
+                  placeholder="z. B. Schokocroissant · 2 Scheiben Vollkornbrot mit Butter und Gouda · großer Döner"
+                  className="w-full resize-none rounded-2xl border border-line/10 bg-raised px-3.5 py-3 text-[15px] outline-none focus:ring-2 focus:ring-accent/50"
+                  data-testid="food-desc"
+                />
+                {!rows && (
+                  <Button type="submit" variant="primary" disabled={busy || !desc.trim()} data-testid="food-desc-run">
+                    {busy ? (
+                      <>
+                        <Loader2 size={15} className="animate-spin" /> Wird geschätzt …
+                      </>
+                    ) : (
+                      'Kalorien schätzen'
+                    )}
+                  </Button>
+                )}
+              </form>
+            )}
+            {!isText && !photo && (
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="primary" size="lg" onClick={() => cam.current?.click()}>
                   <Camera size={17} /> Foto aufnehmen
@@ -592,7 +649,7 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
                 </Button>
               </div>
             )}
-            {photo && (
+            {!isText && photo && (
               <div className="flex gap-3">
                 <img src={photo.preview} alt="Mahlzeit" className="h-24 w-24 shrink-0 rounded-2xl object-cover" />
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -669,7 +726,11 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
                         {Math.round(total.kcal)} kcal <span className="text-[13px] font-normal text-muted">· {fmtNum(total.protein)} g Eiweiß</span>
                       </span>
                     </div>
-                    <p className="text-[11.5px] text-muted">Schätzung – Mengen und Namen kannst du anpassen. Fotos liegen oft 20–30 % daneben, vor allem bei Öl und Soßen.</p>
+                    <p className="text-[11.5px] text-muted">
+                      {isText
+                        ? 'Schätzung aus typischen Portionen – wenn du die Menge genauer weißt, Gramm anpassen.'
+                        : 'Schätzung – Mengen und Namen kannst du anpassen. Fotos liegen oft 20–30 % daneben, vor allem bei Öl und Soßen.'}
+                    </p>
                     <div className="sheet-cta">
                       <Button variant="primary" size="lg" className="w-full" onClick={save} disabled={!rows.some((r) => r.on && r.g > 0)}>
                         Eintragen
@@ -682,8 +743,14 @@ export function PhotoSheet({ open, onClose, day, meal }: { open: boolean; onClos
                     Kosten dieser Schätzung: ca. {fmtUsd(cost)}
                   </p>
                 )}
-                <button onClick={reset} className="text-[13px] font-medium text-muted">
-                  Neues Foto
+                <button
+                  onClick={() => {
+                    reset();
+                    if (isText) setTimeout(() => document.getElementById('food-desc')?.focus(), 50);
+                  }}
+                  className="text-[13px] font-medium text-muted"
+                >
+                  {isText ? 'Neu beschreiben' : 'Neues Foto'}
                 </button>
               </>
             )}

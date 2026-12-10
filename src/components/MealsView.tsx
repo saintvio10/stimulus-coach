@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Camera, Check, ChefHat, ChevronDown, Info, Minus, Pencil, Plus, ScanBarcode, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { ArrowRight, Camera, Check, ChefHat, ChevronDown, Info, Minus, Pencil, Plus, ScanBarcode, Search, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
 import type { AppData, FoodEntry, FoodItem, FoodPart, MealId, MealSplitId } from '../lib/types';
@@ -142,7 +142,7 @@ function Macro({ label, sum, k, goal }: { label: string; sum: EntrySum; k: 'prot
 
 /* ───────────────────────── Mahlzeiten-Liste ───────────────────────── */
 
-type Open = { kind: 'add' | 'detail' | 'photo' | 'barcode' | 'search' | 'recipe'; meal: MealId | 'other' } | { kind: 'split' } | null;
+type Open = { kind: 'add' | 'detail' | 'photo' | 'barcode' | 'search' | 'recipe'; meal: MealId | 'other' } | { kind: 'text'; meal: MealId; text: string } | { kind: 'split' } | null;
 
 export function MealList({ day, targets }: { day: string; targets: DayTargets }) {
   const s = useStore();
@@ -225,7 +225,10 @@ export function MealList({ day, targets }: { day: string; targets: DayTargets })
       </Card>
       <DayCompleteToggle day={day} />
 
-      {open?.kind === 'add' && open.meal !== 'other' && <MealAddSheet day={day} initial={open.meal} onClose={close} onPick={(kind, m) => setOpen({ kind, meal: m })} />}
+      {open?.kind === 'add' && open.meal !== 'other' && (
+        <MealAddSheet day={day} initial={open.meal} onClose={close} onPick={(kind, m) => setOpen({ kind, meal: m })} onDescribe={(text, m) => setOpen({ kind: 'text', meal: m, text })} />
+      )}
+      {open?.kind === 'text' && <PhotoSheet open mode="text" initialText={open.text} onClose={close} day={day} meal={open.meal} />}
       {open?.kind === 'recipe' && <RecipeSheet day={day} meal={meal} onClose={close} />}
       {open?.kind === 'detail' && <MealDetailSheet day={day} meal={open.meal} target={open.meal === 'other' ? undefined : mt.find((x) => x.id === open.meal)} onClose={close} onAdd={() => open.meal !== 'other' && setOpen({ kind: 'add', meal: open.meal })} />}
       <PhotoSheet open={open?.kind === 'photo'} onClose={close} day={day} meal={meal} />
@@ -238,7 +241,21 @@ export function MealList({ day, targets }: { day: string; targets: DayTargets })
 
 const mealLabel = (m: MealId | 'other') => (m === 'other' ? 'Ohne Mahlzeit' : MEALS.find((x) => x.id === m)!.label);
 
-function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial: MealId; onClose: () => void; onPick: (k: 'photo' | 'barcode' | 'search' | 'recipe', meal: MealId) => void }) {
+function MealAddSheet({
+  day,
+  initial,
+  onClose,
+  onPick,
+  onDescribe,
+}: {
+  day: string;
+  initial: MealId;
+  onClose: () => void;
+  onPick: (k: 'photo' | 'barcode' | 'search' | 'recipe', meal: MealId) => void;
+  /** Freitext → KI-Schätzung (z. B. „Schokocroissant“) */
+  onDescribe: (text: string, meal: MealId) => void;
+}) {
+  const [desc, setDesc] = useState('');
   const s = useStore();
   const toast = useToast((t) => t.show);
   const [meal, setMeal] = useState<MealId>(initial);
@@ -266,6 +283,20 @@ function MealAddSheet({ day, initial, onClose, onPick }: { day: string; initial:
             </button>
           ))}
         </div>
+        {/* einfach hinschreiben, was es war – die KI schätzt Menge und Nährwerte */}
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (desc.trim()) onDescribe(desc.trim(), meal);
+          }}
+          data-testid="describe-form"
+        >
+          <Input id="describe" enterKeyHint="go" placeholder="Beschreiben, z. B. Schokocroissant" value={desc} onChange={(e) => setDesc(e.target.value)} aria-label="Essen beschreiben" />
+          <Button type="submit" variant="primary" className="shrink-0 gap-1 px-3.5" disabled={!desc.trim()} aria-label="Mit KI schätzen">
+            <Sparkles size={15} /> Schätzen
+          </Button>
+        </form>
         <div>
           <div className="label mb-1">{freq.length ? 'Häufig gegessen' : 'Vorschläge'}</div>
           <ul className="stagger flex flex-col divide-y divide-line/[0.06]" data-testid="frequent">
@@ -404,7 +435,7 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
               {imgOf(e.foodId) && <FoodThumb src={imgOf(e.foodId)} size={36} />}
               <button className="min-w-0 flex-1 text-left" onClick={() => setEdit(e)} aria-label={`${e.name} bearbeiten`}>
                 <div className="truncate">
-                  {e.source === 'photo' ? '📷 ' : e.source === 'barcode' ? '▥ ' : e.source === 'recipe' ? '🍲 ' : ''}
+                  {e.source === 'photo' ? '📷 ' : e.source === 'text' ? '✨ ' : e.source === 'barcode' ? '▥ ' : e.source === 'recipe' ? '🍲 ' : ''}
                   {e.name}
                 </div>
                 <div className="tnum text-[12px] text-muted">{macroLine(e)}</div>

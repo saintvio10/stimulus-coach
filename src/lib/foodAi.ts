@@ -1,5 +1,5 @@
 /**
- * Mahlzeit per Foto schätzen (Claude, Bildeingabe + strukturierte Ausgabe).
+ * Mahlzeit per Foto oder Beschreibung schätzen (Claude, Bild-/Texteingabe + strukturierte Ausgabe).
  *
  * Anbieter heute: eigener Anthropic-API-Schlüssel, nur auf diesem Gerät gespeichert (nicht im Backup, nicht im Sync).
  * Später erweiterbar auf Supabase: dann ruft `analyzeFoodPhoto` statt des SDKs eine Edge Function auf, die den
@@ -66,8 +66,31 @@ Ist auf dem Bild kein Essen zu erkennen, gib eine leere Liste zurück und erklä
 In dish ein kurzer deutscher Name für das ganze Gericht, wie man es nennen würde (z. B. „Hähnchenbrust mit Kartoffeln und Rahmsauce“, höchstens ~6 Wörter).
 In note höchstens ein Satz, z. B. was unsicher ist.`;
 
+const SYSTEM_TEXT = `Du schätzt Essen aus einer kurzen Beschreibung für ein Ernährungstagebuch (Krafttraining, Muskelaufbau).
+Zerlege die Beschreibung in Bestandteile und schätze für jeden die Menge in Gramm sowie kcal, Eiweiß, Kohlenhydrate und Fett in Gramm für genau diese Menge.
+Mengen und Größen aus der Beschreibung haben Vorrang („2 Scheiben“, „großer“, „300 g“). Fehlt eine Menge, nimm eine typische Portion in Deutschland (z. B. Schokocroissant vom Bäcker ~85 g, Brezel ~90 g, Döner ~400 g, Cappuccino ~200 ml).
+Fertigprodukte und Markenartikel mit ihren typischen Nährwerten schätzen. Ein einzelnes Lebensmittel bleibt ein Bestandteil; ein Gericht mit mehreren Komponenten in seine Bestandteile zerlegen, Getränke und Flüssigkeiten (Milch, Soße, Öl) als eigenen Bestandteil.
+Schätze realistisch, nicht vorsichtig nach unten. Bewerte deine Sicherheit je Bestandteil (hoch, mittel, niedrig).
+Namen auf Deutsch, kurz (z. B. „Schokocroissant“, „Vollkornbrot“, „Butter“).
+Ist die Beschreibung kein Essen oder Getränk, gib eine leere Liste zurück und erkläre es in note.
+In dish ein kurzer deutscher Name für das Ganze (höchstens ~6 Wörter).
+In note höchstens ein Satz, z. B. welche Portionsgröße du angenommen hast.`;
+
+type ImageInput = { data: string; mediaType: 'image/jpeg' | 'image/png' | 'image/webp' };
+
 /** Foto (JPEG, base64 ohne Präfix) analysieren */
-export async function analyzeFoodPhoto(image: { data: string; mediaType: 'image/jpeg' | 'image/png' | 'image/webp' }, hint?: string): Promise<FoodAnalysis> {
+export function analyzeFoodPhoto(image: ImageInput, hint?: string): Promise<FoodAnalysis> {
+  return estimateFood({ image, text: hint?.trim() ? `Hinweis vom Nutzer: ${hint.trim()}` : 'Was ist auf dem Teller, und wie viel?' });
+}
+
+/** Freitext schätzen, z. B. „Schokocroissant“ oder „2 Scheiben Vollkornbrot mit Butter und Gouda“ */
+export function analyzeFoodText(text: string): Promise<FoodAnalysis> {
+  const t = text.trim();
+  if (!t) return Promise.reject(new FoodAiError('invalid', 'Bitte beschreiben, was du gegessen hast.'));
+  return estimateFood({ text: `Gegessen: ${t}` });
+}
+
+async function estimateFood(input: { image?: ImageInput; text: string }): Promise<FoodAnalysis> {
   const key = getAiKey();
   if (!key) throw new FoodAiError('nokey', 'Kein API-Schlüssel hinterlegt.');
   // erst bei Bedarf laden – das SDK gehört nicht in den Startup der App
@@ -96,21 +119,24 @@ export async function analyzeFoodPhoto(image: { data: string; mediaType: 'image/
       // bei einer (seltenen) Ablehnung übernimmt serverseitig ein passendes Ersatzmodell
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      system: SYSTEM,
+      system: input.image ? SYSTEM : SYSTEM_TEXT,
       messages: [
         {
           role: 'user',
-          content: [
-            { type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.data } },
-            { type: 'text', text: hint?.trim() ? `Hinweis vom Nutzer: ${hint.trim()}` : 'Was ist auf dem Teller, und wie viel?' },
-          ],
+          content: input.image
+            ? [
+                { type: 'image', source: { type: 'base64', media_type: input.image.mediaType, data: input.image.data } },
+                { type: 'text', text: input.text },
+              ]
+            : input.text,
         },
       ],
-      output_config: { format: betaZodOutputFormat(Schema) },
+      // Text ist eine einfache Schätzung → niedriger Aufwand (schneller, günstiger); Fotos brauchen mehr Hinsehen
+      output_config: { format: betaZodOutputFormat(Schema), ...(input.image ? {} : { effort: 'low' as const }) },
     });
     // auch abgelehnte Anfragen werden abgerechnet – daher immer verbuchen
     const cost = recordUsage(res.model || FOOD_AI_MODEL, res.usage ?? {});
-    if (res.stop_reason === 'refusal') throw new FoodAiError('refusal', 'Das Bild konnte nicht ausgewertet werden.');
+    if (res.stop_reason === 'refusal') throw new FoodAiError('refusal', input.image ? 'Das Bild konnte nicht ausgewertet werden.' : 'Die Beschreibung konnte nicht ausgewertet werden.');
     const out = res.parsed_output;
     if (!out) throw new FoodAiError('invalid', 'Die Antwort war unvollständig – bitte nochmal versuchen.');
     return {

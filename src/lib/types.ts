@@ -307,7 +307,7 @@ export interface FoodEntry {
   grams?: number;
   carbs?: number;
   fat?: number;
-  source?: 'manual' | 'barcode' | 'photo' | 'db' | 'recipe';
+  source?: 'manual' | 'barcode' | 'photo' | 'text' | 'db' | 'recipe';
   /** Lebensmittel aus „Meine Lebensmittel“ */
   foodId?: string;
   /** Mahlzeit (ältere Einträge haben keine) */
@@ -341,7 +341,7 @@ export interface FoodItem {
   servingG?: number;
   /** Produktbild: Link von Open Food Facts oder eigenes Foto (kleines JPEG als data-URL) */
   image?: string;
-  source: 'off' | 'photo' | 'manual' | 'recipe' | 'basic';
+  source: 'off' | 'photo' | 'text' | 'manual' | 'recipe' | 'basic';
   /** Rezept: Zutaten (Mengen und Nährwerte der jeweiligen Menge) und Anzahl Portionen; Gesamtgewicht = 100 g-Basis */
   recipe?: { ingredients: { name: string; grams: number; kcal: number; protein?: number; carbs?: number; fat?: number }[]; totalG: number; servings: number };
   uses: number;
