@@ -1,4 +1,4 @@
-import { project, rubberband, spring, springTransition, Velocity } from '../lib/spring';
+import { liveTranslate, project, rubberband, spring, springTransition, Velocity } from '../lib/spring';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { exerciseImage } from '../data/exerciseImages';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Dumbbell, Info, Layers, Moon, Play, Plus, Search, SlidersHorizontal, TrendingUp, Trophy, House } from 'lucide-react';
@@ -100,29 +100,56 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
     setMenuDay(null);
     toast(`${relDayLabel(d)}: ${v === 'yes' ? 'Zeit ✓' : v === 'away' ? 'ohne Gym – Plan nur mit Körpergewicht, Hantel & Flaschen' : v === 'maybe' ? 'Vielleicht – wird vorläufig eingeplant' : 'Keine Zeit'}`);
   };
-  const [dir, setDir] = useState<'l' | 'r' | null>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
-  const turn = (d: number) => {
-    const np = Math.max(-8, Math.min(3, page + d));
+  // Wochen gleiten wie die Tageskarten: drei Wochen nebeneinander, die mittlere ist sichtbar.
+  // k = welche der drei gerade in der Mitte steht (1 = aktuelle), wdx = Fingerversatz in px.
+  const track = useRef<HTMLDivElement>(null);
+  const [k, setK] = useState(1);
+  const [wdx, setWdx] = useState(0);
+  const [pending, setPending] = useState<number | null>(null);
+  const [wAnim, setWAnim] = useState(false);
+  const [wCurve, setWCurve] = useState(() => spring({ response: 0.35 }));
+  const wTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const wGesture = useRef<{ x: number; y: number; lock: 'h' | 'v' | null; base: number } | null>(null);
+  const wVel = useRef(new Velocity());
+  const wSwipedAt = useRef(0);
+  const stride = () => (track.current?.offsetWidth ?? 358) + 32;
+  /** zur Woche `target` gleiten (Fingergeschwindigkeit wird übernommen), danach umschalten */
+  const goTo = (target: number, v = 0) => {
+    const np = Math.max(-8, Math.min(3, target));
     if (np === page) return;
-    setDir(d > 0 ? 'r' : 'l');
-    setPage(np);
+    const dir = np > page ? 1 : -1;
+    const remaining = Math.max(1, stride() - Math.abs(wdx));
+    const sp = spring({ damping: 1, response: 0.35, velocity: Math.abs(v), distance: remaining });
+    clearTimeout(wTimer.current);
+    setPending(np);
+    setWCurve(sp);
+    setWAnim(true);
+    setK(1 + dir);
+    setWdx(0);
     try {
       navigator.vibrate?.(6);
     } catch {
       /* ignore */
     }
+    wTimer.current = setTimeout(() => {
+      setPage(np);
+      setPending(null);
+      setWAnim(false);
+      setK(1);
+    }, sp.ms);
   };
+  const turn = (d: number) => goTo(page + d);
   // Wird unten ein Tag außerhalb der sichtbaren 7 Tage angezeigt, blättert der Streifen mit
   useEffect(() => {
     const p = Math.floor(diffDays(selected, today) / 7);
-    if (p !== page && p >= -8 && p <= 3) {
-      setDir(p > page ? 'r' : 'l');
-      setPage(p);
-    }
+    if (p !== page && p >= -8 && p <= 3) goTo(p);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
-  const days = Array.from({ length: PLAN_DAYS }, (_, i) => addDays(today, page * 7 + i));
+  const daysOf = (pg: number) => Array.from({ length: PLAN_DAYS }, (_, i) => addDays(today, pg * 7 + i));
+  const days = daysOf(page);
+  const leftPage = pending != null && pending < page ? pending : page - 1;
+  const rightPage = pending != null && pending > page ? pending : page + 1;
   // Trainingstag gedrückt halten und auf einen anderen Tag ziehen → Training verschieben
   const grid = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ from: string; over: string | null } | null>(null);
@@ -258,48 +285,9 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
   }, [page, today]);
   const rangeLabel =
     page === 0 ? 'Ab heute' : page === 1 ? 'Nächste 7 Tage' : page === -1 ? 'Letzte 7 Tage' : `${Number(days[0].slice(8))}.${Number(days[0].slice(5, 7))}. – ${Number(days[6].slice(8))}.${Number(days[6].slice(5, 7))}.`;
-  return (
-    <section>
-      <div className="-mt-1.5 mb-0.5 flex items-center justify-between">
-        <button aria-label="Frühere Tage" onClick={() => turn(-1)} disabled={page <= -8} className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-raised disabled:opacity-30">
-          <ChevronLeft size={17} />
-        </button>
-        <button onClick={() => page !== 0 && turn(-page)} className={cn('min-w-0 flex-1 text-left text-[calc(12.5px*var(--dt))] font-medium', page === 0 ? 'text-muted' : 'text-accent', drag && 'text-accent')}>
-          <span className="block truncate">
-            {drag ? 'Auf den neuen Tag ziehen und loslassen' : rangeLabel}
-            {!drag && page !== 0 && ' · zurück zu heute'}
-          </span>
-        </button>
-        <button aria-label="Spätere Tage" onClick={() => turn(1)} disabled={page >= 3} className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-raised disabled:opacity-30">
-          <ChevronRight size={17} />
-        </button>
-        <button onClick={() => openStart(true)} aria-label="Verfügbarkeit planen" className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg">
-          <SlidersHorizontal size={17} />
-        </button>
-        <button onClick={() => go('kalender')} aria-label="Kalender" className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg">
-          <CalendarDays size={17} />
-        </button>
-      </div>
-      <div
-        key={page}
-        ref={grid}
-        data-noswipe
-        className={cn('grid grid-cols-7 gap-1.5', dir === 'r' && 'animate-slide-in-r', dir === 'l' && 'animate-slide-in-l')}
-        style={{ touchAction: 'pan-y' }}
-        onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
-        onTouchEnd={(e) => {
-          const st = touch.current;
-          touch.current = null;
-          if (!st || drag) return;
-          const dx = e.changedTouches[0].clientX - st.x;
-          const dy = e.changedTouches[0].clientY - st.y;
-          if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-            if (e.cancelable) e.preventDefault();
-            turn(dx < 0 ? 1 : -1);
-          }
-        }}
-      >
-        {days.map((d) => {
+  /** Tageskreise einer Woche; nur die sichtbare Woche ist bedienbar (Nachbarwochen gleiten nur mit) */
+  const pills = (ds: string[], active: boolean) =>
+    ds.map((d) => {
           const past = d < today;
           const a = s.availability[d]; // undefined = offen
           const done = s.sessions.some((x) => x.date === d && x.status === 'done');
@@ -325,7 +313,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
                 }
                 setMenuDay(menuDay === d ? null : d);
               }}
-              data-day={d}
+              data-day={active ? d : undefined}
               aria-pressed={a === 'yes'}
               aria-current={d === selected ? 'date' : undefined}
               aria-label={`${relDayLabel(d)}: ${STATUS_LABEL[look]}${look === 'rest' && away && a === 'yes' ? ', ohne Gym' : ''} – tippen für Auswahl`}
@@ -403,7 +391,128 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
               })()}
             </button>
           );
-        })}
+        });
+  return (
+    <section>
+      <div className="-mt-1.5 mb-0.5 flex items-center justify-between">
+        <button aria-label="Frühere Tage" onClick={() => turn(-1)} disabled={page <= -8} className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-raised disabled:opacity-30">
+          <ChevronLeft size={17} />
+        </button>
+        <button onClick={() => page !== 0 && turn(-page)} className={cn('min-w-0 flex-1 text-left text-[calc(12.5px*var(--dt))] font-medium', page === 0 ? 'text-muted' : 'text-accent', drag && 'text-accent')}>
+          <span className="block truncate">
+            {drag ? 'Auf den neuen Tag ziehen und loslassen' : rangeLabel}
+            {!drag && page !== 0 && ' · zurück zu heute'}
+          </span>
+        </button>
+        <button aria-label="Spätere Tage" onClick={() => turn(1)} disabled={page >= 3} className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-raised disabled:opacity-30">
+          <ChevronRight size={17} />
+        </button>
+        <button onClick={() => openStart(true)} aria-label="Verfügbarkeit planen" className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg">
+          <SlidersHorizontal size={17} />
+        </button>
+        <button onClick={() => go('kalender')} aria-label="Kalender" className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg">
+          <CalendarDays size={17} />
+        </button>
+      </div>
+      {/* Wochenleiste: folgt dem Finger 1:1, die Nachbarwoche schiebt sich sichtbar herein; beim Loslassen
+          entscheidet der Schwung (projizierte Endposition), eine Feder übernimmt die Fingergeschwindigkeit */}
+      <div
+        data-noswipe
+        className="-mx-4 -my-2.5 px-4 py-2.5"
+        style={{ touchAction: 'pan-y', overflowX: 'clip' }}
+        onTouchStart={(e) => {
+          touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          let base = 0;
+          // mitten im Gleiten gegriffen → an der sichtbaren Position weiterziehen
+          if (wAnim && pending != null && track.current) {
+            clearTimeout(wTimer.current);
+            const dir = pending > page ? 1 : -1;
+            base = liveTranslate(track.current).x + (1 + dir) * stride();
+            setPage(pending);
+            setPending(null);
+            setK(1);
+            setWAnim(false);
+            setWdx(base);
+          }
+          wGesture.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, lock: base ? 'h' : null, base };
+          wVel.current.reset(e.touches[0].clientX);
+        }}
+        onTouchMove={(e) => {
+          const g = wGesture.current;
+          if (!g) return;
+          if (dragRef.current) {
+            wGesture.current = null;
+            setWAnim(true);
+            setWdx(0);
+            return;
+          }
+          const mx = e.touches[0].clientX - g.x;
+          const my = e.touches[0].clientY - g.y;
+          if (!g.lock) {
+            if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
+            g.lock = Math.abs(mx) > Math.abs(my) * 1.2 ? 'h' : 'v';
+          }
+          if (g.lock !== 'h') return;
+          wVel.current.push(e.touches[0].clientX);
+          const raw = g.base + mx;
+          // am Anfang/Ende der Wochen: Gummiband statt hartem Stopp
+          const edge = (raw > 0 && page <= -8) || (raw < 0 && page >= 3);
+          setWAnim(false);
+          setWdx(edge ? rubberband(raw, stride(), 0.35) : Math.max(-stride(), Math.min(stride(), raw)));
+        }}
+        onTouchEnd={() => {
+          const g = wGesture.current;
+          wGesture.current = null;
+          touch.current = null;
+          if (!g || g.lock !== 'h' || drag) return;
+          wSwipedAt.current = Date.now();
+          const v = wVel.current.get();
+          const projected = wdx + project(v);
+          const half = stride() / 2;
+          if (projected < -half && page < 3 && wdx < -20) goTo(page + 1, v);
+          else if (projected > half && page > -8 && wdx > 20) goTo(page - 1, v);
+          else {
+            setWCurve(spring({ damping: Math.abs(v) > 300 ? 0.8 : 1, response: 0.3, velocity: wdx > 0 ? -v : v, distance: Math.max(1, Math.abs(wdx)) }));
+            setWAnim(true);
+            setWdx(0);
+          }
+        }}
+        onTouchCancel={() => {
+          wGesture.current = null;
+          setWAnim(true);
+          setWdx(0);
+        }}
+        onClickCapture={(e) => {
+          // der Tipp direkt nach einem Wisch zählt nicht als Auswahl
+          if (Date.now() - wSwipedAt.current < 300) {
+            e.stopPropagation();
+            e.preventDefault();
+          }
+        }}
+      >
+        <div
+          ref={track}
+          className="flex gap-8"
+          style={{ transform: `translateX(calc(${k} * (-100% - 2rem) + ${wdx}px))`, transition: wAnim ? springTransition(['transform'], wCurve) : 'none' }}
+        >
+          <div key={`w${leftPage}`} className="grid w-full shrink-0 grid-cols-7 gap-1.5" aria-hidden ref={(el) => el?.setAttribute('inert', '')}>
+            {leftPage >= -8 && pills(daysOf(leftPage), false)}
+          </div>
+          <div
+            key={`w${page}`}
+            ref={(el) => {
+              // React schiebt die vorherige Nachbarwoche hierher – ihre Sperre (inert) muss weg
+              (grid as React.MutableRefObject<HTMLDivElement | null>).current = el;
+              el?.removeAttribute('inert');
+            }}
+            className="grid w-full shrink-0 grid-cols-7 gap-1.5"
+          >
+            {pills(days, true)}
+          </div>
+          <div key={`w${rightPage}`} className="grid w-full shrink-0 grid-cols-7 gap-1.5" aria-hidden ref={(el) => el?.setAttribute('inert', '')}>
+            {rightPage <= 3 && pills(daysOf(rightPage), false)}
+          </div>
+        </div>
       </div>
       {menuDay && (
         <div className="mt-2 animate-unfold rounded-2xl border border-line/10 bg-surface p-2" data-testid="day-menu" style={{ transformOrigin: `${days.indexOf(menuDay) >= 0 ? ((days.indexOf(menuDay) + 0.5) / days.length) * 100 : 50}% 0` }}>
