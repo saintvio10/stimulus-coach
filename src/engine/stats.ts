@@ -174,7 +174,8 @@ export function weekStreak(sessions: Session[], today = dateKey(), goal = 1): nu
 }
 
 export function avgDurationMin(sessions: Session[]): number | null {
-  const d = sessions.filter((s) => s.status === 'done' && s.endedAt).map((s) => (s.endedAt! - s.startedAt) / 60000);
+  // nachgetragene Trainings haben nur eine geschätzte Dauer → nicht in den Durchschnitt
+  const d = sessions.filter((s) => s.status === 'done' && s.endedAt && !s.backfill).map((s) => (s.endedAt! - s.startedAt) / 60000);
   if (!d.length) return null;
   return Math.round(d.reduce((a, b) => a + b, 0) / d.length);
 }

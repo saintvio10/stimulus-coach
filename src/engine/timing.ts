@@ -136,10 +136,11 @@ export function sessionTiming(
       return a + open * TE.perSet(ex, { repMin: e.repMin, repMax: e.repMax, restSec: e.restSec }) + (e.sets.some((z) => z.done) ? 0 : TE.setup(ex));
     }, 0),
   );
-  const elapsedMin = Math.max(0, Math.round((now - session.startedAt) / 60_000));
+  // nachgetragenes Training: keine echte Zeitmessung (Start liegt an einem früheren Tag)
+  const elapsedMin = session.backfill ? 0 : Math.max(0, Math.round((now - session.startedAt) / 60_000));
   const endAt = now + remainingMin * 60_000;
   const d = new Date(endAt);
   const endTxt = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const f = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
-  return { elapsedMin, remainingMin, endAt, endTxt, progress: total ? doneN / total : 0, label: `${f(elapsedMin)} · noch ~${f(remainingMin)} · bis ${endTxt}` };
+  return { elapsedMin, remainingMin, endAt, endTxt, progress: total ? doneN / total : 0, label: session.backfill ? `Nachtragen · noch ${total - doneN} ${total - doneN === 1 ? 'Satz' : 'Sätze'}` : `${f(elapsedMin)} · noch ~${f(remainingMin)} · bis ${endTxt}` };
 }

@@ -14,7 +14,7 @@ import type { MuscleId } from '../lib/types';
 import { useMuscleStates } from '../lib/hooks';
 import { MUSCLE } from '../lib/muscles';
 import { readinessLabel, readinessScore } from '../engine/readiness';
-import { addDays, cn, dateKey, fmtNum, relDayLabel, weekdayOf, WEEKDAYS_SHORT, WEEKDAYS_LONG, MONTHS, fmtMin, diffDays, scrollToTopOf, fmtShortDay } from '../lib/utils';
+import { addDays, cn, dateKey, fmtNum, relDayLabel, weekdayOf, WEEKDAYS_SHORT, WEEKDAYS_LONG, MONTHS, fmtMin, diffDays, scrollToTopOf, fmtShortDay, fmtDate } from '../lib/utils';
 import { Badge, Button, Chip, GlowProgress, Ring, Sheet } from './ui';
 import { sessionTiming } from '../engine/timing';
 import { exerciseComparison, sessionStats, sessionsThisWeek } from '../engine/sessionStats';
@@ -517,9 +517,9 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rec-green opacity-60" />
                   <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rec-green" />
                 </span>
-                Training läuft
+                {active.backfill ? 'Nachtragen läuft' : 'Training läuft'}
               </span>
-              <ElapsedClock since={active.startedAt} />
+              {active.backfill ? <span className="text-[13px] font-medium">{fmtDate(active.date)}</span> : <ElapsedClock since={active.startedAt} />}
             </Button>
           </>
         ) : doneHere.length ? (

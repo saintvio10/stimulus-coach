@@ -6,21 +6,26 @@ import type { AppData, Session } from '../lib/types';
 import { extraSuggestions } from '../engine/extra';
 import { fmtMin } from '../lib/utils';
 import { ExerciseIcon } from './ExerciseAnimation';
+import { CardioQuick } from './CardioQuick';
 import { Button, Chip, Sheet } from './ui';
 
 /** Alle Sätze erledigt: beenden – oder bei „Noch Zeit?“ passende Zusatzübungen (Plan + Erholung) hinzufügen */
 export function DoneSheet({ open, session, onClose, onFinish, onAdded }: { open: boolean; session: Session; onClose: () => void; onFinish: () => void; onAdded: (uid: string) => void }) {
   const total = session.exercises.filter((e) => !e.skipped).reduce((a, e) => a + e.sets.length, 0);
-  const mins = Math.max(1, Math.round((Date.now() - session.startedAt) / 60_000));
+  // nachgetragen: keine echte Zeitmessung – Dauer wird beim Speichern aus der Satzzahl geschätzt
+  const mins = session.backfill ? null : Math.max(1, Math.round((Date.now() - session.startedAt) / 60_000));
   return (
     <Sheet open={open} onClose={onClose} title="Training geschafft! 🎉">
       <div className="flex flex-col gap-4">
         <p className="text-[14px] text-muted">
-          Alle {total} Sätze erledigt in {fmtMin(mins)}.
+          Alle {total} Sätze erledigt{mins != null ? ` in ${fmtMin(mins)}` : ''}.
         </p>
         <Button variant="primary" size="lg" className="h-14" onClick={onFinish}>
           Training beenden & Auswertung
         </Button>
+        <div className="rounded-2xl bg-raised p-3.5">
+          <CardioQuick date={session.date} />
+        </div>
         <div className="rounded-2xl bg-raised p-3.5">
           <div className="text-[14px] font-semibold">Noch Zeit?</div>
           <ExtraTimeSuggest

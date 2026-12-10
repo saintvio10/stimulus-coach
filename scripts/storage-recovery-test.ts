@@ -133,5 +133,21 @@ ok(late.status === 'done' && late.endedAt === Date.parse('2026-12-09T17:25:00'),
   ok(b.exercises[0].sets.length === 3 && b.exercises[0].sets[0].weight === 62.5 && b.exercises[0].sets[0].reps === 8 && b.title === 'Gespeichert', 'Nachtragen übernimmt den geplanten Tag (3 × 62,5 kg × 8)');
 }
 
+// Nachtragen verfälscht keine Zeiten; Cardio zählt als Aktivität
+{
+  const { sessionTiming } = await import('../src/engine/timing');
+  const { avgDurationMin } = await import('../src/engine/stats');
+  const { activityMuscles, ACTIVITY_TYPES } = await import('../src/engine/activities');
+  const d = defaultData();
+  const bf = { ...sess('bf', '2026-12-09', 'active', false), backfill: true } as Session;
+  const t = sessionTiming(bf, d, Date.parse('2026-12-10T11:00:00'));
+  ok(t.elapsedMin === 0 && !/\bh\b/.test(t.label) && /Nachtragen/.test(t.label), `während des Nachtragens keine „17 h“: „${t.label}“`);
+  const normal = { ...sess('n', '2026-12-01', 'done', true) } as Session;
+  const est = { ...sess('e', '2026-12-09', 'done', true), backfill: true, endedAt: Date.parse('2026-12-09T23:00:00') } as Session;
+  ok(avgDurationMin([normal, est]) === 60, 'Ø-Trainingsdauer ohne geschätzte (nachgetragene) Einheiten');
+  const tm = activityMuscles({ id: 'a', date: '2026-12-09', type: 'treadmill', minutes: 10, intensity: 'light' });
+  ok(ACTIVITY_TYPES.treadmill.label === 'Laufband' && (tm.calves ?? 0) > 0 && (tm.calves ?? 0) < 0.2, `Laufband 10 min locker zählt leicht für Waden (${tm.calves})`);
+}
+
 console.log(fails ? `${fails} FEHLER` : 'Alle Prüfungen bestanden');
 if (fails) (globalThis as { process?: { exit: (n: number) => void } }).process?.exit(1);

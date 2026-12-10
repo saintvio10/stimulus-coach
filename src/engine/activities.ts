@@ -3,11 +3,14 @@ import { HOUR, dateKey, parseKey } from '../lib/utils';
 import { eventsFromSessions, type StimulusEvent } from './fatigue';
 import { activityCounts } from './trips';
 
-export type ActivityType = 'ski' | 'walk' | 'hike' | 'run' | 'bike' | 'swim' | 'climb' | 'ball' | 'other';
+export type ActivityType = 'ski' | 'walk' | 'hike' | 'run' | 'bike' | 'swim' | 'climb' | 'ball' | 'treadmill' | 'elliptical' | 'rower' | 'stairs' | 'other';
+
+/** Cardio-Geräte im Studio – zum schnellen Eintragen am Ende des Trainings */
+export const GYM_CARDIO: ActivityType[] = ['treadmill', 'bike', 'elliptical', 'rower', 'stairs'];
 
 /** Geschätzte Ermüdung pro Stunde bei mittlerer Intensität (in „Satz-Äquivalenten“, nur für die Regeneration) */
 /** typische Dauer, wenn bei einem vorgemerkten Termin noch offen ist, wie lange (min) */
-export const TYPICAL_MINUTES: Record<string, number> = { ski: 300, hike: 240, walk: 60, run: 45, bike: 90, swim: 45, climb: 120, ball: 90, other: 90 };
+export const TYPICAL_MINUTES: Record<string, number> = { ski: 300, hike: 240, walk: 60, run: 45, bike: 90, swim: 45, climb: 120, ball: 90, treadmill: 15, elliptical: 20, rower: 15, stairs: 15, other: 90 };
 
 export const ACTIVITY_TYPES: Record<ActivityType, { label: string; emoji: string; perHour: Partial<Record<MuscleId, number>>; usesSteps?: boolean; usesKm?: boolean }> = {
   ski: { label: 'Skifahren', emoji: '⛷️', perHour: { quads: 2.2, glutes: 1.1, hamstrings: 0.7, calves: 0.7, abs: 0.5 } },
@@ -18,6 +21,11 @@ export const ACTIVITY_TYPES: Record<ActivityType, { label: string; emoji: string
   swim: { label: 'Schwimmen', emoji: '🏊', perHour: { lats: 1, upperBack: 0.7, sideDelts: 0.5, rearDelts: 0.5, triceps: 0.4, chest: 0.4 }, usesKm: true },
   climb: { label: 'Klettern/Bouldern', emoji: '🧗', perHour: { lats: 1.4, biceps: 1.4, forearms: 1.6, upperBack: 1, rearDelts: 0.5 } },
   ball: { label: 'Ballsport', emoji: '⚽', perHour: { quads: 1.3, hamstrings: 1, calves: 1, glutes: 0.6 } },
+  // Studio-Cardio: Gehen auf dem Laufband (oft mit Steigung) belastet Waden/Gesäß etwas mehr als Spazieren
+  treadmill: { label: 'Laufband', emoji: '🚶', perHour: { calves: 0.7, quads: 0.4, glutes: 0.4, hamstrings: 0.25 }, usesKm: true },
+  elliptical: { label: 'Crosstrainer', emoji: '🏃', perHour: { quads: 0.8, glutes: 0.5, hamstrings: 0.3, calves: 0.3 } },
+  rower: { label: 'Rudergerät', emoji: '🚣', perHour: { quads: 0.7, lats: 0.6, upperBack: 0.6, hamstrings: 0.4, biceps: 0.3 }, usesKm: true },
+  stairs: { label: 'Stepper', emoji: '🪜', perHour: { quads: 1, glutes: 0.8, calves: 0.6 } },
   other: { label: 'Sonstiges', emoji: '✨', perHour: { quads: 0.6, calves: 0.4, glutes: 0.3 } },
 };
 

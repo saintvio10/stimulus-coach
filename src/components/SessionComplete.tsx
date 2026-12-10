@@ -14,6 +14,7 @@ import { weeklyQuests } from '../engine/quests';
 import { RPE_SCALE, rpeLabel, sessionLoad } from '../engine/srpe';
 import { FigureFrame, MuscleFigure } from './MuscleFigure';
 import { withUndo } from '../lib/undo';
+import { CardioQuick } from './CardioQuick';
 import { BackupButton } from './Backup';
 
 /** Zahl hochzählen lassen (kurz, ~0,9 s) */
@@ -462,7 +463,8 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
 
         {/* Kennzahlen */}
         <div className="grid grid-cols-2 gap-2.5">
-          <Tile icon={<Clock size={12} />} label="Dauer" delay={250} sub={session.estMinutes ? `geplant ~${fmtMin(session.estMinutes)}` : undefined}>
+          <Tile icon={<Clock size={12} />} label="Dauer" delay={250} sub={session.backfill ? 'nachgetragen · aus der Satzzahl geschätzt' : session.estMinutes ? `geplant ~${fmtMin(session.estMinutes)}` : undefined}>
+            {session.backfill && '~'}
             {st.durationMin >= 60 ? (
               <>
                 {Math.floor(st.durationMin / 60)} <span className="text-[15px] text-fg/60">h</span> {st.durationMin % 60 ? <>{st.durationMin % 60} <span className="text-[15px] text-fg/60">min</span></> : null}
@@ -614,6 +616,11 @@ export function SessionComplete({ session, prs, onClose, review }: { session: Se
               </>
             )}
           </span>
+        </div>
+
+        {/* Cardio danach (Laufband & Co.) – auch nach dem Speichern noch eintragbar */}
+        <div className="rounded-2xl bg-fg/[0.05] p-3.5">
+          <CardioQuick date={session.date} />
         </div>
 
         <div className="mt-auto flex flex-col gap-2 pt-2">

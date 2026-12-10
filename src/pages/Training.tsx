@@ -1254,7 +1254,7 @@ function WorkoutProgress({ session, now, onJump }: { session: Session; now: numb
       <div className="tnum flex justify-between text-[11px] text-muted">
         <span className="truncate">{current ? `Jetzt: ${exMap.get(current.exerciseId)?.name ?? ''}` : 'Alle Übungen erledigt – Training beenden'}</span>
         <span className="shrink-0">
-          {fmtMin(elapsedMin)} von ~{fmtMin(session.estMinutes ?? session.plannedMinutes)}
+          {session.backfill ? 'nachgetragen · Dauer wird geschätzt' : `${fmtMin(elapsedMin)} von ~${fmtMin(session.estMinutes ?? session.plannedMinutes)}`}
         </span>
       </div>
     </div>
