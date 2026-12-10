@@ -242,7 +242,8 @@ export default function App() {
         data-testid="bottom-nav"
         data-hidden={barsHidden && !focusNav ? 'true' : 'false'}
         className={cn(
-          'pointer-events-none fixed inset-x-0 bottom-0 flex justify-center pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))] lg:hidden',
+          // weicher Übergang am unteren Rand, wo der Inhalt unter die schwebende Leiste läuft
+          "pointer-events-none fixed inset-x-0 bottom-0 flex justify-center before:pointer-events-none before:absolute before:inset-x-0 before:bottom-0 before:-z-10 before:h-24 before:bg-gradient-to-t before:from-bg/85 before:to-transparent before:content-[''] pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))] lg:hidden",
           SLIDE,
           focusNav ? 'z-[75] animate-fade-up' : 'z-30',
           barsHidden && !focusNav && 'translate-y-[calc(100%+16px)] scale-95 opacity-0',

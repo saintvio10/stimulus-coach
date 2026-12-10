@@ -166,7 +166,7 @@ export function RestTimer() {
   if (minimized)
     return (
       <div className={cn('pointer-events-none fixed right-3 z-40 transition-[bottom] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:bottom-6', barsHidden ? 'bottom-[calc(12px+env(safe-area-inset-bottom,0px))]' : 'bottom-[calc(84px+env(safe-area-inset-bottom,0px))]')} data-testid="rest-mini">
-        <div className={cn('pointer-events-auto flex animate-fade-up items-center rounded-full border py-1 pl-1 pr-1 shadow-xl backdrop-blur-xl', done ? 'border-rec-green/40 bg-rec-green/20' : 'border-line/10 bg-raised/90')}>
+        <div className={cn('pointer-events-auto flex animate-materialize items-center rounded-full border py-1 pl-1 pr-1 shadow-xl backdrop-blur-xl', done ? 'border-rec-green/40 bg-rec-green/20' : 'border-line/10 bg-raised/90')}>
           <button type="button" onClick={() => setHiddenFor(null)} aria-label="Pausen-Timer wieder einblenden" className="flex items-center gap-2 pr-2">
             <RestRing frac={frac} left={left} done={done} size={34} stroke={3.5}>
               <span className={cn('text-[calc(11px*var(--dt))] font-bold', done ? 'text-rec-green' : 'text-muted')}>{done ? '✓' : ''}</span>
@@ -196,9 +196,9 @@ export function RestTimer() {
     <div className={cn('pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 transition-[bottom] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:bottom-6 lg:left-64', barsHidden ? 'bottom-[calc(10px+env(safe-area-inset-bottom,0px))]' : 'bottom-[calc(80px+env(safe-area-inset-bottom,0px))]')} style={{ viewTransitionName: 'rest-timer' }} data-testid="rest-timer">
       <div
         ref={swipe.ref}
-        style={{ touchAction: 'pan-y', transform: swipe.dragX ? `translateX(${swipe.dragX}px)` : undefined }}
+        style={{ touchAction: 'pan-y', ...swipe.style }}
         className={`pointer-events-auto w-full max-w-md overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl transition-[transform,background-color,border-color] duration-300 ${
-          done ? 'animate-done-flash border-rec-green/40 bg-rec-green/15' : 'animate-fade-up border-line/10 bg-raised/90'
+          done ? 'animate-done-flash border-rec-green/40 bg-rec-green/15' : 'animate-materialize border-line/10 bg-raised/90'
         }`}
       >
         <div className="flex items-center gap-2 py-2 pl-2 pr-2">

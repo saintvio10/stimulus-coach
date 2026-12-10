@@ -115,7 +115,7 @@ export function GrowthCard() {
                 <ChevronDown size={15} className={cn('shrink-0 text-muted transition', isOpen && 'rotate-180')} />
               </button>
               {isOpen && (
-                <div className="mb-2 ml-5 flex animate-fade-up flex-col gap-1.5 rounded-xl bg-raised px-3 py-2.5 text-[calc(12.5px*var(--dt))] leading-relaxed">
+                <div className="mb-2 ml-5 flex animate-unfold flex-col gap-1.5 rounded-xl bg-raised px-3 py-2.5 text-[calc(12.5px*var(--dt))] leading-relaxed">
                   <div>{x.text}</div>
                   {x.progress.length > 0 && (
                     <ul className="flex flex-col gap-0.5">

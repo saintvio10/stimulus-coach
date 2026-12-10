@@ -107,7 +107,7 @@ export default function ProgressPage() {
         <SectionTitle
           action={
             used.length > 0 && (
-              <Select id="pr-ex" className="h-9 max-w-[220px] text-[calc(13px*var(--dt))]" value={ex?.id ?? ''} onChange={(e) => setExId(e.target.value)}>
+              <Select id="pr-ex" className="max-w-[220px] text-[calc(13px*var(--dt))]" value={ex?.id ?? ''} onChange={(e) => setExId(e.target.value)}>
                 {used.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.name}

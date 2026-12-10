@@ -41,7 +41,8 @@ export function StickyBar({ children, className, testId }: { children: ReactNode
       className={cn(
         'sticky top-[env(safe-area-inset-top,0px)] z-20 -mx-4 px-4 sm:mx-0 sm:px-0',
         SLIDE,
-        stuck && 'bg-bg/90 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.5)] backdrop-blur-xl before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top,0px)] before:bg-bg/90 before:content-[""]',
+        // statt Kante/Schatten: Inhalt läuft weich unter die Leiste (Scroll-Edge-Effekt)
+        stuck && 'bg-bg/90 backdrop-blur-xl after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-bg/90 after:to-transparent after:content-[""] before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top,0px)] before:bg-bg/90 before:content-[""]',
         away && 'pointer-events-none -translate-y-[calc(100%+env(safe-area-inset-top,0px)+8px)] opacity-0',
         className,
       )}

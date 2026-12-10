@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useStore } from './store';
 import { liveTranslate, project, rubberband, spring, springTransition, Velocity } from './spring';
 
@@ -192,6 +192,8 @@ export function useSwipeAdjust<T extends HTMLElement>(onAdjust: (delta: number) 
   cb.current = onAdjust;
   const [sum, setSum] = useState(0);
   const [dragX, setDragX] = useState(0);
+  const [held, setHeld] = useState(false);
+  const [curve, setCurve] = useState(() => spring({ response: 0.3 }));
   useEffect(() => {
     const el = ref.current;
     if (!el || disabled) return;
@@ -203,6 +205,7 @@ export function useSwipeAdjust<T extends HTMLElement>(onAdjust: (delta: number) 
       total = 0,
       moved = false;
     let clear: ReturnType<typeof setTimeout> | undefined;
+    const vel = new Velocity();
     const down = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       sx = e.clientX;
@@ -221,6 +224,8 @@ export function useSwipeAdjust<T extends HTMLElement>(onAdjust: (delta: number) 
         if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
         lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'h' : 'v';
         if (lock === 'h') {
+          vel.reset(e.clientX);
+          setHeld(true);
           try {
             el.setPointerCapture(e.pointerId);
           } catch {
@@ -240,11 +245,18 @@ export function useSwipeAdjust<T extends HTMLElement>(onAdjust: (delta: number) 
         haptic(6);
         setSum(total);
       }
-      setDragX(Math.max(-40, Math.min(40, dx * 0.25)));
+      vel.push(e.clientX);
+      // sichtbares Nachgeben mit wachsendem Widerstand (Gummiband) – der Wert selbst springt in 15-s-Stufen
+      setDragX(rubberband(dx, 160, 0.4));
     };
     const up = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
       id = -1;
+      if (lock === 'h') {
+        const v = vel.get();
+        setCurve(spring({ damping: Math.abs(v) > 300 ? 0.8 : 1, response: 0.3, velocity: -v, distance: 40 }));
+      }
+      setHeld(false);
       setDragX(0);
       if (lock === 'h') {
         clearTimeout(clear);
@@ -273,7 +285,9 @@ export function useSwipeAdjust<T extends HTMLElement>(onAdjust: (delta: number) 
       el.removeEventListener('click', click, true);
     };
   }, [step, px, disabled]);
-  return { ref, sum, dragX };
+  /** fertiger Stil fürs gezogene Element: folgt dem Finger, federt beim Loslassen zurück */
+  const style: CSSProperties = { transform: dragX ? `translateX(${dragX}px)` : undefined, transition: held ? 'none' : springTransition(['transform'], curve) };
+  return { ref, sum, dragX, style };
 }
 
 /**

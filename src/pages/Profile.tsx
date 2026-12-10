@@ -38,7 +38,7 @@ export default function ProfilePage() {
         <SectionTitle>Training</SectionTitle>
         <div className="flex flex-col gap-4">
           <Field label="Standard-Trainingstage (werden als „möglich“ eingeplant)">
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-x-1.5 gap-y-2">
               {[1, 2, 3, 4, 5, 6, 0].map((d) => (
                 <Chip
                   key={d}

@@ -187,7 +187,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={cn(
             // 36 pt hoch + 4 pt Rand im Container = 44 pt Tippfläche
-            'h-9 shrink-0 rounded-full px-3 text-[calc(13px*var(--dt))] font-medium transition',
+            'h-9 min-w-[44px] shrink-0 rounded-full px-3 text-[calc(13px*var(--dt))] font-medium transition',
             value === o.value ? 'bg-fg text-bg' : 'text-muted hover:text-fg',
           )}
         >
@@ -253,7 +253,7 @@ function SheetBody({ onClose, title, children, footer, wide, top }: { onClose: (
   const swipe = useSwipeDismiss(onClose, { scrollRef });
   return (
     <div className={cn('fixed inset-0 flex items-end justify-center sm:items-center', top ? 'z-[75]' : 'z-50')} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" style={{ opacity: swipe.backdropOpacity, transition: swipe.dragging ? 'none' : `opacity ${swipe.curve?.ms ?? 240}ms ease-out` }} onClick={onClose} />
+      <div className="absolute inset-0 animate-scrim-in bg-black/70 backdrop-blur-sm" style={{ opacity: swipe.backdropOpacity, transition: swipe.dragging ? 'none' : `opacity ${swipe.curve?.ms ?? 240}ms ease-out` }} onClick={onClose} />
       <div ref={swipe.ref} style={swipe.style} className={cn('relative flex w-full justify-center', wide ? 'sm:max-w-2xl' : 'sm:max-w-lg')}>
         <div className="relative flex max-h-[92vh] w-full animate-sheet-up flex-col rounded-t-[1.5rem] border border-line/10 bg-surface sm:animate-fade-up sm:rounded-[1.5rem]">
           {/* Griff: zeigt, dass man das Fenster nach unten wegwischen kann */}
@@ -267,7 +267,8 @@ function SheetBody({ onClose, title, children, footer, wide, top }: { onClose: (
             </Button>
           </div>
           <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
-          {footer && <div className="safe-b border-t border-line/10 px-5 py-3">{footer}</div>}
+          {/* weicher Übergang statt harter Linie, wo Inhalt unter die Fußzeile läuft */}
+          {footer && <div className="safe-b relative px-5 py-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-gradient-to-t before:from-surface before:to-transparent before:content-['']">{footer}</div>}
         </div>
       </div>
     </div>
@@ -506,7 +507,7 @@ export function Toast({ message, action, onAction }: { message: string | null; a
     );
   return createPortal(
     <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+12px)] z-[95] flex justify-center px-4">
-      <div className="animate-fade-up rounded-full border border-line/10 bg-raised px-4 py-2 text-[calc(14px*var(--dt))] shadow-xl">{message}</div>
+      <div className="animate-materialize rounded-full border border-line/10 bg-raised px-4 py-2 text-[calc(14px*var(--dt))] shadow-xl">{message}</div>
     </div>,
     document.body,
   );

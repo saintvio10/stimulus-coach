@@ -1,3 +1,4 @@
+import { project, rubberband, spring, springTransition, Velocity } from '../lib/spring';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { exerciseImage } from '../data/exerciseImages';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Dumbbell, Info, Layers, Moon, Play, Plus, Search, SlidersHorizontal, TrendingUp, Trophy, House } from 'lucide-react';
@@ -31,7 +32,7 @@ import { RECOVERY_COLORS } from '../lib/muscles';
 import { sessionSets } from '../engine/stats';
 import { recPct, recoveryBarColor } from './RecoveryBars';
 import { recoveryInfo } from '../engine/fatigue';
-import { useAppeared } from '../lib/motion';
+import { reducedMotion, useAppeared } from '../lib/motion';
 import { BackfillSheet } from './Recovery';
 import { currentExercise } from '../engine/current';
 
@@ -147,18 +148,64 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
     if (!el) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let sx = 0,
-      sy = 0;
-    const dayAt = (x: number, y: number) => ((document.elementFromPoint(x, y) as HTMLElement | null)?.closest('[data-day]') as HTMLElement | null)?.dataset.day ?? null;
+      sy = 0,
+      lx = 0,
+      ly = 0;
+    // schwebende Kopie des gezogenen Tages: klebt am Finger (Greifpunkt bleibt erhalten), federt beim Loslassen ins Ziel
+    let ghost: HTMLElement | null = null;
+    let origin: DOMRect | null = null;
+    const dropGhost = (to: DOMRect | null) => {
+      const g = ghost;
+      if (!g || !origin) return;
+      ghost = null;
+      const target = to ?? origin;
+      const s = spring({ damping: 0.8, response: 0.32, distance: Math.hypot(lx - sx, ly - sy) || 1 });
+      g.style.transition = springTransition(['transform', 'box-shadow'], s);
+      g.style.transform = `translate(${target.left - origin.left}px, ${target.top - origin.top}px) scale(1)`;
+      g.style.boxShadow = 'none';
+      setTimeout(() => g.remove(), s.ms);
+    };
+    const dayAt = (x: number, y: number) => {
+      // die Kopie liegt unter dem Finger – kurz durchlässig machen
+      if (ghost) ghost.style.visibility = 'hidden';
+      const d = ((document.elementFromPoint(x, y) as HTMLElement | null)?.closest('[data-day]') as HTMLElement | null)?.dataset.day ?? null;
+      if (ghost) ghost.style.visibility = '';
+      return d;
+    };
     const start = (e: TouchEvent) => {
       const d = (e.target as HTMLElement).closest('[data-day]')?.getAttribute('data-day');
       if (!d || e.touches.length !== 1 || !canDragRef.current(d)) return;
       sx = e.touches[0].clientX;
       sy = e.touches[0].clientY;
       clearTimeout(timer);
+      lx = sx;
+      ly = sy;
+      const pill = (e.target as HTMLElement).closest('[data-day]') as HTMLElement | null;
       timer = setTimeout(() => {
         dragRef.current = { from: d, over: d };
         setDrag(dragRef.current);
         haptic(15);
+        if (pill && !reducedMotion()) {
+          origin = pill.getBoundingClientRect();
+          const g = pill.cloneNode(true) as HTMLElement;
+          g.removeAttribute('data-day');
+          g.setAttribute('aria-hidden', 'true');
+          Object.assign(g.style, {
+            position: 'fixed',
+            left: `${origin.left}px`,
+            top: `${origin.top}px`,
+            width: `${origin.width}px`,
+            height: `${origin.height}px`,
+            margin: '0',
+            zIndex: '80',
+            pointerEvents: 'none',
+            boxShadow: '0 10px 30px rgb(0 0 0 / 0.45), 0 0 18px rgb(var(--accent) / 0.5)',
+            transition: springTransition(['transform'], spring({ damping: 0.8, response: 0.25 })),
+            transform: `translate(${lx - sx}px, ${ly - sy}px) scale(1.12)`,
+          });
+          document.body.appendChild(g);
+          ghost = g;
+        }
       }, 380);
     };
     const move = (e: TouchEvent) => {
@@ -168,6 +215,12 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
         return;
       }
       e.preventDefault();
+      lx = t.clientX;
+      ly = t.clientY;
+      if (ghost) {
+        ghost.style.transition = 'none';
+        ghost.style.transform = `translate(${lx - sx}px, ${ly - sy}px) scale(1.12)`;
+      }
       const over = dayAt(t.clientX, t.clientY);
       if (over !== dragRef.current.over) {
         dragRef.current = { ...dragRef.current, over };
@@ -179,6 +232,9 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
       clearTimeout(timer);
       const dr = dragRef.current;
       if (!dr) return;
+      const valid = !!dr.over && dr.over !== dr.from && dr.over >= today;
+      const targetEl = valid ? (el.querySelector(`[data-day="${dr.over}"]`) as HTMLElement | null) : null;
+      dropGhost(targetEl?.getBoundingClientRect() ?? null);
       if (e.cancelable) e.preventDefault();
       // nicht zusätzlich als „Woche weiterblättern“ werten
       e.stopPropagation();
@@ -193,6 +249,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
     el.addEventListener('touchcancel', end);
     return () => {
       clearTimeout(timer);
+      ghost?.remove();
       el.removeEventListener('touchstart', start);
       el.removeEventListener('touchmove', move);
       el.removeEventListener('touchend', end);
@@ -203,8 +260,8 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
     page === 0 ? 'Ab heute' : page === 1 ? 'Nächste 7 Tage' : page === -1 ? 'Letzte 7 Tage' : `${Number(days[0].slice(8))}.${Number(days[0].slice(5, 7))}. – ${Number(days[6].slice(8))}.${Number(days[6].slice(5, 7))}.`;
   return (
     <section>
-      <div className="mb-2 flex items-center justify-between gap-1">
-        <button aria-label="Frühere Tage" onClick={() => turn(-1)} disabled={page <= -8} className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-raised disabled:opacity-30">
+      <div className="-mt-1.5 mb-0.5 flex items-center justify-between">
+        <button aria-label="Frühere Tage" onClick={() => turn(-1)} disabled={page <= -8} className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-raised disabled:opacity-30">
           <ChevronLeft size={17} />
         </button>
         <button onClick={() => page !== 0 && turn(-page)} className={cn('min-w-0 flex-1 text-left text-[calc(12.5px*var(--dt))] font-medium', page === 0 ? 'text-muted' : 'text-accent', drag && 'text-accent')}>
@@ -213,13 +270,13 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
             {!drag && page !== 0 && ' · zurück zu heute'}
           </span>
         </button>
-        <button aria-label="Spätere Tage" onClick={() => turn(1)} disabled={page >= 3} className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-raised disabled:opacity-30">
+        <button aria-label="Spätere Tage" onClick={() => turn(1)} disabled={page >= 3} className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-raised disabled:opacity-30">
           <ChevronRight size={17} />
         </button>
-        <button onClick={() => openStart(true)} aria-label="Verfügbarkeit planen" className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg">
+        <button onClick={() => openStart(true)} aria-label="Verfügbarkeit planen" className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg">
           <SlidersHorizontal size={17} />
         </button>
-        <button onClick={() => go('kalender')} aria-label="Kalender" className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg">
+        <button onClick={() => go('kalender')} aria-label="Kalender" className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg">
           <CalendarDays size={17} />
         </button>
       </div>
@@ -349,7 +406,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
         })}
       </div>
       {menuDay && (
-        <div className="mt-2 animate-fade-up rounded-2xl border border-line/10 bg-surface p-2" data-testid="day-menu">
+        <div className="mt-2 animate-unfold rounded-2xl border border-line/10 bg-surface p-2" data-testid="day-menu" style={{ transformOrigin: `${days.indexOf(menuDay) >= 0 ? ((days.indexOf(menuDay) + 0.5) / days.length) * 100 : 50}% 0` }}>
           <div className="mb-1.5 flex items-center justify-between px-1 text-[calc(12.5px*var(--dt))] font-semibold">
             {relDayLabel(menuDay)}
             <button onClick={() => setMenuDay(null)} className="text-[calc(12px*var(--dt))] font-medium text-muted" aria-label="Auswahl schließen">
@@ -572,7 +629,7 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                     </button>
                     </div>
                     {whyOpen === p.exerciseId && (
-                      <div className="mb-1 ml-[58px] mr-1 animate-fade-up rounded-xl bg-fg/[0.06] px-3 py-2 text-[calc(12.5px*var(--dt))] leading-relaxed text-fg/85">
+                      <div className="mb-1 ml-[58px] mr-1 animate-unfold rounded-xl bg-fg/[0.06] px-3 py-2 text-[calc(12.5px*var(--dt))] leading-relaxed text-fg/85">
                         <span className="font-semibold">Warum? </span>
                         {p.why}
                       </div>
@@ -1430,6 +1487,13 @@ export function SwipeDays({ plan, day, onDay }: { plan: Plan; day: string; onDay
   const swipedAt = useRef(0);
   const [dx, setDx] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
+  const vel = useRef(new Velocity());
+  const [curve, setCurve] = useState(() => spring({ response: 0.3 }));
+  /** zurück in die Ruhelage federn, die Fingergeschwindigkeit wird übernommen */
+  const settle = (v = 0, from = dx) => {
+    setCurve(spring({ damping: Math.abs(v) > 300 ? 0.82 : 1, response: 0.3, velocity: from > 0 ? -v : v, distance: Math.max(1, Math.abs(from)) }));
+    setDx(0);
+  };
   const go = (i: number) => {
     if (i < 0 || i >= days.length || i === idx) return;
     setDir(i > idx ? 1 : -1);
@@ -1442,25 +1506,35 @@ export function SwipeDays({ plan, day, onDay }: { plan: Plan; day: string; onDay
         onTouchStart={(e) => {
           if ((e.target as HTMLElement).closest('[data-noswipe]')) return;
           start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+          vel.current.reset(e.touches[0].clientX);
         }}
         onTouchMove={(e) => {
           if (!start.current) return;
           const ddx = e.touches[0].clientX - start.current.x;
           const ddy = e.touches[0].clientY - start.current.y;
-          if (Math.abs(ddx) > Math.abs(ddy)) setDx(Math.max(-90, Math.min(90, ddx * 0.6)));
+          if (Math.abs(ddx) > Math.abs(ddy)) {
+            vel.current.push(e.touches[0].clientX);
+            // folgt dem Finger mit wachsendem Widerstand; am ersten/letzten Tag spürbar stärker
+            const edge = (ddx > 0 && idx === 0) || (ddx < 0 && idx >= days.length - 1);
+            setDx(rubberband(ddx, 360, edge ? 0.35 : 0.75));
+          }
         }}
         onTouchEnd={(e) => {
           if (!start.current) return;
           const ddx = e.changedTouches[0].clientX - start.current.x;
           const ddy = e.changedTouches[0].clientY - start.current.y;
           start.current = null;
-          setDx(0);
+          const v = vel.current.get();
+          settle(v);
           if (Math.abs(ddx) > 12 && Math.abs(ddx) > Math.abs(ddy)) swipedAt.current = Date.now();
-          if (Math.abs(ddx) > 60 && Math.abs(ddx) > Math.abs(ddy) * 1.3) go(idx + (ddx < 0 ? 1 : -1));
+          // weiterblättern nach Strecke – oder nach Schwung (projizierte Endposition)
+          const horizontal = Math.abs(ddx) > Math.abs(ddy) * 1.3;
+          const flick = Math.abs(ddx) > 20 && Math.sign(v) === Math.sign(ddx) && Math.abs(ddx + project(v)) > 140;
+          if (horizontal && (Math.abs(ddx) > 60 || flick)) go(idx + (ddx < 0 ? 1 : -1));
         }}
         onTouchCancel={() => {
           start.current = null;
-          setDx(0);
+          settle();
         }}
         onClickCapture={(e) => {
           if (Date.now() - swipedAt.current < 400) {
@@ -1474,7 +1548,7 @@ export function SwipeDays({ plan, day, onDay }: { plan: Plan; day: string; onDay
           {idx < days.length - 1 && <NextPeek plan={plan} day={days[idx + 1]} onClick={() => go(idx + 1)} shift={dx} />}
           <div
             className="relative mr-[22px]"
-            style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: dx ? 'none' : 'transform .25s ease-out' }}
+            style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: start.current ? 'none' : springTransition(['transform'], curve) }}
           >
             {/* Höhe kommt nur aus dem Inhalt der sichtbaren Karte – der nächste Abschnitt rückt direkt nach */}
             <div key={day} className={dir > 0 ? 'animate-slide-in-r' : 'animate-slide-in-l'}>
@@ -1522,6 +1596,7 @@ function NextPeek({ plan, day, onClick, shift }: { plan: Plan; day: string; onCl
   const img = lead ? exerciseImage(lead.id) : undefined;
   // beim Wischen nach links rückt die nächste Karte etwas nach vorn
   const pull = shift < 0 ? Math.min(1, -shift / 90) : 0;
+  const curve = useMemo(() => spring({ response: 0.3 }), []);
   return (
     <button
       aria-label={`Nächster Tag: ${relDayLabel(day)}`}
@@ -1530,7 +1605,7 @@ function NextPeek({ plan, day, onClick, shift }: { plan: Plan; day: string; onCl
         'absolute bottom-6 right-0 top-6 w-[70%] overflow-hidden rounded-[26px] border',
         p ? 'border-line/[0.1] bg-[linear-gradient(160deg,rgb(var(--raised)),rgb(var(--surface)))]' : rest ? 'border-rest-strong/40 bg-[linear-gradient(160deg,rgb(var(--rest-bg)),rgb(var(--surface)))]' : 'border-line/[0.07] bg-surface',
       )}
-      style={{ opacity: 0.7 + 0.25 * pull, transform: `translateX(${-pull * 10}px)`, transition: shift ? 'none' : 'all .25s ease-out' }}
+      style={{ opacity: 0.7 + 0.25 * pull, transform: `translateX(${-pull * 10}px)`, transition: shift ? 'none' : springTransition(['transform', 'opacity'], curve) }}
     >
       {img && <img src={img} alt="" className="absolute -right-4 top-1/2 h-40 w-40 -translate-y-1/2 object-cover opacity-70" />}
       <span className="absolute inset-y-0 right-0 w-[18px] bg-gradient-to-l from-black/10 to-transparent" />

@@ -904,7 +904,7 @@ function ExerciseCard({
                     </div>
                   )}
                   {menuFor === st.id && (
-                    <div className="flex flex-wrap gap-1.5 pl-[2.25rem]" role="menu" aria-label={`Satz ${i + 1}: Optionen`}>
+                    <div className="flex animate-unfold flex-wrap gap-1.5 pl-[2.25rem]" role="menu" aria-label={`Satz ${i + 1}: Optionen`}>
                       <Chip active={false} className="h-8" onClick={() => (setNoteFor(st.id), setMenuFor(null))}>
                         <MessageSquare size={13} /> Notiz
                       </Chip>
@@ -1222,35 +1222,49 @@ function WorkoutProgress({ session, now, onJump }: { session: Session; now: numb
           <span className="font-semibold text-fg">{done}</span>/{total}
         </div>
       </div>
-      {/* Ein Balken: Gesamtfortschritt; feine Trennlinien = Übungen (antippen springt zur Übung) */}
-      <GlowProgress
-        height={30}
-        value={total ? done / total : 0}
-        label={
-          done === total && total ? (
-            'Geschafft – Training beenden'
-          ) : (
-            <>
-              Noch&nbsp;<span className="font-semibold">{total - done}</span>&nbsp;{total - done === 1 ? 'Satz' : 'Sätze'} · ~{fmtMin(remainingMin)}
-            </>
-          )
-        }
-      >
-        <div className="absolute inset-0 flex">
-          {list.map((e, i) => {
+      {/* Ein Balken: Gesamtfortschritt; feine Trennlinien = Übungen (antippen springt zur Übung).
+          Die Knöpfe liegen als 44 pt hohe Schicht über dem 30 pt hohen Balken (volle Tippfläche, Balken bleibt schlank). */}
+      <div className="relative">
+        <GlowProgress
+          height={30}
+          value={total ? done / total : 0}
+          label={
+            done === total && total ? (
+              'Geschafft – Training beenden'
+            ) : (
+              <>
+                Noch&nbsp;<span className="font-semibold">{total - done}</span>&nbsp;{total - done === 1 ? 'Satz' : 'Sätze'} · ~{fmtMin(remainingMin)}
+              </>
+            )
+          }
+        >
+          <div className="pointer-events-none absolute inset-0 flex" aria-hidden>
+            {list.map((e, i) => {
+              return (
+                <div
+                  key={e.uid}
+                  className={cn('h-full', i < list.length - 1 && 'border-r border-line/[0.07]', e === current && 'bg-fg/[0.03]')}
+                  style={{ flex: e.sets.length }}
+                />
+              );
+            })}
+          </div>
+        </GlowProgress>
+        <div className="absolute inset-x-0 -inset-y-[7px] flex">
+          {list.map((e) => {
             const d = e.sets.filter((x) => x.done).length;
             return (
               <button
                 key={e.uid}
                 onClick={() => onJump(e.uid)}
                 aria-label={`${exMap.get(e.exerciseId)?.name ?? 'Übung'}: ${d} von ${e.sets.length} Sätzen`}
-                className={cn('h-full', i < list.length - 1 && 'border-r border-line/[0.07]', e === current && 'bg-fg/[0.03]')}
+                className="no-hit no-press h-full"
                 style={{ flex: e.sets.length }}
               />
             );
           })}
         </div>
-      </GlowProgress>
+      </div>
       <div className="tnum flex justify-between text-[calc(11px*var(--dt))] text-muted">
         <span className="truncate">{current ? `Jetzt: ${exMap.get(current.exerciseId)?.name ?? ''}` : 'Alle Übungen erledigt – Training beenden'}</span>
         <span className="shrink-0">

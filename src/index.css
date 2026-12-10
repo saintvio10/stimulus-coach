@@ -93,7 +93,7 @@ input[type=number] { -moz-appearance: textfield; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   /* Bewegung reduzieren heißt nicht „keine Rückmeldung“: Fenster und Hinweise blenden kurz über, statt zu gleiten */
-  .animate-sheet-up, .animate-fade-up, .animate-toast-up, .animate-pop, .animate-slide-in-r, .animate-slide-in-l {
+  .animate-sheet-up, .animate-fade-up, .animate-toast-up, .animate-pop, .animate-slide-in-r, .animate-slide-in-l, .animate-unfold, .animate-materialize {
     animation: rm-fade 160ms ease-out both !important;
   }
 }
@@ -268,4 +268,20 @@ input[type=number] { -moz-appearance: textfield; }
 /* Thema wechseln: Farben blenden ~0,3 s über (Apple: abrupte Helligkeitssprünge vermeiden) */
 .theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
   transition: background-color .3s ease, color .3s ease, border-color .3s ease, fill .3s ease, stroke .3s ease !important;
+}
+
+/* Aufklappen aus dem Auslöser: wächst von oben (dort sitzt der Knopf) nach unten – gleicher Weg hinein wie hinaus
+   (Apple „Fluid Interfaces“ › Spatial consistency). Kritisch gedämpfte Feder, Response 0,3 s. */
+@keyframes unfold { from { opacity: 0; transform: translateY(-6px) scale(0.97, 0.92); } }
+.animate-unfold { transform-origin: top center; animation: unfold 360ms cubic-bezier(.2, .8, .2, 1) both; }
+
+/* Glasflächen „materialisieren“: Unschärfe, Größe und Deckkraft wachsen gemeinsam, statt nur einzublenden */
+@keyframes materialize {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); }
+}
+.animate-materialize { animation: materialize 360ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes scrim-in { from { opacity: 0; -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); } }
+.animate-scrim-in { animation: scrim-in 320ms ease-out both; }
+@supports (animation-timing-function: linear(0, 1)) {
+  .animate-unfold, .animate-materialize { animation-timing-function: linear(0, 0.0189, 0.0662, 0.1303, 0.2034, 0.2798, 0.3557, 0.4285, 0.4967, 0.5595, 0.6164, 0.6676, 0.713, 0.7532, 0.7884, 0.819, 0.8457, 0.8687, 0.8885, 0.9055, 0.9201, 0.9325, 0.9431, 0.9521, 0.9597, 0.9661, 0.9716, 0.9762, 0.9801, 0.9833, 0.9861, 0.9884, 0.9903, 0.9919, 0.9932, 0.9944, 1); }
 }

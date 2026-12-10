@@ -547,7 +547,7 @@ export function DayDuration({ date, plan, dark }: { date: string; plan?: Planned
         <ChevronDown size={13} className={cn('shrink-0 text-muted transition', open && 'rotate-180')} />
       </button>
       {open && (
-        <div className="flex animate-fade-up flex-col gap-2.5 rounded-2xl bg-fg/[0.05] p-3" data-testid="duration-panel">
+        <div className="flex animate-unfold flex-col gap-2.5 rounded-2xl bg-fg/[0.05] p-3" data-testid="duration-panel">
           <button onClick={() => setOpen(false)} className="flex items-center justify-between text-left text-[calc(12.5px*var(--dt))] text-muted">
             Wie viel Zeit hast du an diesem Tag?
             <ChevronDown size={14} className="rotate-180" />
