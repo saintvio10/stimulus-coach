@@ -15,6 +15,7 @@ import type { AppData } from '../lib/types';
 import { requestNotify } from '../components/RestTimer';
 import { SUPABASE_SQL, currentUser, pullState, pushState, signIn, signOut } from '../lib/sync';
 import { AiKeySetup } from '../components/FoodAdd';
+import { RecoveryCard } from '../components/Recovery';
 import { cacheAllVideos } from '../data/exerciseVideos';
 
 export default function ProfilePage() {
@@ -340,6 +341,7 @@ export default function ProfilePage() {
       </Card>
       <LearningCard />
       <DataCard onReset={() => setReset(true)} />
+      <RecoveryCard />
       <SyncCard />
         </div>
       </details>

@@ -9,6 +9,7 @@ import { BackupReminder } from '../components/Backup';
 import { RecentWorkouts } from '../components/RecentWorkouts';
 import { WrappedCard } from '../components/Wrapped';
 import { ConfirmPlanned } from '../components/Plans';
+import { StaleSessionCard } from '../components/Recovery';
 import { MoreOverview, WeekCard } from '../components/HomeSections';
 
 /**
@@ -38,6 +39,8 @@ export default function Dashboard() {
   return (
     <div className="flex flex-col gap-6">
       <HomeHeader />
+      {/* Training von gestern nicht gespeichert → zuerst fragen */}
+      <StaleSessionCard />
       {/* Termin bestätigen betrifft heute direkt → vor dem Plan */}
       <ConfirmPlanned />
       {/* Heute – die Hauptaktion steht oben (Hick: eine klare Wahl statt vieler gleichrangiger Karten) */}

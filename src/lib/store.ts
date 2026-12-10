@@ -1,8 +1,9 @@
 import { applyCalorieChange, autoCalorieChange } from '../engine/stats';
 import { create } from 'zustand';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
-import { produce } from 'immer';
-import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
+import { current, isDraft, produce } from 'immer';
+import { createStore, get as idbGet, set as idbSet, del as idbDel, keys as idbKeys, type UseStore } from 'idb-keyval';
+import { syncMerge } from './merge';
 import { entryFrom, recipeItem, upsertFood } from './foods';
 import type { Activity, AppData, Availability, BodyEntry, CheckIn, Exercise, FoodEntry, Session, SessionExercise, SetLog, Trip, FoodItem } from './types';
 import { DEFAULT_EXERCISES } from '../data/exercises';
@@ -14,7 +15,7 @@ import { calibrateTime, computeVolumeAdjust } from '../engine/adapt';
 import { adviseExercise } from '../engine/progression';
 import { exerciseStyle, styleTarget } from '../engine/style';
 import { clearDemo } from './demo';
-import { reportSave } from './saveStatus';
+import { reportLoadFailed, reportRecovered, reportSave } from './saveStatus';
 
 const DATA_VERSION = 5;
 /** Geräte mit 2,5-kg-Stufen aus der Angabe vom 28.11. – nur Migration bestehender Daten, kein Standard für neue Profile */
@@ -89,42 +90,124 @@ export function defaultData(): AppData {
 }
 
 // ───────────── IndexedDB-Speicher mit LocalStorage-Fallback ─────────────
+// iOS verliert die IndexedDB-Verbindung gelegentlich, wenn die App im Hintergrund war („Connection to Indexed Database
+// server lost“) – danach scheitert jeder Zugriff bis zum Neuladen. Deshalb: bei Fehler einmal frisch verbinden und erneut versuchen.
+let kv: UseStore | undefined;
+async function withIdb<T>(op: (s?: UseStore) => Promise<T>): Promise<T> {
+  try {
+    return await op(kv);
+  } catch {
+    kv = createStore('keyval-store', 'keyval');
+    return await op(kv);
+  }
+}
+
+const MAIN = 'stimulus-data';
+const SNAP_PREFIX = 'stimulus-snap-';
+const SNAP_KEEP = 7;
+/** Laden ist gescheitert → nichts schreiben (sonst würde ein leerer Stand die echten Daten überschreiben) */
+let readFailed = false;
+let lastSnapDay = '';
+
+type Persisted = { state: Partial<AppData>; version?: number };
+const sessionsWithSets = (st: Partial<AppData>) => (st.sessions ?? []).filter((x) => x.exercises?.some((e) => e.sets?.some((y) => y.done))).length;
+
+/**
+ * Beide Speicher zusammenführen: Liegt in LocalStorage ein Stand, der nicht in IndexedDB angekommen ist (z. B. weil die
+ * Verbindung während des Trainings verloren ging), gehen dessen Einträge nicht mehr verloren – Eintrag für Eintrag
+ * zusammengeführt wie beim Abgleich zweier Geräte (nichts wird gelöscht, was nicht ausdrücklich gelöscht wurde).
+ */
+export function combine(a: string, b: string): string {
+  try {
+    const pa = JSON.parse(a) as Persisted;
+    const pb = JSON.parse(b) as Persisted;
+    if (!pa?.state) return b;
+    if (!pb?.state) return a;
+    const merged = syncMerge(migrate(pa.state), migrate(pb.state));
+    // gezählt gegenüber der Hauptspeicherung (a = IndexedDB): was kommt nur dank der Ersatzkopie zurück?
+    const ids = new Set((pa.state.sessions ?? []).map((x) => x.id));
+    const gained = merged.sessions.filter((x) => !ids.has(x.id) && x.exercises.some((e) => e.sets.some((y) => y.done))).length;
+    const fids = new Set(Object.values(pa.state.nutrition ?? {}).flatMap((d) => (d.entries ?? []).map((e) => e.id)));
+    const gainedFood = Object.values(merged.nutrition ?? {}).flatMap((d) => d.entries ?? []).filter((e) => !fids.has(e.id)).length;
+    if (gained > 0 || gainedFood > 0) reportRecovered(Math.max(0, gained), Math.max(0, gainedFood));
+    return JSON.stringify({ state: merged, version: Math.max(pa.version ?? 0, pb.version ?? 0) || DATA_VERSION });
+  } catch {
+    return a;
+  }
+}
+
 export const idbStorage: StateStorage = {
   getItem: async (name) => {
+    let fromIdb: string | null = null;
+    let idbFailed = false;
     try {
-      const v = await idbGet<string>(name);
-      if (v != null) return v;
+      fromIdb = (await withIdb((s) => idbGet<string>(name, s))) ?? null;
     } catch {
-      /* IndexedDB nicht verfügbar */
+      idbFailed = true;
     }
+    let fromLs: string | null = null;
     try {
-      return localStorage.getItem(name);
+      fromLs = localStorage.getItem(name);
     } catch {
+      /* LocalStorage nicht verfügbar */
+    }
+    if (name !== MAIN) return fromIdb ?? fromLs;
+    if (idbFailed && !fromLs) {
+      // weder IndexedDB lesbar noch Ersatzkopie: NICHT als „leer“ behandeln, sonst würden Schreibvorgänge alles überschreiben
+      readFailed = true;
+      reportLoadFailed();
       return null;
     }
+    if (fromIdb && fromLs && fromIdb !== fromLs) {
+      // nur eine aktuelle Ersatzkopie einbeziehen (neuer oder höchstens 14 Tage älter) – ein uralter Stand
+      // könnte sonst längst gelöschte Einträge zurückbringen
+      const at = (x: string) => {
+        try {
+          return (JSON.parse(x) as Persisted).state?.updatedAt ?? 0;
+        } catch {
+          return 0;
+        }
+      };
+      if (at(fromLs) >= at(fromIdb) - 14 * 86_400_000) return combine(fromIdb, fromLs);
+    }
+    return fromIdb ?? fromLs;
   },
   setItem: async (name, value) => {
+    if (name === MAIN && readFailed) return reportSave(false, 'Gespeicherte Daten konnten nicht geladen werden – Schreiben gesperrt, damit nichts überschrieben wird.');
     let idbErr = '';
+    let ok = false;
     try {
-      await idbSet(name, value);
-      if (name === 'stimulus-data') reportSave(true);
-      return;
+      await withIdb((s) => idbSet(name, value, s));
+      ok = true;
     } catch (e) {
       idbErr = (e as Error)?.message ?? String(e);
     }
-    try {
-      localStorage.setItem(name, value);
-      if (name === 'stimulus-data') reportSave(true);
-    } catch (e) {
-      // beide Speicher fehlgeschlagen: nicht still schlucken – sichtbarer Hinweis + Export möglich
-      const msg = `IndexedDB: ${idbErr || '–'} · LocalStorage: ${(e as Error)?.message ?? String(e)}`;
-      if (name === 'stimulus-data') reportSave(false, msg);
-      else throw new Error(msg);
+    // Hauptdaten zusätzlich als Spiegel in LocalStorage (zweite, unabhängige Kopie)
+    let lsErr = '';
+    if (name === MAIN || !ok) {
+      try {
+        localStorage.setItem(name, value);
+        ok = true;
+      } catch (e) {
+        lsErr = (e as Error)?.message ?? String(e);
+      }
+    }
+    if (name !== MAIN) {
+      if (!ok) throw new Error(`IndexedDB: ${idbErr || '–'} · LocalStorage: ${lsErr || '–'}`);
+      return;
+    }
+    // beide Speicher fehlgeschlagen: nicht still schlucken – sichtbarer Hinweis + Export möglich
+    reportSave(ok, ok ? undefined : `IndexedDB: ${idbErr || '–'} · LocalStorage: ${lsErr || '–'}`);
+    // täglicher Wiederherstellungspunkt (die letzten 7 Tage), unabhängig vom laufenden Stand
+    const day = dateKey();
+    if (ok && !idbErr && lastSnapDay !== day) {
+      lastSnapDay = day;
+      void saveSnapshot(day, value);
     }
   },
   removeItem: async (name) => {
     try {
-      await idbDel(name);
+      await withIdb((s) => idbDel(name, s));
     } catch {
       /* ignore */
     }
@@ -135,6 +218,45 @@ export const idbStorage: StateStorage = {
     }
   },
 };
+
+async function saveSnapshot(day: string, value: string) {
+  try {
+    await withIdb((s) => idbSet(SNAP_PREFIX + day, value, s));
+    const keys = (await withIdb((s) => idbKeys(s))).map(String).filter((k) => k.startsWith(SNAP_PREFIX)).sort();
+    for (const k of keys.slice(0, Math.max(0, keys.length - SNAP_KEEP))) await withIdb((s) => idbDel(k, s));
+  } catch {
+    lastSnapDay = '';
+  }
+}
+
+/** Wiederherstellungspunkte (ein Stand pro Tag, letzte 7 Tage) – neuester zuerst */
+export async function listSnapshots(): Promise<{ day: string; sessions: number; at: number }[]> {
+  try {
+    const keys = (await withIdb((s) => idbKeys(s))).map(String).filter((k) => k.startsWith(SNAP_PREFIX)).sort().reverse();
+    const out: { day: string; sessions: number; at: number }[] = [];
+    for (const k of keys) {
+      const v = await withIdb((s) => idbGet<string>(k, s));
+      if (!v) continue;
+      const p = JSON.parse(v) as Persisted;
+      out.push({ day: k.slice(SNAP_PREFIX.length), sessions: sessionsWithSets(p.state ?? {}), at: p.state?.updatedAt ?? 0 });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/** Wiederherstellungspunkt mit dem aktuellen Stand zusammenführen (nichts Aktuelles geht verloren) */
+export async function restoreSnapshot(day: string): Promise<number> {
+  const v = await withIdb((s) => idbGet<string>(SNAP_PREFIX + day, s));
+  if (!v) throw new Error('Wiederherstellungspunkt nicht gefunden');
+  const p = JSON.parse(v) as Persisted;
+  const cur = exportData();
+  const merged = syncMerge(cur, migrate(p.state ?? {}));
+  const gained = sessionsWithSets(merged) - sessionsWithSets(cur);
+  useStore.getState().replaceAll(merged);
+  return gained;
+}
 
 /** Migriert ältere oder importierte Daten auf das aktuelle Schema */
 export function migrate(raw: Partial<AppData>): AppData {
@@ -279,6 +401,8 @@ interface Store extends AppData {
   /** Übung als „gerade dran“ merken (Pausen-Timer, Fokus) */
   pickExercise: (sessionId: string, exUid: string) => void;
   finishSession: (sessionId: string, prs: string[]) => void;
+  /** Training aus dem Papierkorb zurückholen (neue ID, damit kein Löschvermerk eines anderen Geräts greift) */
+  restoreFromTrash: (sessionId: string) => void;
   runAdaptation: () => void;
   discardSession: (sessionId: string) => void;
   deleteSession: (sessionId: string) => void;
@@ -323,6 +447,16 @@ function emptySets(n: number, weight: number | null, reps: number | null = null,
 
 const tombstone = (d: AppData, id: string) => {
   d.deleted = { ...(d.deleted ?? {}), [id]: Date.now() };
+};
+
+/** Papierkorb: entfernte Trainings bleiben 30 Tage wiederherstellbar (höchstens 20) */
+const TRASH_DAYS = 30;
+const binSession = (d: AppData, sess: Session | undefined) => {
+  if (!sess) return;
+  const now = Date.now();
+  // innerhalb einer Änderung ist sess ein Immer-Entwurf (Proxy) → erst in ein normales Objekt umwandeln
+  const plain = isDraft(sess) ? current(sess) : sess;
+  d.trash = [{ session: structuredClone(plain), at: now }, ...(d.trash ?? []).filter((t) => t.session.id !== sess.id && now - t.at < TRASH_DAYS * 86_400_000)].slice(0, 20);
 };
 
 export const useStore = create<Store>()(
@@ -406,6 +540,8 @@ export const useStore = create<Store>()(
               if (x.status !== 'active') continue;
               const doneAt = x.exercises.flatMap((e) => e.sets.filter((y) => y.done).map((y) => y.doneAt ?? x.startedAt));
               if (!doneAt.length) {
+                // nichts abgehakt: nicht still verlieren – in den Papierkorb (eingetragene Werte bleiben erhalten)
+                binSession(d, x);
                 tombstone(d, x.id);
                 continue;
               }
@@ -608,7 +744,9 @@ export const useStore = create<Store>()(
           }
           mutSession(sid, (s) => {
             s.status = 'done';
-            s.endedAt = Date.now();
+            // Training von einem früheren Tag nachträglich gespeichert: Ende = letzter abgehakter Satz, nicht „jetzt“
+            const doneAt = s.exercises.flatMap((e) => e.sets.filter((y) => y.done).map((y) => y.doneAt ?? s.startedAt));
+            s.endedAt = s.date < dateKey() && doneAt.length ? Math.max(...doneAt, s.startedAt) : Date.now();
             s.prs = prs;
             // leere Sätze entfernen
             s.exercises.forEach((e) => (e.sets = e.sets.filter((x) => x.done)));
@@ -618,6 +756,7 @@ export const useStore = create<Store>()(
           const after = get().sessions.find((x) => x.id === sid);
           if (after && !after.exercises.length)
             mutate((d) => {
+              binSession(d, before);
               tombstone(d, sid);
               d.sessions = d.sessions.filter((x) => x.id !== sid);
             });
@@ -631,14 +770,37 @@ export const useStore = create<Store>()(
             if (kc) applyCalorieChange(d, kc.delta, kc.reason, true);
           });
         },
+        restoreFromTrash: (sid) =>
+          mutate((d) => {
+            const t = (d.trash ?? []).find((x) => x.session.id === sid);
+            if (!t) return;
+            const sess = structuredClone(isDraft(t.session) ? current(t.session) : t.session);
+            sess.id = uid();
+            const hasDone = sess.exercises.some((e) => e.sets.some((x) => x.done));
+            const otherActive = d.sessions.some((x) => x.status === 'active');
+            if (!hasDone && otherActive) return; // nichts Abgehaktes und ein anderes Training läuft → erst dieses beenden
+            if (!hasDone) sess.status = 'active';
+            else if (sess.status === 'active') {
+              const doneAt = sess.exercises.flatMap((e) => e.sets.filter((y) => y.done).map((y) => y.doneAt ?? sess.startedAt));
+              sess.status = 'done';
+              sess.endedAt = Math.max(...doneAt, sess.startedAt);
+              sess.exercises.forEach((e) => (e.sets = e.sets.filter((y) => y.done)));
+              sess.exercises = sess.exercises.filter((e) => e.sets.length || e.skipped);
+            }
+            d.sessions.push(sess);
+            d.sessions.sort((a, b) => a.startedAt - b.startedAt);
+            d.trash = (d.trash ?? []).filter((x) => x.session.id !== sid);
+          }),
         discardSession: (sid) =>
           mutate((d) => {
+            binSession(d, d.sessions.find((x) => x.id === sid));
             tombstone(d, sid);
             d.sessions = d.sessions.filter((s) => s.id !== sid);
             d.timer = null;
           }),
         deleteSession: (sid) =>
           mutate((d) => {
+            binSession(d, d.sessions.find((x) => x.id === sid));
             tombstone(d, sid);
             d.sessions = d.sessions.filter((s) => s.id !== sid);
           }),
