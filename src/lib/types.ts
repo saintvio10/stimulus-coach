@@ -467,6 +467,8 @@ export interface AppData {
   /** Beispielmodus: getrennter Datenbestand; deine echten Daten liegen gesichert unter einem eigenen Speicherschlüssel */
   demoMode?: boolean;
   demoBackup?: { timeFactor?: number; timeSamples?: number; volumeAdjust?: AppData['volumeAdjust']; nutritionDays: string[] };
+  /** Tagespläne der letzten Wochen (was war an dem Tag geplant?) – für Rückblick und Nachtragen */
+  planLog?: Record<string, import('../engine/planHistory').PlanLogEntry>;
   /** Papierkorb: entfernte Trainings (30 Tage wiederherstellbar) */
   trash?: { session: Session; at: number }[];
   /** Wochenziele je Kalenderwoche (Montag), festgehalten solange die Woche läuft – abgeschlossene Wochen werden damit nicht nachträglich neu benotet */

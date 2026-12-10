@@ -15,6 +15,7 @@ import { calibrateTime, computeVolumeAdjust } from '../engine/adapt';
 import { adviseExercise } from '../engine/progression';
 import { exerciseStyle, styleTarget } from '../engine/style';
 import { clearDemo } from './demo';
+import { prunePlanLog, slimPlan, type PlanLogEntry } from '../engine/planHistory';
 import { reportLoadFailed, reportRecovered, reportSave } from './saveStatus';
 
 const DATA_VERSION = 5;
@@ -387,7 +388,7 @@ interface Store extends AppData {
   startSession: (plan: PlannedSession | null, title?: string, location?: 'home') => string;
   /** Training für einen vergangenen Tag nachtragen – Vorlage: früheres Training (gleiche Übungen/Werte), Plan oder leer.
    *  null, wenn gerade ein anderes Training läuft. */
-  backfillSession: (date: string, from: { session?: Session; plan?: PlannedSession | null }) => string | null;
+  backfillSession: (date: string, from: { session?: Session; plan?: PlanLogEntry | null }) => string | null;
   updateSet: (sessionId: string, exUid: string, setId: string, patch: Partial<SetLog>) => void;
   /** Gewicht setzen und in alle folgenden, noch offenen Sätze übernehmen */
   setWeightFrom: (sessionId: string, exUid: string, setId: string, weight: number | null) => void;
@@ -563,6 +564,8 @@ export const useStore = create<Store>()(
             }
             d.sessions = d.sessions.filter((s) => s.status !== 'active');
             d.sessions.push(session);
+            // festhalten, was für heute geplant war (für Rückblick und Nachtragen)
+            if (plan && plan.exercises.length) d.planLog = prunePlanLog({ ...(d.planLog ?? {}), [session.date]: slimPlan(plan) }, session.date);
           });
           return id;
         },
@@ -809,7 +812,7 @@ export const useStore = create<Store>()(
                 .map((p) => ({
                   uid: uid(),
                   exerciseId: p.exerciseId,
-                  sets: emptySets(p.sets, p.recWeight, p.advice.repTarget, p.targetRir),
+                  sets: emptySets(p.sets, p.recWeight, p.repTarget, p.targetRir),
                   repMin: p.repMin,
                   repMax: p.repMax,
                   targetRir: p.targetRir,
@@ -825,7 +828,7 @@ export const useStore = create<Store>()(
             status: 'active',
             backfill: true,
             title: src?.title ?? plan?.label ?? 'Training',
-            split: src?.split ?? plan?.templateId ?? 'custom',
+            split: (src?.split ?? plan?.templateId ?? 'custom') as Session['split'],
             plannedMinutes: src?.plannedMinutes ?? plan?.minutes ?? get().settings.defaultMinutes,
             ...(src?.location ? { location: src.location } : {}),
             exercises,

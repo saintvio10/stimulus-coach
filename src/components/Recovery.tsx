@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, History, RotateCcw, Trash2 } from 'lucide-react';
 import { listSnapshots, restoreSnapshot, useStore } from '../lib/store';
 import { useCompletion, useRouter, useToast } from '../lib/hooks';
 import { detectPRs } from '../engine/stats';
-import { dateKey, fmtDate, relDayLabel, WEEKDAYS_LONG, weekdayOf } from '../lib/utils';
+import { dateKey, fmtDate, fmtNum, relDayLabel, WEEKDAYS_LONG, weekdayOf } from '../lib/utils';
 import { Button, Card, SectionTitle, Sheet } from './ui';
 import type { AppData, Session } from '../lib/types';
-import { planToday, type PlannedSession } from '../engine/planner';
+import { planToday } from '../engine/planner';
+import { plannedFor, slimPlan, type PlanLogEntry } from '../engine/planHistory';
 
 const doneSets = (s: Session) => s.exercises.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0);
 
@@ -159,12 +160,16 @@ export function BackfillSheet({ day, open, onClose }: { day: string; open: boole
   const s = useStore();
   const go = useRouter((r) => r.go);
   const toast = useToast((t) => t.show);
+  const data = s as unknown as AppData;
+  const exName = (id: string) => s.exercises.find((e) => e.id === id)?.name ?? id;
+  // Was war an dem Tag geplant? Gespeicherter Tagesplan, sonst aus deinen Daten neu berechnet
+  const planned = useMemo(() => (open ? plannedFor(data, day) : null), [open, day, s.sessions, s.planLog]); // eslint-disable-line react-hooks/exhaustive-deps
   const recent = s.sessions
     .filter((x) => x.status === 'done' && !x.demo && x.date !== day && x.exercises.some((e) => e.sets.some((y) => y.done)))
     .sort((a, b) => b.startedAt - a.startedAt)
     .slice(0, 6);
-  const plan = open ? planToday(s as unknown as AppData) : null;
-  const start = (from: { session?: Session; plan?: PlannedSession | null }) => {
+  const today = open ? planToday(data) : null;
+  const start = (from: { session?: Session; plan?: PlanLogEntry | null }) => {
     const id = s.backfillSession(day, from);
     if (!id) return toast('Erst das laufende Training beenden');
     onClose();
@@ -174,10 +179,36 @@ export function BackfillSheet({ day, open, onClose }: { day: string; open: boole
   return (
     <Sheet open={open} onClose={onClose} title={`Training nachtragen · ${WEEKDAYS_LONG[weekdayOf(day)]}, ${fmtDate(day)}`}>
       <div className="flex flex-col gap-4" data-testid="backfill-sheet">
-        <p className="text-[13px] text-muted">Vorlage wählen – Übungen und Werte werden übernommen und lassen sich anpassen. Danach Sätze abhaken und „Beenden“ → „Speichern“. Das Training zählt für diesen Tag.</p>
+        {planned ? (
+          <div className="rounded-2xl bg-raised p-3.5 ring-1 ring-accent/30" data-testid="backfill-planned">
+            <div className="label">An diesem Tag geplant</div>
+            <div className="mt-0.5 text-[17px] font-semibold">{planned.plan.label}</div>
+            <ul className="mt-2 flex flex-col gap-1 text-[13px]">
+              {planned.plan.exercises.map((e) => (
+                <li key={e.exerciseId} className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate">{exName(e.exerciseId)}</span>
+                  <span className="tnum shrink-0 text-muted">
+                    {e.sets} × {e.recWeight != null ? `${fmtNum(e.recWeight)} kg · ` : ''}
+                    {e.repTarget} Wdh.
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[11.5px] leading-snug text-muted">
+              {planned.source === 'saved'
+                ? 'So stand der Plan an diesem Tag in der App.'
+                : 'Aus deinen Daten bis zum Vortag neu berechnet – so hätte die App den Plan an dem Morgen erstellt. Kleine Abweichungen sind möglich, wenn du danach Einstellungen geändert hast.'}
+            </p>
+            <Button variant="primary" className="mt-3 w-full" onClick={() => start({ plan: planned.plan })}>
+              So nachtragen
+            </Button>
+          </div>
+        ) : (
+          <p className="text-[13px] text-muted">Für diesen Tag lässt sich kein Plan mehr ermitteln – wähle eine Vorlage.</p>
+        )}
         {recent.length > 0 && (
           <div>
-            <div className="label mb-1.5">Wie ein früheres Training</div>
+            <div className="label mb-1.5">Oder wie ein früheres Training</div>
             <ul className="flex flex-col gap-1.5">
               {recent.map((x) => (
                 <li key={x.id}>
@@ -196,8 +227,8 @@ export function BackfillSheet({ day, open, onClose }: { day: string; open: boole
           </div>
         )}
         <div className="grid grid-cols-2 gap-2">
-          {plan && (
-            <Button variant="secondary" onClick={() => start({ plan })}>
+          {today && (
+            <Button variant="secondary" onClick={() => start({ plan: slimPlan(today) })}>
               Heutiger Plan
             </Button>
           )}
@@ -205,6 +236,7 @@ export function BackfillSheet({ day, open, onClose }: { day: string; open: boole
             Leer starten
           </Button>
         </div>
+        <p className="text-[12px] text-muted">Werte lassen sich im Training anpassen. Danach Sätze abhaken und „Beenden“ → „Speichern“ – das Training zählt für diesen Tag.</p>
       </div>
     </Sheet>
   );

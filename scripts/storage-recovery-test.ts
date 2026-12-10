@@ -110,5 +110,28 @@ ok(late.status === 'done' && late.endedAt === Date.parse('2026-12-09T17:25:00'),
   ok(useStore.getState().backfillSession('2026-12-07', {}) === null, 'nicht nachtragen, während ein anderes Training läuft');
 }
 
+// Was war an einem vergangenen Tag geplant? Neu berechnet aus den Daten bis zum Vortag; künftig gespeichert
+{
+  const { plannedFor } = await import('../src/engine/planHistory');
+  const { buildPlan } = await import('../src/engine/planner');
+  const d = defaultData();
+  d.settings.onboarded = true;
+  d.sessions = [sess('a', '2026-12-07', 'done', true), sess('b', '2026-12-08', 'done', true)];
+  d.availability = { '2026-12-09': 'yes' };
+  const r = plannedFor(d, '2026-12-09');
+  console.log('  geplant 9.12.:', r?.source, r?.plan.label, r?.plan.exercises.map((e) => `${e.exerciseId} ${e.sets}×${e.recWeight}`).join(', '));
+  ok(!!r && r.source === 'reconstructed' && r.plan.exercises.length > 0, 'Plan für den 9.12. aus den Daten bis 8.12. neu berechnet');
+  // gleicher Plan wie an jenem Morgen (Planer mit denselben Daten und Uhrzeit)
+  const direct = buildPlan({ ...d, sessions: d.sessions }, new Date('2026-12-09T07:00:00').getTime()).sessions.find((p) => p.date === '2026-12-09');
+  ok(!!direct && direct.exercises.map((e) => e.exerciseId).join() === r!.plan.exercises.map((e) => e.exerciseId).join(), 'identisch mit dem Plan, den die App am Morgen des 9.12. gezeigt hätte');
+  // gespeicherter Tagesplan hat Vorrang
+  d.planLog = { '2026-12-09': { label: 'Gespeichert', at: 1, exercises: [{ exerciseId: 'chest-press', sets: 3, recWeight: 62.5, repTarget: 8, repMin: 6, repMax: 10, targetRir: 1, restSec: 120 }] } };
+  ok(plannedFor(d, '2026-12-09')?.source === 'saved' && plannedFor(d, '2026-12-09')?.plan.label === 'Gespeichert', 'gespeicherter Tagesplan hat Vorrang');
+  useStore.getState().replaceAll(d);
+  const id = useStore.getState().backfillSession('2026-12-09', { plan: plannedFor(d, '2026-12-09')!.plan })!;
+  const b = useStore.getState().sessions.find((x) => x.id === id)!;
+  ok(b.exercises[0].sets.length === 3 && b.exercises[0].sets[0].weight === 62.5 && b.exercises[0].sets[0].reps === 8 && b.title === 'Gespeichert', 'Nachtragen übernimmt den geplanten Tag (3 × 62,5 kg × 8)');
+}
+
 console.log(fails ? `${fails} FEHLER` : 'Alle Prüfungen bestanden');
 if (fails) (globalThis as { process?: { exit: (n: number) => void } }).process?.exit(1);
