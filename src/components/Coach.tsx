@@ -74,7 +74,7 @@ export function QuickAvailability({ compact }: { compact?: boolean }) {
       </div>
       <div className="flex items-center gap-2">
         <Clock size={15} className="shrink-0 text-muted" />
-        <span className="shrink-0 text-[13px] text-muted">Zeit heute</span>
+        <span className="shrink-0 text-[calc(13px*var(--dt))] text-muted">Zeit heute</span>
         <div className="scroll-x flex gap-1.5">
           {useStore.getState().settings.autoMinutes === true && (
             <Chip
@@ -129,8 +129,8 @@ export function WeekStrip({ plan, onDay }: { plan: Plan; onDay?: (d: string) => 
               a === 'no' && 'opacity-45',
             )}
           >
-            <span className="text-[10.5px] font-medium text-muted">{WEEKDAYS_SHORT[weekdayOf(d)]}</span>
-            <span className="tnum text-[15px] font-semibold">{Number(d.slice(8))}</span>
+            <span className="text-[calc(11px*var(--dt))] font-medium text-muted">{WEEKDAYS_SHORT[weekdayOf(d)]}</span>
+            <span className="tnum text-[calc(15px*var(--dt))] font-semibold">{Number(d.slice(8))}</span>
             <span
               className={cn(
                 'h-1.5 w-1.5 rounded-full',
@@ -161,7 +161,7 @@ export function SessionPreview({ s, onStart, startLabel = 'Training starten', sh
         ))}
       </div>
       {s.decisions.some((d) => d.status === 'skipped' && d.reason) && (
-        <div className="rounded-xl bg-raised px-3 py-2 text-[12px]">
+        <div className="rounded-xl bg-raised px-3 py-2 text-[calc(12px*var(--dt))]">
           <div className="mb-0.5 font-medium">Heute nicht dabei</div>
           <ul className="flex flex-col gap-0.5 text-muted">
             {/* gleiche Begründungen zusammenfassen („Quads, Beinbeuger, Bauch: …“) */}
@@ -188,29 +188,29 @@ export function SessionPreview({ s, onStart, startLabel = 'Training starten', sh
               <div className="flex w-full items-center gap-3 py-1.5">
               <button className="relative shrink-0 rounded-xl transition active:scale-95" onClick={() => setInfo(p)} aria-label={`${ex.name}: Erklärung und Ziel`}>
                 <ExerciseIcon id={ex.id} pattern={ex.pattern} muscles={ex.muscles} size={44} />
-                <span className="tnum absolute -left-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-bg text-[10px] font-semibold text-muted ring-1 ring-line/10">{i + 1}</span>
+                <span className="tnum absolute -left-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-bg text-[calc(11px*var(--dt))] font-semibold text-muted ring-1 ring-line/10">{i + 1}</span>
               </button>
               <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setInfo(p)} aria-label={`${ex.name}: Erklärung und Ziel öffnen`}>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 truncate text-[14px] font-medium">
+                <div className="flex items-center gap-2 truncate text-[calc(14px*var(--dt))] font-medium">
                   {ex.name}
                   {p.superset && <Badge tone="accent">Supersatz {p.superset}</Badge>}
                 </div>
-                <div className="tnum text-[12px] text-muted">
+                <div className="tnum text-[calc(12px*var(--dt))] text-muted">
                   {p.sets} × {p.repMin}–{p.repMax} · RIR {p.targetRir}
                   {p.recWeight != null && ` · ${fmtNum(p.recWeight)} kg`}
                   {p.advice.type === 'increase' && <span className="ml-1 text-rec-green">↑</span>}
                   {p.advice.type === 'deload' && <span className="ml-1 text-rec-orange">↓</span>}
                 </div>
               </div>
-              <span className="tnum shrink-0 text-[12px] text-muted" title="Geschätzte Dauer inkl. Pausen und Gerät einstellen">~{fmtMin(Math.max(1, Math.round(p.minutes)))}</span>
+              <span className="tnum shrink-0 text-[calc(12px*var(--dt))] text-muted" title="Geschätzte Dauer inkl. Pausen und Gerät einstellen">~{fmtMin(Math.max(1, Math.round(p.minutes)))}</span>
               </button>
               <button onClick={() => setWhyOpen(whyOpen === p.exerciseId ? null : p.exerciseId)} aria-expanded={whyOpen === p.exerciseId} aria-label={`Warum ${ex.name}?`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full">
-                <Info size={16} className={whyOpen === p.exerciseId ? 'text-accent' : 'text-muted/60'} />
+                <Info size={16} className={whyOpen === p.exerciseId ? 'text-accent' : 'text-muted'} />
               </button>
               </div>
               {whyOpen === p.exerciseId && (
-                <div className="mb-1 ml-[56px] rounded-xl bg-raised px-3 py-2 text-[12.5px] leading-relaxed">
+                <div className="mb-1 ml-[56px] rounded-xl bg-raised px-3 py-2 text-[calc(12.5px*var(--dt))] leading-relaxed">
                   <span className="font-semibold">Warum? </span>
                   {p.why}
                 </div>
@@ -222,7 +222,7 @@ export function SessionPreview({ s, onStart, startLabel = 'Training starten', sh
       {info && exMap.get(info.exerciseId) && <ExerciseInfoSheet ex={exMap.get(info.exerciseId)!} plan={info} onClose={() => setInfo(null)} />}
       {showReasons && (
         <div>
-          <button className="flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-fg" onClick={() => setOpen(!open)}>
+          <button className="flex items-center gap-1.5 text-[calc(13px*var(--dt))] font-medium text-muted hover:text-fg" onClick={() => setOpen(!open)}>
             <Info size={14} /> Alle Details zur Auswahl
             <ChevronDown size={14} className={cn('transition', open && 'rotate-180')} />
           </button>
@@ -242,7 +242,7 @@ export function PlanReasons({ s }: { s: PlannedSession }) {
   const exercises = useStore((st) => st.exercises);
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   return (
-    <div className="mt-3 flex flex-col gap-4 text-[13px]">
+    <div className="mt-3 flex flex-col gap-4 text-[calc(13px*var(--dt))]">
       {s.reasons.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {s.reasons.map((r, i) => (
@@ -302,7 +302,7 @@ export function CheckInSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [c, setC] = useState<CheckIn>(existing ?? { sleepHours: 7.5, sleepQuality: 3, energy: 3, stress: 2, soreness: {}, pain: [] });
   const scale = (key: 'sleepQuality' | 'energy' | 'stress', label: string, lo: string, hi: string) => (
     <div>
-      <div className="mb-2 flex justify-between text-[13px]">
+      <div className="mb-2 flex justify-between text-[calc(13px*var(--dt))]">
         <span className="font-medium">{label}</span>
         <span className="text-muted">
           {lo} → {hi}
@@ -313,7 +313,7 @@ export function CheckInSheet({ open, onClose }: { open: boolean; onClose: () => 
           <button
             key={v}
             onClick={() => setC({ ...c, [key]: v })}
-            className={cn('h-10 rounded-xl text-[14px] font-medium transition', c[key] === v ? 'bg-fg text-bg' : 'bg-raised text-muted')}
+            className={cn('h-10 rounded-xl text-[calc(14px*var(--dt))] font-medium transition', c[key] === v ? 'bg-fg text-bg' : 'bg-raised text-muted')}
           >
             {v}
           </button>
@@ -329,7 +329,7 @@ export function CheckInSheet({ open, onClose }: { open: boolean; onClose: () => 
       title="Täglicher Check-in"
       footer={
         <div className="flex items-center justify-between gap-3">
-          <span className="tnum text-[13px] text-muted">Bereitschaft (Schätzung): {score}/100</span>
+          <span className="tnum text-[calc(13px*var(--dt))] text-muted">Bereitschaft (Schätzung): {score}/100</span>
           <Button
             variant="primary"
             onClick={() => {
@@ -345,7 +345,7 @@ export function CheckInSheet({ open, onClose }: { open: boolean; onClose: () => 
     >
       <div className="flex flex-col gap-5">
         <div>
-          <div className="mb-2 flex justify-between text-[13px]">
+          <div className="mb-2 flex justify-between text-[calc(13px*var(--dt))]">
             <span className="font-medium">Schlaf letzte Nacht</span>
             <span className="tnum text-fg">{fmtNum(c.sleepHours)} h</span>
           </div>
@@ -364,13 +364,13 @@ export function CheckInSheet({ open, onClose }: { open: boolean; onClose: () => 
         {scale('energy', 'Energie', 'erschöpft', 'voller Energie')}
         {scale('stress', 'Stress', 'entspannt', 'sehr hoch')}
         <div>
-          <div className="mb-2 text-[13px] font-medium">Muskelkater</div>
+          <div className="mb-2 text-[calc(13px*var(--dt))] font-medium">Muskelkater</div>
           <div className="flex flex-col gap-2">
             {SORE_GROUPS.map((g) => {
               const v = c.soreness[g.muscles[0]] ?? 0;
               return (
                 <div key={g.label} className="flex items-center justify-between gap-3">
-                  <span className="text-[13px] text-muted">{g.label}</span>
+                  <span className="text-[calc(13px*var(--dt))] text-muted">{g.label}</span>
                   <div className="flex gap-1">
                     {['–', 'leicht', 'mittel', 'stark'].map((l, i) => (
                       <button
@@ -381,7 +381,7 @@ export function CheckInSheet({ open, onClose }: { open: boolean; onClose: () => 
                           setC({ ...c, soreness: so });
                         }}
                         className={cn(
-                          'h-8 rounded-lg px-2.5 text-[12px] font-medium transition',
+                          'h-8 rounded-lg px-2.5 text-[calc(12px*var(--dt))] font-medium transition',
                           v === i ? (i === 0 ? 'bg-fg text-bg' : i === 1 ? 'bg-rec-yellow/25 text-rec-yellow' : i === 2 ? 'bg-rec-orange/25 text-rec-orange' : 'bg-rec-red/25 text-rec-red') : 'bg-raised text-muted',
                         )}
                       >
@@ -395,8 +395,8 @@ export function CheckInSheet({ open, onClose }: { open: boolean; onClose: () => 
           </div>
         </div>
         <div>
-          <div className="mb-1 text-[13px] font-medium">Beschwerden (optional)</div>
-          <p className="mb-2 text-[12px] text-muted">
+          <div className="mb-1 text-[calc(13px*var(--dt))] font-medium">Beschwerden (optional)</div>
+          <p className="mb-2 text-[calc(12px*var(--dt))] text-muted">
             Zwickt etwas? Übungen, die diesen Bereich stark belasten, werden heute durch schonendere Alternativen ersetzt oder ausgelassen. Tipp auf „Beine“ o. Ä. wählt die ganze Gruppe.
           </p>
           <div className="flex flex-col gap-2.5">
@@ -409,7 +409,7 @@ export function CheckInSheet({ open, onClose }: { open: boolean; onClose: () => 
                   <button
                     onClick={() => setC({ ...c, pain: all ? pain.filter((x) => !g.items.includes(x)) : [...new Set([...pain, ...g.items])] })}
                     aria-pressed={all}
-                    className={cn('mb-1.5 flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-wider', some ? 'text-rec-red' : 'text-muted')}
+                    className={cn('mb-1.5 flex items-center gap-1.5 text-[calc(11.5px*var(--dt))] font-semibold uppercase tracking-wider', some ? 'text-rec-red' : 'text-muted')}
                   >
                     {g.label}
                     <span className="font-medium normal-case tracking-normal opacity-70">· {all ? 'alle abwählen' : 'alle'}</span>
@@ -422,7 +422,7 @@ export function CheckInSheet({ open, onClose }: { open: boolean; onClose: () => 
                           key={j}
                           aria-pressed={on}
                           onClick={() => setC({ ...c, pain: on ? pain.filter((x) => x !== j) : [...pain, j] })}
-                          className={cn('h-9 rounded-full px-3.5 text-[13px] font-medium transition', on ? 'bg-rec-red/20 text-rec-red ring-1 ring-rec-red/40' : 'bg-raised text-muted')}
+                          className={cn('h-9 rounded-full px-3.5 text-[calc(13px*var(--dt))] font-medium transition', on ? 'bg-rec-red/20 text-rec-red ring-1 ring-rec-red/40' : 'bg-raised text-muted')}
                         >
                           {JOINT_LABEL[j]}
                         </button>
@@ -433,9 +433,9 @@ export function CheckInSheet({ open, onClose }: { open: boolean; onClose: () => 
               );
             })}
           </div>
-          <p className="mt-2 text-[11.5px] text-muted">Bei starken oder anhaltenden Schmerzen bitte ärztlich abklären lassen – die App ersetzt keine Diagnose.</p>
+          <p className="mt-2 text-[calc(11.5px*var(--dt))] text-muted">Bei starken oder anhaltenden Schmerzen bitte ärztlich abklären lassen – die App ersetzt keine Diagnose.</p>
         </div>
-        <p className="text-[12px] text-muted">
+        <p className="text-[calc(12px*var(--dt))] text-muted">
           Alles ist optional: Ohne Check-in plant die App etwas vorsichtiger (größere Unsicherheit). Muskelkater erhöht die geschätzte Ermüdung des Muskels. Er ist allerdings nur ein grober Indikator für Regeneration – kein Muskelkater heißt nicht automatisch
           „vollständig erholt“.
         </p>
@@ -512,7 +512,7 @@ export function DayDuration({ date, plan, dark }: { date: string; plan?: Planned
       <button
         onClick={() => setOpen(!open)}
         className={cn(
-          'tnum inline-flex w-fit items-center gap-1.5 px-3 text-left text-[12.5px] font-medium backdrop-blur transition active:scale-95',
+          'tnum inline-flex w-fit items-center gap-1.5 px-3 text-left text-[calc(12.5px*var(--dt))] font-medium backdrop-blur transition active:scale-95',
           isRec || !training ? 'h-8 rounded-full' : 'min-h-8 rounded-2xl py-1.5',
           isRec ? (dark ? 'bg-fg/10 text-fg/90' : 'bg-fg/[0.07] text-fg/90') : 'bg-accent/20 text-fg ring-1 ring-accent/40',
         )}
@@ -531,11 +531,11 @@ export function DayDuration({ date, plan, dark }: { date: string; plan?: Planned
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <Clock size={14} /> ~{fmtMin(est)} Training
             </span>
-            <span className="mt-0.5 text-[11.5px] font-normal text-muted">
+            <span className="mt-0.5 text-[calc(11.5px*var(--dt))] font-normal text-muted">
               {chosen != null ? `${fmtMin(chosen)} gewählt` : `Standard ${fmtMin(def)}`}
               {chosen != null && chosen - est >= 15 ? ' – mehr braucht der Plan nicht' : chosen != null && rec && chosen < rec.full ? ' – gekürzt' : ''}
             </span>
-            <span className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-normal text-muted">
+            <span className="mt-0.5 inline-flex items-center gap-1 text-[calc(11.5px*var(--dt))] font-normal text-muted">
               <Sparkles size={11} className="text-accent" /> Empfohlen {rec ? fmtMin(rec.full) : '…'}
             </span>
           </span>
@@ -548,7 +548,7 @@ export function DayDuration({ date, plan, dark }: { date: string; plan?: Planned
       </button>
       {open && (
         <div className="flex animate-fade-up flex-col gap-2.5 rounded-2xl bg-fg/[0.05] p-3" data-testid="duration-panel">
-          <button onClick={() => setOpen(false)} className="flex items-center justify-between text-left text-[12.5px] text-muted">
+          <button onClick={() => setOpen(false)} className="flex items-center justify-between text-left text-[calc(12.5px*var(--dt))] text-muted">
             Wie viel Zeit hast du an diesem Tag?
             <ChevronDown size={14} className="rotate-180" />
           </button>
@@ -571,7 +571,7 @@ export function DayDuration({ date, plan, dark }: { date: string; plan?: Planned
               </Chip>
             ))}
           </div>
-          <p className="text-[11.5px] leading-relaxed text-muted" data-testid="duration-hint">
+          <p className="text-[calc(11.5px*var(--dt))] leading-relaxed text-muted" data-testid="duration-hint">
             {isRec
               ? `Empfohlen = so lange, bis alles Sinnvolle für diesen Tag drin ist${rec ? ` (${rec.fullSets} Sätze)` : ''}; mehr Zeit brächte keine zusätzlichen sinnvollen Sätze.${rec && rec.core < rec.full ? ` Weniger Zeit? Kompakt ${fmtMin(rec.core)} behält ${rec.coreSets} Sätze – das Wichtigste, der Rest wird nachgeholt.` : ''}`
               : chosen != null && est != null && chosen - est >= 15

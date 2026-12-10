@@ -20,9 +20,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
         variant === 'ghost' && 'text-muted hover:bg-raised hover:text-fg',
         variant === 'outline' && 'border border-line/10 text-fg hover:bg-raised',
         variant === 'danger' && 'bg-rec-red/15 text-rec-red hover:bg-rec-red/25',
-        size === 'sm' && 'h-8 px-3 text-[13px]',
-        size === 'md' && 'h-10 px-4 text-sm',
-        size === 'lg' && 'h-12 px-6 text-[15px]',
+        size === 'sm' && 'h-8 px-3 text-[calc(13px*var(--dt))]',
+        size === 'md' && 'h-10 px-4 text-[calc(14px*var(--dt))]',
+        size === 'lg' && 'h-12 px-6 text-[calc(15px*var(--dt))]',
         size === 'icon' && 'h-9 w-9',
         className,
       )}
@@ -43,7 +43,7 @@ export function Card({ className, children, ...p }: { className?: string; childr
 export function SectionTitle({ children, action, className }: { children: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <div className={cn('mb-3 flex items-center justify-between gap-3', className)}>
-      <h2 className="text-[15px] font-semibold">{children}</h2>
+      <h2 className="text-[calc(15px*var(--dt))] font-semibold">{children}</h2>
       {action}
     </div>
   );
@@ -53,7 +53,7 @@ export function Badge({ children, tone = 'default', className }: { children: Rea
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium',
+        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[calc(11px*var(--dt))] font-medium',
         tone === 'default' && 'bg-raised text-muted',
         tone === 'accent' && 'bg-accent/15 text-accent',
         tone === 'green' && 'bg-rec-green/15 text-rec-green',
@@ -73,7 +73,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   <input
     ref={ref}
     className={cn(
-      'h-10 w-full rounded-xl border border-line/10 bg-bg px-3 text-[15px] text-fg placeholder:text-muted/60 focus:border-accent/60 focus:outline-none',
+      'h-11 w-full rounded-xl border border-line/10 bg-bg px-3 text-[calc(15px*var(--dt))] text-fg placeholder:text-muted focus:border-accent/60 focus:outline-none',
       className,
     )}
     {...p}
@@ -84,9 +84,9 @@ Input.displayName = 'Input';
 export function Field({ label, children, hint, className }: { label: string; children: ReactNode; hint?: string; className?: string }) {
   return (
     <label className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-      <span className="text-[12px] font-medium text-muted">{label}</span>
+      <span className="text-[calc(12px*var(--dt))] font-medium text-muted">{label}</span>
       {children}
-      {hint && <span className="text-[11px] text-muted/80">{hint}</span>}
+      {hint && <span className="text-[calc(12px*var(--dt))] text-muted">{hint}</span>}
     </label>
   );
 }
@@ -94,7 +94,7 @@ export function Field({ label, children, hint, className }: { label: string; chi
 export function Select({ className, ...p }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
-      className={cn('h-10 w-full rounded-xl border border-line/10 bg-bg px-3 text-[15px] text-fg focus:border-accent/60 focus:outline-none', className)}
+      className={cn('h-11 w-full rounded-xl border border-line/10 bg-bg px-3 text-[calc(15px*var(--dt))] text-fg focus:border-accent/60 focus:outline-none', className)}
       {...p}
     />
   );
@@ -109,9 +109,10 @@ export function Switch({ checked, onChange, label, id }: { checked: boolean; onC
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={cn('relative h-6 w-10 shrink-0 rounded-full transition', checked ? 'bg-accent' : 'bg-raised')}
+      // iOS-Schalter: 51 × 31 pt (toggles.md), grüne Fläche im eingeschalteten Zustand wie im System
+      className={cn('relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-200', checked ? 'bg-rec-green' : 'bg-fg/[0.16]')}
     >
-      <span className={cn('absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all', checked ? 'left-[18px]' : 'left-0.5')} />
+      <span className={cn('absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.15),0_1px_1px_rgba(0,0,0,0.16)] transition-all duration-200', checked ? 'left-[22px]' : 'left-[2px]')} />
     </button>
   );
 }
@@ -185,7 +186,8 @@ export function Segmented<T extends string>({
           data-seg={o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            'h-8 shrink-0 rounded-full px-3 text-[13px] font-medium transition',
+            // 36 pt hoch + 4 pt Rand im Container = 44 pt Tippfläche
+            'h-9 shrink-0 rounded-full px-3 text-[calc(13px*var(--dt))] font-medium transition',
             value === o.value ? 'bg-fg text-bg' : 'text-muted hover:text-fg',
           )}
         >
@@ -202,7 +204,7 @@ export function Chip({ active, children, onClick, className }: { active?: boolea
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition active:scale-[0.97]',
+        'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[calc(13px*var(--dt))] font-medium transition active:scale-[0.97]',
         active ? 'border-accent/50 bg-accent/15 text-fg' : 'border-line/10 text-muted hover:border-line/20 hover:text-fg',
         className,
       )}
@@ -251,7 +253,7 @@ function SheetBody({ onClose, title, children, footer, wide, top }: { onClose: (
   const swipe = useSwipeDismiss(onClose, { scrollRef });
   return (
     <div className={cn('fixed inset-0 flex items-end justify-center sm:items-center', top ? 'z-[75]' : 'z-50')} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" style={{ opacity: swipe.backdropOpacity, transition: swipe.dragging ? 'none' : 'opacity .24s' }} onClick={onClose} />
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" style={{ opacity: swipe.backdropOpacity, transition: swipe.dragging ? 'none' : `opacity ${swipe.curve?.ms ?? 240}ms ease-out` }} onClick={onClose} />
       <div ref={swipe.ref} style={swipe.style} className={cn('relative flex w-full justify-center', wide ? 'sm:max-w-2xl' : 'sm:max-w-lg')}>
         <div className="relative flex max-h-[92vh] w-full animate-sheet-up flex-col rounded-t-[1.5rem] border border-line/10 bg-surface sm:animate-fade-up sm:rounded-[1.5rem]">
           {/* Griff: zeigt, dass man das Fenster nach unten wegwischen kann */}
@@ -259,7 +261,7 @@ function SheetBody({ onClose, title, children, footer, wide, top }: { onClose: (
             <div className="h-[5px] w-9 rounded-full bg-line/25" />
           </div>
           <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-2 sm:pt-4">
-            <div className="min-w-0 text-[17px] font-semibold">{title}</div>
+            <div className="min-w-0 text-[calc(17px*var(--dt))] font-semibold">{title}</div>
             <Button size="icon" variant="ghost" onClick={onClose} aria-label="Schließen">
               <X size={18} />
             </Button>
@@ -410,8 +412,8 @@ export function Stat({ label, value, sub, className }: { label: string; value: R
   return (
     <div className={cn('min-w-0', className)}>
       <div className="label">{label}</div>
-      <div className="tnum mt-1 text-[22px] font-semibold leading-none tracking-tight">{value}</div>
-      {sub && <div className="mt-1 truncate text-[12px] text-muted">{sub}</div>}
+      <div className="tnum mt-1 text-[calc(22px*var(--dt))] font-semibold leading-none tracking-tight">{value}</div>
+      {sub && <div className="mt-1 truncate text-[calc(12px*var(--dt))] text-muted">{sub}</div>}
     </div>
   );
 }
@@ -421,7 +423,7 @@ export function Empty({ icon, title, text, action }: { icon?: ReactNode; title: 
     <div className="flex flex-col items-center gap-2 py-8 text-center">
       {icon && <div className="text-muted">{icon}</div>}
       <div className="font-medium">{title}</div>
-      {text && <p className="max-w-sm text-[13px] text-muted">{text}</p>}
+      {text && <p className="max-w-sm text-[calc(13px*var(--dt))] text-muted">{text}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   );
@@ -429,10 +431,11 @@ export function Empty({ icon, title, text, action }: { icon?: ReactNode; title: 
 
 export function PageHeader({ title, sub, action }: { title: string; sub?: ReactNode; action?: ReactNode }) {
   return (
+    // iOS „Large Title“: 34 pt fett (typography.md › Specifications); Untertitel darunter als Subhead statt Versal-Zeile darüber
     <header className="mb-5 flex flex-wrap items-end justify-between gap-3 pt-2">
       <div className="min-w-0">
-        {sub && <div className="label mb-1">{sub}</div>}
-        <h1 className="text-[28px] font-semibold leading-tight sm:text-[32px]">{title}</h1>
+        <h1 className="text-[calc(34px*var(--dt))] font-bold leading-[1.1] tracking-[-0.02em]">{title}</h1>
+        {sub && <div className="mt-0.5 text-[calc(15px*var(--dt))] text-muted">{sub}</div>}
       </div>
       {action}
     </header>
@@ -481,7 +484,7 @@ export function Confirm({
         </div>
       }
     >
-      {text && <p className="text-sm text-muted">{text}</p>}
+      {text && <p className="text-[calc(14px*var(--dt))] text-muted">{text}</p>}
     </Sheet>
   );
 }
@@ -492,9 +495,9 @@ export function Toast({ message, action, onAction }: { message: string | null; a
   if (action)
     return createPortal(
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] z-[95] flex justify-center px-4 lg:bottom-6" data-testid="undo-toast">
-        <div className="pointer-events-auto flex animate-toast-up items-center gap-3 rounded-full border border-line/10 bg-raised py-1.5 pl-4 pr-1.5 text-sm shadow-[0_12px_40px_rgba(0,0,0,0.55)]">
+        <div className="pointer-events-auto flex animate-toast-up items-center gap-3 rounded-full border border-line/10 bg-raised py-1.5 pl-4 pr-1.5 text-[calc(14px*var(--dt))] shadow-[0_12px_40px_rgba(0,0,0,0.55)]">
           <span className="min-w-0 truncate">{message}</span>
-          <button onClick={onAction} className="shrink-0 rounded-full bg-fg px-3.5 py-1.5 text-[13px] font-semibold text-bg active:scale-95">
+          <button onClick={onAction} className="shrink-0 rounded-full bg-fg px-3.5 py-1.5 text-[calc(13px*var(--dt))] font-semibold text-bg active:scale-95">
             {action.label}
           </button>
         </div>
@@ -503,7 +506,7 @@ export function Toast({ message, action, onAction }: { message: string | null; a
     );
   return createPortal(
     <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+12px)] z-[95] flex justify-center px-4">
-      <div className="animate-fade-up rounded-full border border-line/10 bg-raised px-4 py-2 text-sm shadow-xl">{message}</div>
+      <div className="animate-fade-up rounded-full border border-line/10 bg-raised px-4 py-2 text-[calc(14px*var(--dt))] shadow-xl">{message}</div>
     </div>,
     document.body,
   );
@@ -531,7 +534,7 @@ export function GlowProgress({
   const labelBase = cn(
     // volle Balkenbreite, Text rechts – so beziehen sich die %-Werte des Clip-Pfads auf den ganzen Balken
     'tnum pointer-events-none absolute inset-0 flex items-center justify-end whitespace-nowrap pr-4 font-medium',
-    height < 36 ? 'text-[12.5px]' : 'text-[14.5px]',
+    height < 36 ? 'text-[calc(12.5px*var(--dt))]' : 'text-[calc(14.5px*var(--dt))]',
   );
   return (
     <div

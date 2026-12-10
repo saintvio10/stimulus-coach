@@ -65,8 +65,8 @@ export function WeekCard({ plan }: { plan: Plan }) {
   return (
     <section className="card flex flex-col gap-3 p-4" data-testid="week-card">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-[17px] font-semibold tracking-tight">Diese Woche</h2>
-        <span className="tnum text-[12px] text-muted">
+        <h2 className="text-[calc(17px*var(--dt))] font-semibold tracking-tight">Diese Woche</h2>
+        <span className="tnum text-[calc(12px*var(--dt))] text-muted">
           {streak.thisWeek}/{streak.goal} Einheiten{hasDone && streak.weeks ? ` · 🔥 ${streak.weeks} Wo.` : ''}
         </span>
       </div>
@@ -77,10 +77,10 @@ export function WeekCard({ plan }: { plan: Plan }) {
             role="tab"
             aria-selected={cur === t.id}
             onClick={() => setTab(t.id)}
-            className={cn('flex h-8 flex-1 items-center justify-center gap-1 rounded-full text-[12.5px] font-medium transition', cur === t.id ? 'bg-fg text-bg' : 'text-muted')}
+            className={cn('flex h-8 flex-1 items-center justify-center gap-1 rounded-full text-[calc(12.5px*var(--dt))] font-medium transition', cur === t.id ? 'bg-fg text-bg' : 'text-muted')}
           >
             {t.label}
-            {t.badge && <span className={cn('tnum text-[10.5px]', cur === t.id ? 'text-bg/70' : 'text-muted/80')}>{t.badge}</span>}
+            {t.badge && <span className={cn('tnum text-[calc(11px*var(--dt))]', cur === t.id ? 'text-bg/80' : 'text-muted')}>{t.badge}</span>}
           </button>
         ))}
       </div>
@@ -97,8 +97,8 @@ function LinkRow({ icon, title, text, onClick, testid, open }: { icon: ReactNode
     <button onClick={onClick} className="flex w-full items-center gap-3 rounded-2xl bg-raised px-3.5 py-3 text-left active:scale-[0.99]" data-testid={testid}>
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-bg text-muted">{icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13.5px] font-semibold">{title}</span>
-        <span className="block truncate text-[12px] text-muted">{text}</span>
+        <span className="block text-[calc(13.5px*var(--dt))] font-semibold">{title}</span>
+        <span className="block truncate text-[calc(12px*var(--dt))] text-muted">{text}</span>
       </span>
       {open == null ? <ChevronRight size={16} className="shrink-0 text-muted" /> : <ChevronDown size={16} className={cn('shrink-0 text-muted transition', open && 'rotate-180')} />}
     </button>
@@ -147,8 +147,8 @@ export function MoreOverview() {
     <section className="flex flex-col gap-2" data-testid="more-overview">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-center justify-between rounded-2xl px-1 py-1 text-left">
         <span>
-          <span className="block text-[17px] font-semibold tracking-tight">Mehr</span>
-          {!open && <span className="block text-[12px] text-muted">Erholung, Aufbau, Kennzahlen, Rekorde, Gewicht, Schnellstart</span>}
+          <span className="block text-[calc(17px*var(--dt))] font-semibold tracking-tight">Mehr</span>
+          {!open && <span className="block text-[calc(12px*var(--dt))] text-muted">Erholung, Aufbau, Kennzahlen, Rekorde, Gewicht, Schnellstart</span>}
         </span>
         <ChevronDown size={18} className={cn('shrink-0 text-muted transition', open && 'rotate-180')} />
       </button>
@@ -194,7 +194,7 @@ export function MoreOverview() {
           <WeightCard />
           <QuickStart />
           <WrappedCard placement="bottom" />
-          <p className="flex items-center gap-1.5 px-1 text-[11px] text-muted">
+          <p className="flex items-center gap-1.5 px-1 text-[calc(11px*var(--dt))] text-muted">
             <Activity size={12} /> Details zu Erholung und Volumen stehen in der Muskelanalyse, Kennzahlen und Rekorde unter Statistiken bzw. Fortschritt.
           </p>
         </div>
@@ -231,7 +231,7 @@ function PrRow({ exerciseId, name, weight, reps, value }: { exerciseId: string; 
   }, [open, sessions, exerciseId]);
   return (
     <li className="py-1" data-testid="pr-row">
-      <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-3 py-1 text-left text-[13px]" aria-expanded={open}>
+      <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-3 py-1 text-left text-[calc(13px*var(--dt))]" aria-expanded={open}>
         <span className="min-w-0 truncate">{name}</span>
         <span className="tnum flex shrink-0 items-center gap-1.5 text-muted">
           <span className="gold-text font-semibold">{fmtNum(weight)} kg × {reps}</span> · {fmtNum(value, 0)} kg Kraft
@@ -242,7 +242,7 @@ function PrRow({ exerciseId, name, weight, reps, value }: { exerciseId: string; 
         (points.length >= 2 ? (
           <ScrubChart className="mb-2 mt-1" height={80} tone="green" unit=" kg" valueLabel="Kraft" points={points} />
         ) : (
-          <p className="mb-2 text-[12px] text-muted">Noch zu wenig Einheiten für einen Verlauf.</p>
+          <p className="mb-2 text-[calc(12px*var(--dt))] text-muted">Noch zu wenig Einheiten für einen Verlauf.</p>
         ))}
     </li>
   );

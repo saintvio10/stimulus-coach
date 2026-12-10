@@ -42,8 +42,8 @@ export function StreakCard({ bare }: { bare?: boolean } = {}) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="label">Wochen-Serie</div>
-          <div className="tnum text-[20px] font-semibold leading-tight">{wk(i.weeks)}</div>
-          <div className={cn('text-[12.5px] leading-snug', st.tone === 'green' ? 'text-rec-green' : 'text-muted')}>{st.text}</div>
+          <div className="tnum text-[calc(20px*var(--dt))] font-semibold leading-tight">{wk(i.weeks)}</div>
+          <div className={cn('text-[calc(12.5px*var(--dt))] leading-snug', st.tone === 'green' ? 'text-rec-green' : 'text-muted')}>{st.text}</div>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           <div className="flex gap-0.5" aria-label={`${i.jokers} Joker`}>
@@ -51,7 +51,7 @@ export function StreakCard({ bare }: { bare?: boolean } = {}) {
               <ShieldCheck key={k} size={18} className={k < i.jokers ? 'text-accent' : 'text-fg/15'} />
             ))}
           </div>
-          <span className="text-[10.5px] font-semibold uppercase tracking-wider text-muted">{i.jokers === 1 ? '1 Joker' : `${i.jokers} Joker`}</span>
+          <span className="text-[calc(11px*var(--dt))] font-semibold uppercase tracking-wider text-muted">{i.jokers === 1 ? '1 Joker' : `${i.jokers} Joker`}</span>
         </div>
       </div>
       <div className="flex items-center gap-2">
@@ -60,14 +60,14 @@ export function StreakCard({ bare }: { bare?: boolean } = {}) {
             <span key={k} className={cn('h-2 flex-1 rounded-full', k < i.thisWeek ? 'bg-rec-green shadow-[0_0_8px_rgb(var(--rec-green)/0.5)]' : 'bg-fg/10')} />
           ))}
         </div>
-        <span className="tnum text-[12px] text-muted">
+        <span className="tnum text-[calc(12px*var(--dt))] text-muted">
           {i.thisWeek}/{i.goal} diese Woche
         </span>
         <ChevronDown size={15} className={cn('shrink-0 text-muted transition', open && 'rotate-180')} />
       </div>
-      {savedLastWeek && <div className="rounded-xl bg-accent/10 px-3 py-2 text-[12.5px] text-accent">🛡 Ein Joker hat letzte Woche deine Serie gerettet.</div>}
+      {savedLastWeek && <div className="rounded-xl bg-accent/10 px-3 py-2 text-[calc(12.5px*var(--dt))] text-accent">🛡 Ein Joker hat letzte Woche deine Serie gerettet.</div>}
       {open && (
-        <div className="flex flex-col gap-1.5 border-t border-line/[0.06] pt-3 text-[12.5px] leading-relaxed text-muted">
+        <div className="flex flex-col gap-1.5 border-t border-line/[0.06] pt-3 text-[calc(12.5px*var(--dt))] leading-relaxed text-muted">
           <p>
             Schaffst du dein Wochenziel ({i.goal}× pro Woche), wächst die Serie um eine Woche. Trainierst du weniger, hält sie – jedes Training zählt. Fällt eine
             Woche ganz aus, rettet ein <b className="text-fg">Joker</b> die Serie, statt sie auf null fallen zu lassen.

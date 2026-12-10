@@ -31,7 +31,7 @@ export function StackGenerator({ onGenerate, initial }: { onGenerate: (list: num
   const list = stackWeights(num(min), num(step), num(max), add);
   return (
     <div className="flex flex-col gap-3 rounded-2xl bg-raised p-3">
-      <div className="text-[13px] font-semibold">Gewichtsblock am Gerät</div>
+      <div className="text-[calc(13px*var(--dt))] font-semibold">Gewichtsblock am Gerät</div>
       <div className="grid grid-cols-3 gap-2">
         <Field label="Leichtestes (kg)">
           <Input id="st-min" inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value)} />
@@ -44,7 +44,7 @@ export function StackGenerator({ onGenerate, initial }: { onGenerate: (list: num
         </Field>
       </div>
       <div>
-        <div className="mb-1.5 text-[12px] text-muted">Zusatzgewicht zum Aufstecken (für Zwischenstufen)</div>
+        <div className="mb-1.5 text-[calc(12px*var(--dt))] text-muted">Zusatzgewicht zum Aufstecken (für Zwischenstufen)</div>
         <div className="flex flex-wrap gap-1.5">
           {[0, 1.25, 2.5].map((a) => (
             <Chip key={a} active={add === a} onClick={() => setAdd(a)} className="h-8">
@@ -53,7 +53,7 @@ export function StackGenerator({ onGenerate, initial }: { onGenerate: (list: num
           ))}
         </div>
       </div>
-      <div className="tnum text-[12px] text-muted">{list.length ? `${list.length} Stufen: ${preview(list)} kg` : 'Bitte gültige Werte eingeben.'}</div>
+      <div className="tnum text-[calc(12px*var(--dt))] text-muted">{list.length ? `${list.length} Stufen: ${preview(list)} kg` : 'Bitte gültige Werte eingeben.'}</div>
       <Button size="sm" variant="secondary" disabled={!list.length} onClick={() => onGenerate(list)}>
         Diese Stufen übernehmen
       </Button>
@@ -77,10 +77,10 @@ export function WeightStepsSheet({ ex, open, onClose }: { ex: Exercise; open: bo
   return (
     <Sheet open={open} onClose={onClose} title={`Gewichtsstufen: ${ex.name}`}>
       <div className="flex flex-col gap-3">
-        <p className="text-[13px] text-muted">
+        <p className="text-[calc(13px*var(--dt))] text-muted">
           Trage ein, welche Gewichte du an diesem Gerät wirklich einstellen kannst. Empfehlungen, Steigerungen und „eine Stufe leichter“ nutzen dann genau diese Stufen.
         </p>
-        <div className="tnum rounded-xl bg-raised px-3 py-2 text-[12.5px]">
+        <div className="tnum rounded-xl bg-raised px-3 py-2 text-[calc(12.5px*var(--dt))]">
           Aktuell: {cur.list ? `${cur.list.length} eigene Stufen (${preview(cur.list)} kg)` : `Standard-Schritt ${fmtNum(cur.step)} kg`}
         </div>
         <StackGenerator initial={ex.weights} onGenerate={(l) => save(l)} />

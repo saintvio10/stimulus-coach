@@ -66,7 +66,7 @@ export function MuscleQuick({ muscle, onClose }: { muscle: MuscleId | null; onCl
             <Play size={16} fill="currentColor" /> {active ? `${picks[0].name} ins Training einfügen` : 'Jetzt trainieren'}
           </Button>
         ) : (
-          <p className="text-center text-[12.5px] text-muted">Keine passende Übung verfügbar (gesperrt, pausiert oder Beschwerden).</p>
+          <p className="text-center text-[calc(12.5px*var(--dt))] text-muted">Keine passende Übung verfügbar (gesperrt, pausiert oder Beschwerden).</p>
         )
       }
     >
@@ -74,12 +74,12 @@ export function MuscleQuick({ muscle, onClose }: { muscle: MuscleId | null; onCl
         <div className="flex items-center gap-3 rounded-2xl bg-raised px-3.5 py-3">
           <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: st.color === 'gray' ? 'rgb(var(--line) / 0.3)' : RECOVERY_COLORS[st.color] }} />
           <div className="min-w-0 flex-1">
-            <div className="text-[14px] font-semibold">{rec.label}</div>
-            <div className="text-[12px] text-muted">{rec.advice}</div>
+            <div className="text-[calc(14px*var(--dt))] font-semibold">{rec.label}</div>
+            <div className="text-[calc(12px*var(--dt))] text-muted">{rec.advice}</div>
           </div>
         </div>
         <div className="rounded-2xl bg-raised px-3.5 py-3">
-          <div className="flex items-baseline justify-between text-[13px]">
+          <div className="flex items-baseline justify-between text-[calc(13px*var(--dt))]">
             <span className="text-muted">Sätze letzte 7 Tage</span>
             <span className="tnum">
               <b className={cn(pct >= 0.95 && 'text-rec-green')}>{fmtNum(st.vol7)}</b>
@@ -89,11 +89,11 @@ export function MuscleQuick({ muscle, onClose }: { muscle: MuscleId | null; onCl
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-bg">
             <div className={cn('h-full rounded-full', pct >= 0.95 ? 'bg-rec-green' : 'bg-accent')} style={{ width: `${pct * 100}%` }} />
           </div>
-          <div className="tnum mt-1.5 text-[11.5px] text-muted">
+          <div className="tnum mt-1.5 text-[calc(11.5px*var(--dt))] text-muted">
             {fmtNum(st.direct7)} direkt + {fmtNum(st.indirect7)} indirekt (halb gezählt)
           </div>
         </div>
-        <div className="flex items-center gap-3 rounded-2xl bg-raised px-3.5 py-3 text-[13px]">
+        <div className="flex items-center gap-3 rounded-2xl bg-raised px-3.5 py-3 text-[calc(13px*var(--dt))]">
           <Dumbbell size={16} className="shrink-0 text-muted" />
           {last ? (
             <span className="min-w-0">
@@ -109,7 +109,7 @@ export function MuscleQuick({ muscle, onClose }: { muscle: MuscleId | null; onCl
           )}
         </div>
         {picks.length > 0 && (
-          <p className="text-[12px] text-muted">
+          <p className="text-[calc(12px*var(--dt))] text-muted">
             {active ? 'Wird ans Ende deines laufenden Trainings gehängt' : `Kurztraining: ${picks.map((p) => p.name).join(' + ')}`}
             {tired ? ' – Achtung: laut Schätzung noch nicht ganz erholt.' : '.'}
           </p>

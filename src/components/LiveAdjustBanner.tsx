@@ -33,26 +33,26 @@ export function LiveAdjustBanner({ sessionId, se, ex, dark, compact, onApplied }
       role="status"
     >
       <div className="flex items-start gap-2.5">
-        <span className={cn('mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full', down ? 'bg-rec-orange text-black' : 'bg-accent text-white')}>
+        <span className={cn('mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full', down ? 'bg-rec-orange text-black' : 'bg-accent text-on-accent')}>
           {down ? <ArrowDown size={14} strokeWidth={3} /> : <ArrowUp size={14} strokeWidth={3} />}
         </span>
         <div className="min-w-0">
-          <div className="text-[14px] font-semibold leading-snug">{adj.title}</div>
-          {!compact && <div className={cn('mt-0.5 text-[12.5px] leading-snug', dark ? 'text-fg/60' : 'text-muted')}>{adj.reason}</div>}
+          <div className="text-[calc(14px*var(--dt))] font-semibold leading-snug">{adj.title}</div>
+          {!compact && <div className={cn('mt-0.5 text-[calc(12.5px*var(--dt))] leading-snug', dark ? 'text-fg/60' : 'text-muted')}>{adj.reason}</div>}
         </div>
       </div>
       <div className="flex flex-wrap gap-2 pl-8">
         {adj.to !== adj.from && (
-          <button onClick={apply} className={cn('h-9 rounded-full px-4 text-[13px] font-semibold', down ? 'bg-rec-orange text-black' : 'bg-accent text-white')}>
+          <button onClick={apply} className={cn('h-9 rounded-full px-4 text-[calc(13px*var(--dt))] font-semibold', down ? 'bg-rec-orange text-black' : 'bg-accent text-on-accent')}>
             {fmtNum(adj.to)} kg übernehmen
           </button>
         )}
         {adj.endOption && (
-          <button onClick={endHere} className={cn('h-9 rounded-full px-4 text-[13px] font-semibold', dark ? 'bg-fg/10 text-fg' : 'bg-fg/[0.08]')}>
+          <button onClick={endHere} className={cn('h-9 rounded-full px-4 text-[calc(13px*var(--dt))] font-semibold', dark ? 'bg-fg/10 text-fg' : 'bg-fg/[0.08]')}>
             Übung beenden
           </button>
         )}
-        <button onClick={dismiss} className={cn('h-9 rounded-full px-3 text-[13px] font-medium', dark ? 'text-fg/60' : 'text-muted')}>
+        <button onClick={dismiss} className={cn('h-9 rounded-full px-3 text-[calc(13px*var(--dt))] font-medium', dark ? 'text-fg/60' : 'text-muted')}>
           Bei {fmtNum(adj.from)} kg bleiben
         </button>
       </div>

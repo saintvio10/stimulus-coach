@@ -33,12 +33,12 @@ export function SetPopup() {
         role="status"
       >
         <div className="flex items-start gap-3 px-4 py-3">
-          <span className={cn('mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-[15px] font-bold text-black', st.dot)}>{beat ? '💪' : st.icon}</span>
+          <span className={cn('mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-[calc(15px*var(--dt))] font-bold text-black', st.dot)}>{beat ? '💪' : st.icon}</span>
           <div className="min-w-0">
-            <div className={cn('text-[15px] font-bold leading-snug', st.title)}>{data.title}</div>
-            <div className="tnum mt-0.5 text-[13px] text-fg/80">{data.line}</div>
-            {data.hint && <div className="mt-0.5 text-[12px] text-fg/50">{data.hint}</div>}
-            <div className="mt-0.5 truncate text-[11px] text-fg/35">
+            <div className={cn('text-[calc(15px*var(--dt))] font-bold leading-snug', st.title)}>{data.title}</div>
+            <div className="tnum mt-0.5 text-[calc(13px*var(--dt))] text-fg/80">{data.line}</div>
+            {data.hint && <div className="mt-0.5 text-[calc(12px*var(--dt))] text-fg/65">{data.hint}</div>}
+            <div className="mt-0.5 truncate text-[calc(11px*var(--dt))] text-fg/60">
               {data.exercise} · Satz {data.set}
             </div>
           </div>

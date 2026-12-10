@@ -53,11 +53,11 @@ function WorkoutRow({ s, onOpen }: { s: Session; onOpen: () => void }) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="truncate text-[15px] font-semibold">{s.title.split(' (')[0]}</span>
+          <span className="truncate text-[calc(15px*var(--dt))] font-semibold">{s.title.split(' (')[0]}</span>
           {sum.prs > 0 && <Trophy size={14} className="shrink-0 text-gold" aria-label={`${sum.prs} Rekorde`} />}
         </div>
-        <div className="tnum truncate text-[12px] text-muted">{whenText(s.date, sum.start, sum.end)}</div>
-        <div className="tnum mt-0.5 truncate text-[12.5px] text-fg/80">
+        <div className="tnum truncate text-[calc(12px*var(--dt))] text-muted">{whenText(s.date, sum.start, sum.end)}</div>
+        <div className="tnum mt-0.5 truncate text-[calc(12.5px*var(--dt))] text-fg/80">
           {fmtMin(sum.minutes)} · {sum.sets} Sätze · ~{estimateKcal(sum.minutes, kg)} kcal
         </div>
       </div>
@@ -88,8 +88,8 @@ export function RecentWorkouts() {
   return (
     <section>
       <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-[19px] font-semibold tracking-tight">Letzte Trainings</h2>
-        <button onClick={() => setAll(true)} className="flex items-center gap-0.5 text-[13.5px] font-semibold text-rec-green">
+        <h2 className="text-[calc(19px*var(--dt))] font-semibold tracking-tight">Letzte Trainings</h2>
+        <button onClick={() => setAll(true)} className="flex items-center gap-0.5 text-[calc(13.5px*var(--dt))] font-semibold text-rec-green">
           Alle ansehen <ChevronRight size={15} />
         </button>
       </div>
@@ -117,7 +117,7 @@ export function RecentWorkouts() {
               ))}
             </div>
           ))}
-          <p className="px-1 text-[11px] text-muted">kcal = grobe Schätzung (MET 5 × Körpergewicht × Dauer), keine Messung.</p>
+          <p className="px-1 text-[calc(11px*var(--dt))] text-muted">kcal = grobe Schätzung (MET 5 × Körpergewicht × Dauer), keine Messung.</p>
         </div>
       </Sheet>
       {open && createPortal(<SessionComplete session={open} review onClose={() => setOpen(null)} />, document.body)}

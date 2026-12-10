@@ -4,6 +4,10 @@
 
 /* Layout: mobile-first Karten-Stapel; Desktop mit Seitenleiste. Dunkel (Standard) oder Hell – über data-theme am <html>.
    .theme-dark erzwingt das dunkle Thema für immersive Vollbild-Ansichten (Fokus, Abschluss, Rückblick). */
+:root {
+  /* Dynamic Type: Faktor aus der iOS-Textgröße (Einstellungen → Anzeige → Textgröße), gesetzt in main.tsx; 1 = Standard */
+  --dt: 1;
+}
 :root,
 .theme-dark {
   --bg: 0 0 0;
@@ -13,6 +17,8 @@
   --fg: 237 237 240;
   --muted: 142 142 154;
   --accent: 154 168 255;
+  /* Text/Symbole auf Akzentfläche: dunkel auf hellem Lavendel (≈ 9:1 statt 2,2:1 mit Weiß) */
+  --on-accent: 11 11 13;
   --rec-gray: 66 66 74;
   --rec-green: 61 220 151;
   --rec-yellow: 245 213 71;
@@ -39,14 +45,15 @@
   --fg: 20 20 24;
   --muted: 104 104 116;
   --accent: 79 91 230;
+  --on-accent: 255 255 255;
   --rec-gray: 168 168 178;
-  --rec-green: 18 160 96;
-  --rec-yellow: 200 150 0;
-  --rec-orange: 230 110 15;
-  --rec-red: 222 48 48;
-  --gold: 176 128 20;
+  --rec-green: 10 122 71; /* 5,4:1 auf Weiß */
+  --rec-yellow: 138 101 0; /* 5,3:1 */
+  --rec-orange: 168 77 8; /* 5,6:1 */
+  --rec-red: 198 40 40; /* 5,6:1 */
+  --gold: 127 93 0; /* 6,1:1 */
   --hl: 238 88 36;
-  --rest: 104 86 220;
+  --rest: 104 86 220; /* 5,3:1 */
   --rest-strong: 124 106 236;
   --rest-bg: 236 232 255;
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.04);
@@ -61,20 +68,22 @@ html, body, #root { min-height: 100%; }
 body {
   background: rgb(var(--bg));
   color: rgb(var(--fg));
-  font-family: 'Geist Variable', Inter, system-ui, -apple-system, sans-serif;
+  /* Systemschrift (SF Pro auf iPhone) – Apple: auf dem Web den System-Font-Stack nutzen (typography.md › Using system fonts) */
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
-  font-feature-settings: 'ss01', 'cv11';
   overscroll-behavior-y: none;
+  font-optical-sizing: auto;
+  line-height: 1.45;
 }
 .tnum { font-variant-numeric: tabular-nums; }
-h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
-.label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(var(--muted)); font-weight: 500; }
+h1, h2, h3 { text-wrap: balance; letter-spacing: -0.01em; }
+.label { font-size: calc(11px * var(--dt)); letter-spacing: 0.08em; text-transform: uppercase; color: rgb(var(--muted)); font-weight: 500; }
 .hairline { border-color: rgb(var(--line) / 0.07); }
 .card { background: rgb(var(--surface)); border: 1px solid rgb(var(--line) / 0.06); border-radius: 1.25rem; box-shadow: var(--card-shadow); }
 .scroll-x { overflow-x: auto; scrollbar-width: none; }
 .scroll-x::-webkit-scrollbar { display: none; }
-input, select, textarea { font-size: 16px; } /* verhindert iOS-Zoom */
+input, select, textarea { font-size: max(16px, calc(16px * var(--dt))); } /* verhindert iOS-Zoom, wächst mit der Textgröße */
 input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 input[type=number] { -moz-appearance: textfield; }
 :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 8px; }
@@ -83,7 +92,12 @@ input[type=number] { -moz-appearance: textfield; }
 .safe-t { padding-top: env(safe-area-inset-top, 0px); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  /* Bewegung reduzieren heißt nicht „keine Rückmeldung“: Fenster und Hinweise blenden kurz über, statt zu gleiten */
+  .animate-sheet-up, .animate-fade-up, .animate-toast-up, .animate-pop, .animate-slide-in-r, .animate-slide-in-l {
+    animation: rm-fade 160ms ease-out both !important;
+  }
 }
+@keyframes rm-fade { from { opacity: 0; } }
 
 /* Gewichts-Schieberegler */
 .weight-range { -webkit-appearance: none; appearance: none; height: 36px; background: transparent; touch-action: pan-x; }
@@ -213,3 +227,45 @@ input[type=number] { -moz-appearance: textfield; }
 }
 .animate-set-out { animation: set-out 0.36s cubic-bezier(0.4, 0, 0.2, 1) both; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .animate-set-out { animation: none; } }
+
+/* Tippfläche mindestens 44 × 44 pt (accessibility.md › Mobility, buttons.md › Best practices) – auch wenn ein Bedienelement
+   kleiner aussieht. Die unsichtbare Fläche liegt um das Element herum; dicht gepackte Elemente (Seitenpunkte) tragen .no-hit. */
+:where(button, [role='button'], [role='tab'], [role='radio'], [role='switch'], a[href], summary):where(:not(.no-hit)) {
+  position: relative;
+}
+:where(button, [role='button'], [role='tab'], [role='radio'], [role='switch'], a[href], summary):where(:not(.no-hit))::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((100% - 44px) / 2)) min(0px, calc((100% - 44px) / 2));
+}
+
+/* Druck-Feedback sofort beim Berühren, nicht erst beim Loslassen (Apple „Fluid Interfaces“ › Response).
+   Eigene `scale`-Eigenschaft, damit Positions-Transforms der Elemente unberührt bleiben. Elemente mit eigenem active:-Stil,
+   deaktivierte Knöpfe und Wisch-Zeilen (dort bewegt sich die Zeile selbst) sind ausgenommen. */
+:where(button, [role='button'], a[href]):where(:not(:disabled, .no-press, [class*='active:'], [data-noswipe] *, [data-swipe-complete] *)) {
+  transition: scale 220ms cubic-bezier(.2, .8, .2, 1);
+}
+:where(button, [role='button'], a[href]):where(:not(:disabled, .no-press, [class*='active:'], [data-noswipe] *, [data-swipe-complete] *)):active {
+  scale: 0.97;
+  transition-duration: 90ms;
+}
+
+/* Transparenz reduzieren (iOS: Bedienungshilfen › Anzeige & Textgröße): Glasflächen werden massiv, Abdunklungen bleiben */
+@media (prefers-reduced-transparency: reduce) {
+  [class*='backdrop-blur'] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  [class*='backdrop-blur'][class*='bg-bg/'] { background-color: rgb(var(--bg)) !important; }
+  [class*='backdrop-blur'][class*='bg-surface/'] { background-color: rgb(var(--surface)) !important; }
+}
+
+/* Kontrast erhöhen: kräftigere Nebentexte und sichtbare Kanten */
+@media (prefers-contrast: more) {
+  :root, .theme-dark { --muted: 182 182 194; }
+  :root[data-theme='light'] { --muted: 70 70 80; }
+  .card { border-color: rgb(var(--line) / 0.24); }
+  .hairline { border-color: rgb(var(--line) / 0.22); }
+}
+
+/* Thema wechseln: Farben blenden ~0,3 s über (Apple: abrupte Helligkeitssprünge vermeiden) */
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color .3s ease, color .3s ease, border-color .3s ease, fill .3s ease, stroke .3s ease !important;
+}

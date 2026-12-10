@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { gestureLock, haptic } from '../lib/gestures';
+import { liveTranslate, project, spring, springTransition, Velocity } from '../lib/spring';
 
 /**
  * Satz per Wischen nach rechts abhaken: Unter der Zeile erscheint ein grüner Haken, ab ~40 % Breite (oder schnellem
@@ -28,11 +29,16 @@ export function SwipeComplete({
 }) {
   const [dx, setDx] = useState(0);
   const [anim, setAnim] = useState(true);
+  const [curve, setCurve] = useState(() => spring({ response: 0.3 }));
   const root = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const vel = useRef(new Velocity());
   const st = useRef<{ x: number; y: number; t: number; lock: 'h' | 'v' | null; id: number; armed: boolean } | null>(null);
   const justSwiped = useRef(false);
   const width = () => root.current?.offsetWidth ?? 340;
-  const reset = () => {
+  const reset = (v = 0) => {
+    // zurück mit Feder, Fingergeschwindigkeit wird übernommen; Nachfedern nur nach Schwung
+    setCurve(spring({ damping: Math.abs(v) > 300 ? 0.8 : 1, response: 0.3, velocity: -v, distance: Math.max(1, dx) }));
     setAnim(true);
     setDx(0);
   };
@@ -45,7 +51,14 @@ export function SwipeComplete({
       style={{ touchAction: 'pan-y' }}
       onPointerDown={(e) => {
         if (disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
-        st.current = { x: e.clientX, y: e.clientY, t: performance.now(), lock: null, id: e.pointerId, armed: false };
+        // mitten im Zurückgleiten gegriffen → an der sichtbaren Position weiterziehen
+        const base = Math.max(0, liveTranslate(inner.current).x);
+        st.current = { x: e.clientX - base, y: e.clientY, t: performance.now(), lock: null, id: e.pointerId, armed: false };
+        vel.current.reset(e.clientX);
+        if (base > 0) {
+          setAnim(false);
+          setDx(base);
+        }
       }}
       onPointerMove={(e) => {
         const s = st.current;
@@ -71,6 +84,7 @@ export function SwipeComplete({
           }
         }
         if (s.lock !== 'h') return;
+        vel.current.push(e.clientX);
         const v = Math.max(0, mx);
         const armed = v > width() * 0.4;
         if (armed !== s.armed) {
@@ -83,10 +97,15 @@ export function SwipeComplete({
         const s = st.current;
         st.current = null;
         if (!s || s.lock !== 'h') return;
-        const fast = dx > 70 && (e.clientX - s.x) / Math.max(1, performance.now() - s.t) > 0.6;
+        const v = vel.current.get();
+        // Ziel über die projizierte Endposition wählen (Schwung zählt mit)
+        const fast = dx > 40 && v > 0 && dx + project(v) > width() * 0.5;
         justSwiped.current = true;
         setTimeout(() => (justSwiped.current = false), 80);
         if (s.armed || fast) {
+          if (!s.armed) haptic(6);
+          const sp = spring({ damping: 1, response: 0.28, velocity: Math.max(0, v), distance: Math.max(1, width() - dx) });
+          setCurve(sp);
           setAnim(true);
           setDx(width());
           setTimeout(() => {
@@ -94,8 +113,8 @@ export function SwipeComplete({
             setAnim(false);
             setDx(0);
             requestAnimationFrame(() => setAnim(true));
-          }, 180);
-        } else reset();
+          }, Math.min(sp.ms, 200));
+        } else reset(v);
       }}
       onPointerCancel={() => {
         st.current = null;
@@ -112,7 +131,7 @@ export function SwipeComplete({
       {dx > 0 && (
         <div
           className={cn(
-            'absolute inset-0 flex items-center gap-2 overflow-hidden rounded-2xl pl-4 text-[13px] font-semibold transition-colors',
+            'absolute inset-0 flex items-center gap-2 overflow-hidden rounded-2xl pl-4 text-[calc(13px*var(--dt))] font-semibold transition-colors',
             dx > width() * 0.4 ? 'bg-rec-green text-black' : 'bg-rec-green/25 text-rec-green',
           )}
           aria-hidden
@@ -123,7 +142,7 @@ export function SwipeComplete({
           {label}
         </div>
       )}
-      <div className={cn('relative', innerClassName, anim && 'transition-transform duration-200 ease-out')} style={{ transform: dx ? `translateX(${dx}px)` : undefined }}>
+      <div ref={inner} className={cn('relative', innerClassName)} style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: anim ? springTransition(['transform'], curve) : undefined }}>
         {children}
       </div>
     </div>

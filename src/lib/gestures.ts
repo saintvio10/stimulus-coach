@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from './store';
+import { liveTranslate, project, rubberband, spring, springTransition, Velocity } from './spring';
 
 /** Kurzes haptisches Signal (respektiert die Einstellung „Vibration“) */
 export function haptic(pattern: number | number[] = 8) {
@@ -290,14 +291,24 @@ export function usePullToClose<T extends HTMLElement>(onClose: () => void, opts:
     if (!el || disabled) return;
     let sx = 0,
       sy = 0,
-      t0 = 0,
       dy = 0,
+      base = 0,
       armed = false,
       decided = false,
       active = false,
-      past = false;
-    const reset = (anim: boolean) => {
-      el.style.transition = anim ? 'transform 240ms cubic-bezier(.2,.8,.2,1), border-radius 240ms' : '';
+      past = false,
+      settling = false;
+    const vel = new Velocity();
+    let settleTimer: ReturnType<typeof setTimeout> | undefined;
+    const reset = (anim: boolean, v = 0, from = 0) => {
+      if (anim) {
+        // zurück mit Feder; nur nach Schwung leicht nachfedern
+        const s = spring({ damping: Math.abs(v) > 300 ? 0.8 : 1, response: 0.3, velocity: -v, distance: from });
+        el.style.transition = springTransition(['transform', 'border-radius'], s);
+        settling = true;
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(() => (settling = false), s.ms);
+      } else el.style.transition = '';
       el.style.transform = '';
       el.style.borderRadius = '';
     };
@@ -308,12 +319,22 @@ export function usePullToClose<T extends HTMLElement>(onClose: () => void, opts:
       if (tg?.closest('[data-scrub],input,textarea,select,[data-no-pull]')) return;
       sx = e.touches[0].clientX;
       sy = e.touches[0].clientY;
-      t0 = Date.now();
       dy = 0;
+      base = 0;
       armed = true;
       decided = false;
       active = false;
       past = false;
+      vel.reset(sy);
+      // mitten im Zurückfedern gegriffen → an der sichtbaren Position weiterziehen
+      if (settling) {
+        base = Math.max(0, liveTranslate(el).y);
+        clearTimeout(settleTimer);
+        settling = false;
+        el.style.transition = 'none';
+        el.style.transform = `translateY(${base}px)`;
+        decided = active = base > 0;
+      }
     };
     const move = (e: TouchEvent) => {
       if (!armed) return;
@@ -323,11 +344,11 @@ export function usePullToClose<T extends HTMLElement>(onClose: () => void, opts:
         return;
       }
       const dx = e.touches[0].clientX - sx;
-      dy = e.touches[0].clientY - sy;
+      const rawY = e.touches[0].clientY - sy;
       if (!decided) {
-        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dx) < 8 && Math.abs(rawY) < 8) return;
         decided = true;
-        if (dy > 0 && dy > Math.abs(dx) * 1.3 && el.scrollTop <= 0) active = true;
+        if (rawY > 0 && rawY > Math.abs(dx) * 1.3 && el.scrollTop <= 0) active = true;
         else {
           armed = false;
           return;
@@ -335,9 +356,12 @@ export function usePullToClose<T extends HTMLElement>(onClose: () => void, opts:
       }
       if (!active) return;
       e.preventDefault();
+      vel.push(e.touches[0].clientY);
+      const raw = base + rawY;
+      dy = raw >= 0 ? raw : rubberband(raw, el.offsetHeight || 700);
       const d = Math.max(0, dy);
       el.style.transition = 'none';
-      el.style.transform = `translateY(${d}px)`;
+      el.style.transform = `translateY(${dy}px)`;
       el.style.borderRadius = `${Math.min(28, d / 4)}px ${Math.min(28, d / 4)}px 0 0`;
       const nowPast = d > threshold;
       if (nowPast !== past) {
@@ -351,18 +375,23 @@ export function usePullToClose<T extends HTMLElement>(onClose: () => void, opts:
         return;
       }
       armed = active = false;
-      const v = dy / Math.max(1, Date.now() - t0);
-      if (dy > threshold || (v > 0.65 && dy > 50)) {
-        el.style.transition = 'transform 220ms cubic-bezier(.4,0,1,1)';
+      const v = vel.get();
+      const h = el.offsetHeight || 700;
+      const projected = dy + project(v);
+      if (dy > threshold || (dy > 24 && v > 0 && projected > Math.min(h * 0.5, threshold * 2.2))) {
+        // raus mit der Fingergeschwindigkeit, ohne Naht
+        const s = spring({ damping: 1, response: 0.3, velocity: Math.max(0, v), distance: h - dy });
+        el.style.transition = springTransition(['transform'], s);
         el.style.transform = 'translateY(100%)';
-        setTimeout(() => cb.current(), 200);
-      } else reset(true);
+        setTimeout(() => cb.current(), Math.min(s.ms, 300));
+      } else reset(true, v, Math.max(1, dy));
     };
     el.addEventListener('touchstart', start, { passive: true });
     el.addEventListener('touchmove', move, { passive: false });
     el.addEventListener('touchend', end);
     el.addEventListener('touchcancel', end);
     return () => {
+      clearTimeout(settleTimer);
       el.removeEventListener('touchstart', start);
       el.removeEventListener('touchmove', move);
       el.removeEventListener('touchend', end);

@@ -15,15 +15,15 @@ export function SideBalance({ ex, sessions, compact }: { ex: Exercise; sessions:
   return (
     <div className={cn('flex flex-col gap-2', !compact && 'rounded-2xl bg-raised p-3.5')} data-testid="side-balance">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[13.5px] font-semibold">Links vs. rechts</span>
-        <span className={cn('text-[12px] font-semibold', TONE[a.verdict])} data-verdict={a.verdict}>
+        <span className="text-[calc(13.5px*var(--dt))] font-semibold">Links vs. rechts</span>
+        <span className={cn('text-[calc(12px*var(--dt))] font-semibold', TONE[a.verdict])} data-verdict={a.verdict}>
           {TITLE[a.verdict]}
           {a.weaker && a.verdict !== 'balanced' ? ` · ${a.weaker === 'L' ? 'links' : 'rechts'} schwächer` : ''}
         </span>
       </div>
       {rows.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <div className="grid grid-cols-[3.6rem_1fr_1fr_3rem] gap-2 text-[10.5px] font-medium uppercase tracking-wider text-muted">
+          <div className="grid grid-cols-[3.6rem_1fr_1fr_3rem] gap-2 text-[calc(11px*var(--dt))] font-medium uppercase tracking-wider text-muted">
             <span />
             <span>Links</span>
             <span>Rechts</span>
@@ -32,10 +32,10 @@ export function SideBalance({ ex, sessions, compact }: { ex: Exercise; sessions:
           {rows.map((p, i) => {
             const sameW = p.weights.every((w) => w === p.weights[0]);
             return (
-              <div key={p.date + i} className="grid grid-cols-[3.6rem_1fr_1fr_3rem] items-center gap-2 text-[12px]">
+              <div key={p.date + i} className="grid grid-cols-[3.6rem_1fr_1fr_3rem] items-center gap-2 text-[calc(12px*var(--dt))]">
                 <span className="text-muted">
                   {fmtShortDay(p.date)}
-                  <span className="tnum block text-[10.5px]">{sameW ? `${fmtNum(p.weights[0])} kg` : 'versch. kg'}</span>
+                  <span className="tnum block text-[calc(11px*var(--dt))]">{sameW ? `${fmtNum(p.weights[0])} kg` : 'versch. kg'}</span>
                 </span>
                 {(['L', 'R'] as const).map((side) => {
                   const reps = side === 'L' ? p.L : p.R;
@@ -52,15 +52,15 @@ export function SideBalance({ ex, sessions, compact }: { ex: Exercise; sessions:
                 })}
                 <span className={cn('tnum text-right font-semibold', Math.abs(p.diffPct) < 5 ? 'text-muted' : 'text-fg')}>
                   {p.diffPct === 0 ? '±0' : `${Math.round(Math.abs(p.diffPct))} %`}
-                  <span className="block text-[10px] font-normal text-muted">{p.diffPct > 0 ? 'L weniger' : p.diffPct < 0 ? 'R weniger' : ''}</span>
+                  <span className="block text-[calc(11px*var(--dt))] font-normal text-muted">{p.diffPct > 0 ? 'L weniger' : p.diffPct < 0 ? 'R weniger' : ''}</span>
                 </span>
               </div>
             );
           })}
         </div>
       )}
-      <p className="text-[11.5px] leading-snug text-muted">{a.text}</p>
-      {a.linkedSets > 0 && a.n > 0 && <p className="text-[10.5px] text-muted">{a.linkedSets} gemeinsam eingetragene Sätze (🔗) sind nicht berücksichtigt – sie wurden nicht je Seite gemessen.</p>}
+      <p className="text-[calc(11.5px*var(--dt))] leading-snug text-muted">{a.text}</p>
+      {a.linkedSets > 0 && a.n > 0 && <p className="text-[calc(11px*var(--dt))] text-muted">{a.linkedSets} gemeinsam eingetragene Sätze (🔗) sind nicht berücksichtigt – sie wurden nicht je Seite gemessen.</p>}
     </div>
   );
 }

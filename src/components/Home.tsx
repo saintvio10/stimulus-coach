@@ -52,18 +52,18 @@ export function HomeHeader() {
   return (
     <header className="flex items-center justify-between gap-3 pt-2">
       <div className="min-w-0">
-        <div className="truncate text-[20px] leading-tight">
+        <div className="truncate text-[calc(20px*var(--dt))] leading-tight">
           {greeting()}
           {s.profile.name ? <span className="font-semibold">, {s.profile.name}!</span> : '!'}
         </div>
-        <div className="truncate text-[13px] text-muted">
+        <div className="truncate text-[calc(13px*var(--dt))] text-muted">
           {WEEKDAYS_SHORT[d.getDay()]}, {d.getDate()}. {MONTHS[d.getMonth()]}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1 rounded-full border border-line/[0.08] bg-surface p-1">
         <button onClick={() => setCheckIn(true)} aria-label="Bereitschaft / Check-in" className="grid h-10 w-10 place-items-center rounded-full hover:bg-raised">
           <Ring value={(readiness ?? 0) / 100} size={34} stroke={3.5} color={RECOVERY_COLORS[rl.tone === 'gray' ? 'gray' : rl.tone]}>
-            <span className="tnum text-[10.5px] font-semibold">{readiness ?? '–'}</span>
+            <span className="tnum text-[calc(11px*var(--dt))] font-semibold">{readiness ?? '–'}</span>
           </Ring>
         </button>
         <AddMenu />
@@ -207,9 +207,11 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
         <button aria-label="Frühere Tage" onClick={() => turn(-1)} disabled={page <= -8} className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-raised disabled:opacity-30">
           <ChevronLeft size={17} />
         </button>
-        <button onClick={() => page !== 0 && turn(-page)} className={cn('min-w-0 flex-1 truncate text-left text-[12.5px] font-medium', page === 0 ? 'text-muted' : 'text-accent', drag && 'text-accent')}>
-          {drag ? 'Auf den neuen Tag ziehen und loslassen' : rangeLabel}
-          {!drag && page !== 0 && ' · zurück zu heute'}
+        <button onClick={() => page !== 0 && turn(-page)} className={cn('min-w-0 flex-1 text-left text-[calc(12.5px*var(--dt))] font-medium', page === 0 ? 'text-muted' : 'text-accent', drag && 'text-accent')}>
+          <span className="block truncate">
+            {drag ? 'Auf den neuen Tag ziehen und loslassen' : rangeLabel}
+            {!drag && page !== 0 && ' · zurück zu heute'}
+          </span>
         </button>
         <button aria-label="Spätere Tage" onClick={() => turn(1)} disabled={page >= 3} className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-raised disabled:opacity-30">
           <ChevronRight size={17} />
@@ -291,10 +293,11 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
                 drag && drag.over === d && drag.from !== d && (past ? 'ring-2 ring-rec-red/70' : 'z-10 -translate-y-1 scale-105 ring-2 ring-accent shadow-[0_0_18px_rgb(var(--accent)/0.6)]'),
               )}
             >
-              <span className={cn('text-[11px] font-medium', look === 'open' ? 'text-muted' : 'text-fg')}>{isToday ? 'Heute' : WEEKDAYS_SHORT[weekdayOf(d)]}</span>
+              {/* im schmalen Tageskreis höchstens 13 pt, damit „Heute“ auch bei großer Systemschrift hineinpasst */}
+              <span className={cn('text-[min(calc(11px*var(--dt)),13px)] font-medium', look === 'open' ? 'text-muted' : 'text-fg')}>{isToday ? 'Heute' : WEEKDAYS_SHORT[weekdayOf(d)]}</span>
               <span
                 className={cn(
-                  'tnum text-[17px] font-semibold leading-none',
+                  'tnum text-[calc(17px*var(--dt))] font-semibold leading-none',
                   look === 'no' ? 'text-rec-red/80' : look === 'open' ? 'text-muted' : look === 'rest' ? 'text-rest' : 'text-fg',
                 )}
               >
@@ -333,7 +336,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
                   <span
                     title={tid && tid in TEMPLATES ? TEMPLATES[tid].label : txt}
                     className={cn(
-                      'absolute -top-2 left-1/2 max-w-[calc(100%+10px)] -translate-x-1/2 truncate whitespace-nowrap rounded-full px-1.5 text-[9px] font-bold leading-[15px]',
+                      'absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-1 text-[calc(11px*var(--dt))] font-bold leading-[15px] tracking-[-0.02em]',
                       real ? 'bg-fg text-bg' : planned?.tentative ? 'bg-rec-yellow text-bg' : planned?.home ? 'bg-sky-400 text-bg' : 'bg-accent text-bg',
                     )}
                   >
@@ -347,9 +350,9 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
       </div>
       {menuDay && (
         <div className="mt-2 animate-fade-up rounded-2xl border border-line/10 bg-surface p-2" data-testid="day-menu">
-          <div className="mb-1.5 flex items-center justify-between px-1 text-[12.5px] font-semibold">
+          <div className="mb-1.5 flex items-center justify-between px-1 text-[calc(12.5px*var(--dt))] font-semibold">
             {relDayLabel(menuDay)}
-            <button onClick={() => setMenuDay(null)} className="text-[12px] font-medium text-muted" aria-label="Auswahl schließen">
+            <button onClick={() => setMenuDay(null)} className="text-[calc(12px*var(--dt))] font-medium text-muted" aria-label="Auswahl schließen">
               Schließen
             </button>
           </div>
@@ -370,7 +373,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
                   key={v}
                   onClick={() => setDayState(menuDay, v)}
                   aria-pressed={cur}
-                  className={cn('flex h-12 flex-col items-center justify-center gap-1 rounded-xl text-[11.5px] font-medium', cur ? 'bg-fg text-bg' : 'bg-raised text-fg/85')}
+                  className={cn('flex h-12 flex-col items-center justify-center gap-1 rounded-xl text-[calc(11.5px*var(--dt))] font-medium', cur ? 'bg-fg text-bg' : 'bg-raised text-fg/85')}
                 >
                   <span className={cn('h-2 w-2 rounded-full', dot)} />
                   {l}
@@ -380,7 +383,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
           </div>
         </div>
       )}
-      <div className="mt-2 flex items-center justify-between gap-x-2 whitespace-nowrap text-[10.5px] text-muted">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 whitespace-nowrap text-[calc(11px*var(--dt))] text-muted">
         <span className="flex items-center gap-1">
           <span className="h-2 w-2 rounded-full bg-rec-green shadow-[0_0_6px_2px_rgb(var(--rec-green)/0.6)]" /> Zeit
         </span>
@@ -459,10 +462,10 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
       <div className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full bg-accent/15 blur-3xl" />
       <div className="relative flex flex-1 flex-col gap-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="flex items-center gap-2 text-[15px] font-medium text-fg/80">
+          <span className="flex items-center gap-2 text-[calc(15px*var(--dt))] font-medium text-fg/80">
             {isToday ? 'Heute' : day < today ? `${day === addDays(today, -1) ? 'Gestern' : day === addDays(today, -2) ? 'Vorgestern' : WEEKDAYS_LONG[weekdayOf(day)]}, ${Number(day.slice(8))}.${Number(day.slice(5, 7))}.${day.slice(0, 4)}` : `${WEEKDAYS_LONG[weekdayOf(day)]}, ${Number(day.slice(8))}.`}
             {!isToday && (
-              <button onClick={() => onNext(today)} className="rounded-full bg-fg/10 px-2.5 py-1 text-[12px] font-semibold text-fg">
+              <button onClick={() => onNext(today)} className="rounded-full bg-fg/10 px-2.5 py-1 text-[calc(12px*var(--dt))] font-semibold text-fg">
                 ← Heute
               </button>
             )}
@@ -472,8 +475,8 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
 
         {active && isToday ? (
           <>
-            <h2 className="text-[26px] font-semibold leading-tight">{active.title}</h2>
-            <p className="text-[13px] text-muted">
+            <h2 className="text-[calc(26px*var(--dt))] font-semibold leading-tight">{active.title}</h2>
+            <p className="text-[calc(13px*var(--dt))] text-muted">
               {active.exercises.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0)} von {active.exercises.reduce((a, e) => a + (e.skipped ? e.sets.filter((x) => x.done).length : e.sets.length), 0)} Sätzen erledigt
             </p>
             <ActiveTimingBar session={active} />
@@ -497,15 +500,15 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                   >
                     <button onClick={() => setInfo(plannedFromSe(e))} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${ex.name}: Ausführung und Ziel ansehen`}>
                       <ExerciseIcon id={ex.id} pattern={ex.pattern} muscles={ex.muscles} size={40} />
-                      <span className={cn('min-w-0 flex-1 truncate text-[14px]', cur ? 'font-semibold' : fin ? 'text-rec-green line-through decoration-rec-green/60' : '')}>{ex.name}</span>
+                      <span className={cn('min-w-0 flex-1 truncate text-[calc(14px*var(--dt))]', cur ? 'font-semibold' : fin ? 'text-rec-green line-through decoration-rec-green/60' : '')}>{ex.name}</span>
                     </button>
                     {cur ? (
-                      <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase text-fg">
+                      <span className="flex shrink-0 items-center gap-1 text-[calc(11px*var(--dt))] font-bold uppercase text-fg">
                         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-fg shadow-[0_0_6px_rgb(var(--fg)/0.9)]" /> Jetzt
                         <span className="tnum ml-1 font-semibold normal-case text-fg/70">{d}/{e.sets.length}</span>
                       </span>
                     ) : (
-                      <span className={cn('tnum shrink-0 text-[12px]', fin ? 'text-rec-green' : 'text-muted')}>{fin ? '✓' : `${d}/${e.sets.length}`}</span>
+                      <span className={cn('tnum shrink-0 text-[calc(12px*var(--dt))]', fin ? 'text-rec-green' : 'text-muted')}>{fin ? '✓' : `${d}/${e.sets.length}`}</span>
                     )}
                   </li>
                 );
@@ -519,7 +522,7 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                 </span>
                 {active.backfill ? 'Nachtragen läuft' : 'Training läuft'}
               </span>
-              {active.backfill ? <span className="text-[13px] font-medium">{fmtDate(active.date)}</span> : <ElapsedClock since={active.startedAt} />}
+              {active.backfill ? <span className="text-[calc(13px*var(--dt))] font-medium">{fmtDate(active.date)}</span> : <ElapsedClock since={active.startedAt} />}
             </Button>
           </>
         ) : doneHere.length ? (
@@ -527,9 +530,9 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
         ) : planned && !planned.rest ? (
           <>
             <div>
-              <div className="text-[13px] text-muted">{planned.tentative ? 'Vielleicht – falls du Zeit hast' : isToday ? 'Deine Empfehlung' : 'Geplant'}</div>
-              <h2 className="mt-0.5 text-[28px] font-semibold leading-[1.1] tracking-tight">{planned.label}</h2>
-              {planned.focus && <div className="mt-1 text-[14px] font-medium text-accent">{isToday ? 'Heute' : 'Diesmal'} Schwerpunkt {planned.focus}</div>}
+              <div className="text-[calc(13px*var(--dt))] text-muted">{planned.tentative ? 'Vielleicht – falls du Zeit hast' : isToday ? 'Deine Empfehlung' : 'Geplant'}</div>
+              <h2 className="mt-0.5 text-[calc(28px*var(--dt))] font-semibold leading-[1.1] tracking-tight">{planned.label}</h2>
+              {planned.focus && <div className="mt-1 text-[calc(14px*var(--dt))] font-medium text-accent">{isToday ? 'Heute' : 'Diesmal'} Schwerpunkt {planned.focus}</div>}
             </div>
             {planned.home && <HomeDayFocus day={day} planned={planned} />}
             <DayDuration date={planned.date} plan={planned} />
@@ -547,29 +550,29 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                     <div className="flex w-full items-center gap-3 rounded-2xl px-1 py-1.5">
                     <button className="relative shrink-0 rounded-xl transition active:scale-95" onClick={() => setInfo(p)} aria-label={`${ex.name}: Erklärung und Ziel`}>
                       <ExerciseIcon id={ex.id} pattern={ex.pattern} muscles={ex.muscles} size={46} />
-                      <span className="tnum absolute -left-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-bg text-[10px] font-semibold text-muted ring-1 ring-line/10">{i + 1}</span>
+                      <span className="tnum absolute -left-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-bg text-[calc(11px*var(--dt))] font-semibold text-muted ring-1 ring-line/10">{i + 1}</span>
                     </button>
                     <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setInfo(p)} aria-label={`${ex.name}: Erklärung und Ziel öffnen`}>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 truncate text-[14px] font-medium">
+                      <div className="flex items-center gap-1.5 truncate text-[calc(14px*var(--dt))] font-medium">
                         {ex.name}
                         {p.superset && <Badge tone="accent">{p.superset}</Badge>}
                       </div>
-                      <div className="tnum text-[12px] text-muted">
+                      <div className="tnum text-[calc(12px*var(--dt))] text-muted">
                         {p.sets} × {p.repMin}–{p.repMax} · RIR {p.targetRir}
                         {p.recWeight != null && ` · ${fmtNum(p.recWeight)} kg`}
                         {p.advice.type === 'increase' && <span className="ml-1 text-rec-green">↑</span>}
                         {p.advice.type === 'deload' && <span className="ml-1 text-rec-orange">↓</span>}
                       </div>
                     </div>
-                    <span className="tnum shrink-0 text-[12px] text-muted" title="Geschätzte Dauer inkl. Pausen und Gerät einstellen">~{fmtMin(Math.max(1, Math.round(p.minutes)))}</span>
+                    <span className="tnum shrink-0 text-[calc(12px*var(--dt))] text-muted" title="Geschätzte Dauer inkl. Pausen und Gerät einstellen">~{fmtMin(Math.max(1, Math.round(p.minutes)))}</span>
                     </button>
                     <button onClick={() => setWhyOpen(whyOpen === p.exerciseId ? null : p.exerciseId)} aria-expanded={whyOpen === p.exerciseId} aria-label={`Warum ${ex.name}?`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full">
-                      <Info size={16} className={cn('transition', whyOpen === p.exerciseId ? 'text-accent' : 'text-muted/60')} />
+                      <Info size={16} className={cn('transition', whyOpen === p.exerciseId ? 'text-accent' : 'text-muted')} />
                     </button>
                     </div>
                     {whyOpen === p.exerciseId && (
-                      <div className="mb-1 ml-[58px] mr-1 animate-fade-up rounded-xl bg-fg/[0.06] px-3 py-2 text-[12.5px] leading-relaxed text-fg/85">
+                      <div className="mb-1 ml-[58px] mr-1 animate-fade-up rounded-xl bg-fg/[0.06] px-3 py-2 text-[calc(12.5px*var(--dt))] leading-relaxed text-fg/85">
                         <span className="font-semibold">Warum? </span>
                         {p.why}
                       </div>
@@ -578,7 +581,7 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                 );
               })}
             </ul>
-            <div className="flex gap-4 text-[13px] font-medium">
+            <div className="flex gap-4 text-[calc(13px*var(--dt))] font-medium">
               {planned.exercises.length > 4 && (
                 <button className="text-accent" onClick={() => setAll(!all)}>
                   {all ? 'Weniger anzeigen' : `Alle ${planned.exercises.length} Übungen`}
@@ -595,7 +598,7 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                   <SwipeToStart onComplete={() => start(planned)} />
                 </div>
               ) : (
-                <div className="flex-1 text-[12.5px] text-muted">Wird automatisch neu berechnet, wenn sich Training oder Verfügbarkeit ändern.</div>
+                <div className="flex-1 text-[calc(12.5px*var(--dt))] text-muted">Wird automatisch neu berechnet, wenn sich Training oder Verfügbarkeit ändern.</div>
               )}
             </div>
           </>
@@ -619,11 +622,11 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                 />
               )
             )}
-            <h2 className="flex items-center gap-2 text-[24px] font-semibold leading-tight">
+            <h2 className="flex items-center gap-2 text-[calc(24px*var(--dt))] font-semibold leading-tight">
               {(restHere || planned?.rest) && avail !== 'no' && <Moon size={22} className="text-rest drop-shadow-[0_0_8px_rgb(var(--rest-strong)/0.8)]" fill="currentColor" />}
               {day < today ? 'Kein Training an diesem Tag' : avail === 'no' ? 'Keine Zeit – kein Training' : planned?.home && planned.rest ? 'Ohne Gym – nichts geplant' : restHere || planned?.rest ? 'Ruhetag' : 'Kein Training geplant'}
             </h2>
-            <p className="text-[13px] text-muted">
+            <p className="text-[calc(13px*var(--dt))] text-muted">
               {day < today
                 ? 'Für diesen Tag ist kein Training gespeichert.'
                 : restHere && avail !== 'no'
@@ -692,7 +695,7 @@ function MuscleWeekRings({ session }: { session: PlannedSession }) {
   const C = 2 * Math.PI * R;
   return (
     <div>
-      <div className="mb-1.5 flex items-baseline justify-between text-[11.5px] text-muted">
+      <div className="mb-1.5 flex items-baseline justify-between text-[calc(11.5px*var(--dt))] text-muted">
         <span>Wochenfortschritt · antippen für Details</span>
         {list.length > 5 && <span>wischen →</span>}
       </div>
@@ -713,11 +716,11 @@ function MuscleWeekRings({ session }: { session: PlannedSession }) {
                   <circle cx="20" cy="20" r={R} fill="none" stroke={`rgb(${col} / 0.38)`} strokeWidth="3.5" strokeDasharray={`${done * C} ${C}`} strokeLinecap="round" />
                   <circle cx="20" cy="20" r={R} fill="none" stroke={`rgb(${col})`} strokeWidth="3.5" strokeDasharray={`${today * C} ${C}`} strokeDashoffset={-done * C} strokeLinecap="round" />
                 </svg>
-                <span className="tnum absolute inset-0 grid place-items-center text-[11px] font-semibold">
+                <span className="tnum absolute inset-0 grid place-items-center text-[calc(11px*var(--dt))] font-semibold">
                   {full ? <Check size={15} strokeWidth={3} className="text-rec-green" /> : fmtNum(d.sets)}
                 </span>
               </div>
-              <span className={cn('w-full truncate text-center text-[10.5px]', full ? 'text-rec-green' : 'text-fg/75')}>{MUSCLE[d.muscle].short}</span>
+              <span className={cn('w-full truncate text-center text-[calc(11px*var(--dt))]', full ? 'text-rec-green' : 'text-fg/75')}>{MUSCLE[d.muscle].short}</span>
             </button>
           );
         })}
@@ -733,33 +736,33 @@ function MuscleWeekRings({ session }: { session: PlannedSession }) {
               .filter((x) => x.ex && (x.ex.muscles[sel.muscle] ?? 0) > 0);
             const n = (x: number) => fmtNum(Math.round(x * 2) / 2);
             return (
-              <div className="flex flex-col gap-3 text-[14px]">
+              <div className="flex flex-col gap-3 text-[calc(14px*var(--dt))]">
                 <div className={cn('rounded-2xl px-3.5 py-3', full ? 'bg-rec-green/10' : 'bg-accent/10')}>
-                  <div className={cn('text-[15px] font-semibold', full ? 'text-rec-green' : 'text-accent')}>
+                  <div className={cn('text-[calc(15px*var(--dt))] font-semibold', full ? 'text-rec-green' : 'text-accent')}>
                     {full ? '✓ Mit diesem Training ist das Wochenziel erreicht' : `Danach fehlen noch ~${n(rest)} Sätze`}
                   </div>
-                  <div className="mt-0.5 text-[13px] text-muted">
+                  <div className="mt-0.5 text-[calc(13px*var(--dt))] text-muted">
                     {full ? 'Mehr Sätze würden diese Woche kaum zusätzlichen Reiz bringen – der Plan setzt danach andere Schwerpunkte.' : 'Die kommen bei den nächsten Einheiten dazu – der Plan rechnet das automatisch ein.'}
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-raised px-2 py-2">
-                    <div className="text-[11px] text-muted">Erledigt</div>
-                    <div className="tnum text-[17px] font-semibold">{n(sel.vol7)}</div>
+                    <div className="text-[calc(11px*var(--dt))] text-muted">Erledigt</div>
+                    <div className="tnum text-[calc(17px*var(--dt))] font-semibold">{n(sel.vol7)}</div>
                   </div>
                   <div className="rounded-xl bg-raised px-2 py-2">
-                    <div className="text-[11px] text-muted">Heute</div>
-                    <div className="tnum text-[17px] font-semibold">+{n(sel.sets)}</div>
+                    <div className="text-[calc(11px*var(--dt))] text-muted">Heute</div>
+                    <div className="tnum text-[calc(17px*var(--dt))] font-semibold">+{n(sel.sets)}</div>
                   </div>
                   <div className="rounded-xl bg-raised px-2 py-2">
-                    <div className="text-[11px] text-muted">Wochenziel</div>
-                    <div className="tnum text-[17px] font-semibold">{n(sel.target)}</div>
+                    <div className="text-[calc(11px*var(--dt))] text-muted">Wochenziel</div>
+                    <div className="tnum text-[calc(17px*var(--dt))] font-semibold">{n(sel.target)}</div>
                   </div>
                 </div>
                 {exs.length > 0 && (
                   <div>
                     <div className="label mb-1.5">Heute dafür</div>
-                    <ul className="flex flex-col gap-1 text-[13px]">
+                    <ul className="flex flex-col gap-1 text-[calc(13px*var(--dt))]">
                       {exs.map(({ pe, ex }) => (
                         <li key={pe.exerciseId} className="flex justify-between gap-2">
                           <span className="truncate">{ex!.name}</span>
@@ -771,7 +774,7 @@ function MuscleWeekRings({ session }: { session: PlannedSession }) {
                     </ul>
                   </div>
                 )}
-                <p className="text-[12px] leading-relaxed text-muted">
+                <p className="text-[calc(12px*var(--dt))] leading-relaxed text-muted">
                   Gezählt werden die letzten 7 Tage (nicht Mo–So), wie überall in der App. Sätze, in denen der Muskel nur mithilft (z. B. Bizeps beim Rudern), zählen halb. Das Wochenziel richtet sich nach deiner Priorität und wie oft du trainierst. Ring: blass = erledigt, kräftig = heute, grün = Ziel erreicht.
                 </p>
               </div>
@@ -796,18 +799,18 @@ function HomeDayFocus({ day, planned, restNote }: { day: string; planned: Planne
   const set = (g: HomeGroup[]) => s.mutate((d) => void (d.planOptions.homeFocus = { ...(d.planOptions.homeFocus ?? {}), [day]: g }));
   return (
     <div data-noswipe className="-mt-1 flex flex-col gap-2">
-      <button onClick={() => setOpen(!open)} className="flex items-center justify-between gap-2 rounded-2xl bg-sky-400/[0.09] px-3.5 py-2.5 text-left text-[13px]" aria-expanded={open}>
+      <button onClick={() => setOpen(!open)} className="flex items-center justify-between gap-2 rounded-2xl bg-sky-400/[0.09] px-3.5 py-2.5 text-left text-[calc(13px*var(--dt))]" aria-expanded={open}>
         <span>
           <span className="text-muted">Ohne Gym · </span>
           <span className="font-medium">{focusLabel(value)}</span>
         </span>
-        <span className="text-[12.5px] font-semibold text-accent">{open ? 'Fertig' : 'Ändern'}</span>
+        <span className="text-[calc(12.5px*var(--dt))] font-semibold text-accent">{open ? 'Fertig' : 'Ändern'}</span>
       </button>
       {open && <HomeFocusPicker value={value} onChange={set} />}
-      {restNote && <div className="rounded-2xl bg-sky-400/[0.06] px-3.5 py-2.5 text-[12.5px] leading-snug text-fg/80">{restNote}</div>}
+      {restNote && <div className="rounded-2xl bg-sky-400/[0.06] px-3.5 py-2.5 text-[calc(12.5px*var(--dt))] leading-snug text-fg/80">{restNote}</div>}
       {!all && planned && <FocusStatusList plan={planned} groups={groups} />}
       {!all && empty && (
-        <div className="flex flex-col gap-2 rounded-2xl bg-rec-yellow/[0.08] px-3.5 py-3 text-[13px]">
+        <div className="flex flex-col gap-2 rounded-2xl bg-rec-yellow/[0.08] px-3.5 py-3 text-[calc(13px*var(--dt))]">
           <div className="font-semibold">Mit dieser Auswahl ist an diesem Tag kein sinnvolles Training möglich.</div>
           <div className="text-muted">Wähle oben weitere Muskelgruppen dazu – oder lass den Coach entscheiden.</div>
           <div className="flex flex-wrap gap-2">
@@ -860,14 +863,14 @@ function RestDayFill({ next, onNext }: { next: PlannedSession | null; onNext: (d
           {img && <img src={img} alt="" className="absolute -right-4 top-1/2 h-36 w-36 -translate-y-1/2 object-cover opacity-80" />}
           <div className="absolute inset-0 bg-gradient-to-r from-[rgb(var(--img-bg))] via-[rgb(var(--img-bg)/0.8)] to-transparent" />
           <div className="relative flex flex-col gap-1.5">
-            <div className="text-[12px] font-medium text-fg/60">Nächstes Training · {relDayLabel(next.date).split(',')[0]}</div>
-            <div className="max-w-[65%] text-[18px] font-semibold leading-tight text-fg">{next.label.split(' (')[0]}</div>
+            <div className="text-[calc(12px*var(--dt))] font-medium text-fg/60">Nächstes Training · {relDayLabel(next.date).split(',')[0]}</div>
+            <div className="max-w-[65%] text-[calc(18px*var(--dt))] font-semibold leading-tight text-fg">{next.label.split(' (')[0]}</div>
             <div className="flex flex-wrap gap-1.5">
-              <span className="tnum rounded-full bg-bg/60 px-2 py-0.5 text-[11px] font-medium text-fg/85">~{fmtMin(next.estMinutes)}</span>
-              <span className="tnum rounded-full bg-bg/60 px-2 py-0.5 text-[11px] font-medium text-fg/85">{next.exercises.length} Übungen</span>
+              <span className="tnum rounded-full bg-bg/60 px-2 py-0.5 text-[calc(11px*var(--dt))] font-medium text-fg/85">~{fmtMin(next.estMinutes)}</span>
+              <span className="tnum rounded-full bg-bg/60 px-2 py-0.5 text-[calc(11px*var(--dt))] font-medium text-fg/85">{next.exercises.length} Übungen</span>
             </div>
-            {muscles.length > 0 && <div className="max-w-[65%] text-[11.5px] text-fg/60">{muscles.map((d) => MUSCLE[d.muscle].short).join(' · ')}</div>}
-            <span className="mt-1 inline-flex items-center gap-1 text-[12.5px] font-semibold text-fg/85">
+            {muscles.length > 0 && <div className="max-w-[65%] text-[calc(11.5px*var(--dt))] text-fg/60">{muscles.map((d) => MUSCLE[d.muscle].short).join(' · ')}</div>}
+            <span className="mt-1 inline-flex items-center gap-1 text-[calc(12.5px*var(--dt))] font-semibold text-fg/85">
               Ansehen <ChevronRight size={14} />
             </span>
           </div>
@@ -882,7 +885,7 @@ function RestDayFill({ next, onNext }: { next: PlannedSession | null; onNext: (d
         className="rounded-[22px] bg-fg/[0.04] p-4 text-left transition active:scale-[0.99]"
         data-testid="recovering-box"
       >
-        <div className="mb-2.5 flex items-center justify-between text-[12px] font-medium text-muted">
+        <div className="mb-2.5 flex items-center justify-between text-[calc(12px*var(--dt))] font-medium text-muted">
           {recovering.length ? 'Erholt sich gerade' : 'Erholung'}
           <span className="inline-flex items-center gap-0.5 text-fg/70">
             Alle Muskeln <ChevronRight size={14} />
@@ -892,9 +895,9 @@ function RestDayFill({ next, onNext }: { next: PlannedSession | null; onNext: (d
           <ul className="stagger flex flex-col gap-2">
             {recovering.map(({ m, pct }) => (
               <li key={m.id} className="flex flex-col gap-1">
-                <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
+                <div className="flex items-baseline justify-between gap-2 text-[calc(12.5px*var(--dt))]">
                   <span>{m.label}</span>
-                  <span className="tnum text-[11.5px] text-muted">{recoveryInfo(states[m.id]).short}</span>
+                  <span className="tnum text-[calc(11.5px*var(--dt))] text-muted">{recoveryInfo(states[m.id]).short}</span>
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-raised">
                   <div className="h-full rounded-full" style={{ width: `${Math.max(4, pct)}%`, background: recoveryBarColor(pct) }} />
@@ -903,7 +906,7 @@ function RestDayFill({ next, onNext }: { next: PlannedSession | null; onNext: (d
             ))}
           </ul>
         ) : (
-          <p className="text-[13px] text-fg/80">Alle Muskeln sind erholt – gute Voraussetzungen fürs nächste Training.</p>
+          <p className="text-[calc(13px*var(--dt))] text-fg/80">Alle Muskeln sind erholt – gute Voraussetzungen fürs nächste Training.</p>
         )}
       </button>
     </div>
@@ -912,7 +915,7 @@ function RestDayFill({ next, onNext }: { next: PlannedSession | null; onNext: (d
 
 function Pill({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <span className="tnum inline-flex h-8 items-center gap-1.5 rounded-full bg-fg/[0.07] px-3 text-[12.5px] font-medium text-fg/85 backdrop-blur">
+    <span className="tnum inline-flex h-8 items-center gap-1.5 rounded-full bg-fg/[0.07] px-3 text-[calc(12.5px*var(--dt))] font-medium text-fg/85 backdrop-blur">
       {icon}
       {children}
     </span>
@@ -955,8 +958,8 @@ export function QuickStart() {
   return (
     <section>
       <div className="mb-4 flex items-baseline justify-between">
-        <h2 className="text-[19px] font-semibold tracking-tight">Schnellstart</h2>
-        <span className="text-[12px] text-muted">angepasst an deine Erholung</span>
+        <h2 className="text-[calc(19px*var(--dt))] font-semibold tracking-tight">Schnellstart</h2>
+        <span className="text-[calc(12px*var(--dt))] text-muted">angepasst an deine Erholung</span>
       </div>
       <div className="scroll-x -mx-4 flex snap-x gap-3 px-4 pb-1">
         {QUICK.map((q) => {
@@ -972,10 +975,10 @@ export function QuickStart() {
               className="group relative h-[210px] w-[170px] shrink-0 snap-start overflow-hidden rounded-[24px] border border-line/[0.08] bg-[radial-gradient(120%_80%_at_50%_30%,rgb(var(--raised)),rgb(var(--bg)))] text-left transition active:scale-[0.98]"
             >
               <div className="absolute left-2.5 right-2.5 top-2.5 flex gap-1.5">
-                <span className="tnum inline-flex items-center gap-1 rounded-full bg-bg/60 px-2 py-1 text-[11px] font-medium backdrop-blur">
+                <span className="tnum inline-flex items-center gap-1 rounded-full bg-bg/60 px-2 py-1 text-[calc(11px*var(--dt))] font-medium backdrop-blur">
                   <Clock size={11} /> {fmtMin(defaultMin)}
                 </span>
-                <span className="tnum inline-flex items-center gap-1 rounded-full bg-bg/60 px-2 py-1 text-[11px] font-medium backdrop-blur">
+                <span className="tnum inline-flex items-center gap-1 rounded-full bg-bg/60 px-2 py-1 text-[calc(11px*var(--dt))] font-medium backdrop-blur">
                   {p.exercises.length} Üb.
                 </span>
               </div>
@@ -985,8 +988,8 @@ export function QuickStart() {
                 <ExerciseAnimation pattern={q.pattern} still={0.8} className="absolute inset-x-0 top-8 h-[120px] w-full transition group-hover:scale-105" />
               )}
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-3 pb-3 pt-8">
-                <div className="text-[15px] font-semibold">{q.title}</div>
-                <div className="truncate text-[11px] text-fg/60">{p.rest || !recov.length ? 'Muskeln noch ermüdet' : q.sub}</div>
+                <div className="text-[calc(15px*var(--dt))] font-semibold">{q.title}</div>
+                <div className="truncate text-[calc(11px*var(--dt))] text-fg/60">{p.rest || !recov.length ? 'Muskeln noch ermüdet' : q.sub}</div>
               </div>
             </button>
           );
@@ -1024,7 +1027,7 @@ export function QuickStart() {
         {sheetPlan && !sheetPlan.rest ? (
           <SessionPreview s={sheetPlan} />
         ) : (
-          <p className="text-[13px] text-muted">Alle Zielmuskeln dieser Vorlage sind laut Schätzung noch stark ermüdet. Wähle eine andere Vorlage.</p>
+          <p className="text-[calc(13px*var(--dt))] text-muted">Alle Zielmuskeln dieser Vorlage sind laut Schätzung noch stark ermüdet. Wähle eine andere Vorlage.</p>
         )}
       </Sheet>
     </section>
@@ -1035,7 +1038,7 @@ export function MoreAvailability() {
   const [open, setOpen] = useState(false);
   return (
     <div>
-      <button className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line/10 px-3.5 text-[12.5px] font-medium text-muted hover:text-fg" onClick={() => setOpen(!open)}>
+      <button className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line/10 px-3.5 text-[calc(12.5px*var(--dt))] font-medium text-muted hover:text-fg" onClick={() => setOpen(!open)}>
         <SlidersHorizontal size={13} /> {open ? 'Weniger Optionen' : 'Zeit heute & weitere Optionen'}
       </button>
       {open && (
@@ -1058,8 +1061,8 @@ export function UpcomingDays({ plan }: { plan: Plan }) {
   return (
     <section>
       <div className="mb-4 flex items-baseline justify-between">
-        <h2 className="text-[19px] font-semibold tracking-tight">Die nächsten Tage</h2>
-        <span className="text-[12px] text-muted">wischen →</span>
+        <h2 className="text-[calc(19px*var(--dt))] font-semibold tracking-tight">Die nächsten Tage</h2>
+        <span className="text-[calc(12px*var(--dt))] text-muted">wischen →</span>
       </div>
       <div className="scroll-x -mx-4 flex snap-x snap-mandatory gap-3 px-4 pb-1">
         {days.map((d) => {
@@ -1075,30 +1078,30 @@ export function UpcomingDays({ plan }: { plan: Plan }) {
                 className="flex h-[236px] w-[56%] max-w-[240px] shrink-0 snap-start flex-col justify-between rounded-[24px] border border-rest-strong/45 bg-[linear-gradient(160deg,rgb(var(--rest-bg)),rgb(var(--surface)))] p-4 text-left"
               >
                 <div>
-                  <div className="text-[13px] font-medium text-muted">{label}</div>
-                  <div className="mt-1 text-[17px] font-semibold">Ruhetag</div>
-                  <div className="text-[12px] text-rest">bewusst eingeplant</div>
+                  <div className="text-[calc(13px*var(--dt))] font-medium text-muted">{label}</div>
+                  <div className="mt-1 text-[calc(17px*var(--dt))] font-semibold">Ruhetag</div>
+                  <div className="text-[calc(12px*var(--dt))] text-rest">bewusst eingeplant</div>
                 </div>
                 <span className="grid h-12 w-12 place-items-center rounded-full bg-rest-strong/25 text-rest shadow-[0_0_22px_rgb(var(--rest-strong)/0.55)]"><Moon size={22} fill="currentColor" /></span>
-                <div className="line-clamp-3 text-[12px] text-muted">{rest.reason.replace(/^Ruhetag: /, '')}</div>
+                <div className="line-clamp-3 text-[calc(12px*var(--dt))] text-muted">{rest.reason.replace(/^Ruhetag: /, '')}</div>
               </button>
             );
           if (!p)
             return (
               <div key={d} className="flex h-[236px] w-[44%] max-w-[200px] shrink-0 snap-start flex-col justify-between rounded-[24px] border border-line/[0.07] bg-surface p-4">
                 <div>
-                  <div className="text-[13px] font-medium text-muted">{label}</div>
-                  <div className="mt-1 text-[17px] font-semibold">{a === 'no' ? 'Keine Zeit' : 'Regeneration'}</div>
+                  <div className="text-[calc(13px*var(--dt))] font-medium text-muted">{label}</div>
+                  <div className="mt-1 text-[calc(17px*var(--dt))] font-semibold">{a === 'no' ? 'Keine Zeit' : 'Regeneration'}</div>
                 </div>
                 <span
                   className={cn(
-                    'grid h-12 w-12 place-items-center rounded-full text-[18px]',
+                    'grid h-12 w-12 place-items-center rounded-full text-[calc(18px*var(--dt))]',
                     a === 'no' ? 'bg-rec-red/15 text-rec-red shadow-[0_0_16px_rgb(var(--rec-red)/0.35)]' : 'bg-raised text-muted',
                   )}
                 >
                   {a === 'no' ? '✕' : '☾'}
                 </span>
-                <div className="text-[12px] text-muted">{a === 'no' ? 'Volumen wird verteilt' : 'Kein Training geplant'}</div>
+                <div className="text-[calc(12px*var(--dt))] text-muted">{a === 'no' ? 'Volumen wird verteilt' : 'Kein Training geplant'}</div>
               </div>
             );
           const lead = exMap.get(p.exercises[0]?.exerciseId ?? '');
@@ -1120,24 +1123,24 @@ export function UpcomingDays({ plan }: { plan: Plan }) {
               <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/70 to-transparent" />
               <div className="relative flex h-full flex-col justify-between p-4">
                 <div>
-                  <div className="text-[13px] font-medium text-fg/70">
+                  <div className="text-[calc(13px*var(--dt))] font-medium text-fg/70">
                     {label}
                     {p.tentative && ' · Vielleicht'}
                   </div>
-                  <div className="mt-1 max-w-[60%] text-[20px] font-semibold leading-tight text-fg">{p.label.split(' (')[0]}</div>
-                  {p.focus && <div className="mt-0.5 max-w-[60%] text-[12.5px] font-medium text-fg/80">Schwerpunkt {p.focus}</div>}
+                  <div className="mt-1 max-w-[60%] text-[calc(20px*var(--dt))] font-semibold leading-tight text-fg">{p.label.split(' (')[0]}</div>
+                  {p.focus && <div className="mt-0.5 max-w-[60%] text-[calc(12.5px*var(--dt))] font-medium text-fg/80">Schwerpunkt {p.focus}</div>}
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    <span className="tnum rounded-full bg-bg/60 px-2 py-0.5 text-[11px] font-medium text-fg/85 backdrop-blur">~{fmtMin(p.estMinutes)}</span>
-                    <span className="tnum rounded-full bg-bg/60 px-2 py-0.5 text-[11px] font-medium text-fg/85 backdrop-blur">{p.exercises.length} Übungen</span>
+                    <span className="tnum rounded-full bg-bg/60 px-2 py-0.5 text-[calc(11px*var(--dt))] font-medium text-fg/85 backdrop-blur">~{fmtMin(p.estMinutes)}</span>
+                    <span className="tnum rounded-full bg-bg/60 px-2 py-0.5 text-[calc(11px*var(--dt))] font-medium text-fg/85 backdrop-blur">{p.exercises.length} Übungen</span>
                     {p.exercises.some((x) => x.why?.startsWith('Nachholen') || x.why?.includes(' Nachholen:')) && (
-                      <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-semibold text-amber-300 backdrop-blur">↺ Nachholen</span>
+                      <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[calc(11px*var(--dt))] font-semibold text-amber-300 backdrop-blur">↺ Nachholen</span>
                     )}
                   </div>
                 </div>
                 <div>
                   <div className="mb-2 flex flex-wrap gap-1">
                     {muscles.slice(0, 4).map((x) => (
-                      <span key={x.muscle} className="rounded-full bg-[rgb(var(--hl)/0.22)] px-2 py-0.5 text-[10.5px] font-medium text-[rgb(var(--hl))]">
+                      <span key={x.muscle} className="rounded-full bg-[rgb(var(--hl)/0.22)] px-2 py-0.5 text-[calc(11px*var(--dt))] font-medium text-[rgb(var(--hl))]">
                         {MUSCLE[x.muscle].short}
                       </span>
                     ))}
@@ -1159,9 +1162,9 @@ export function UpcomingDays({ plan }: { plan: Plan }) {
       </Sheet>
       <Sheet open={!!restOpen} onClose={() => setRestOpen(null)} title={restOpen ? `${relDayLabel(restOpen.date)}: Ruhetag` : ''}>
         {restOpen && (
-          <div className="flex flex-col gap-3 text-[14px]">
+          <div className="flex flex-col gap-3 text-[calc(14px*var(--dt))]">
             <p>{restOpen.reason}</p>
-            <p className="text-[13px] text-muted">
+            <p className="text-[calc(13px*var(--dt))] text-muted">
               Du kannst trotzdem trainieren – tippe den Tag dann einfach erneut an oder starte ihn über „Training“. Regeln (max. Tage am Stück, max. Einheiten pro Woche)
               lassen sich im Profil anpassen.
             </p>
@@ -1232,7 +1235,7 @@ export function WeeklyNeed({ plan, compact }: { plan: Plan; compact?: boolean })
   if (compact)
     return (
       <div className="flex flex-col gap-2" data-testid="week-goal">
-        <div className="tnum flex items-baseline justify-between text-[12.5px] text-muted">
+        <div className="tnum flex items-baseline justify-between text-[calc(12.5px*var(--dt))] text-muted">
           <span>
             <b className="text-rec-green">{reached}</b> erreicht · <b className="text-accent">{covered}</b> geplant · <b className="text-fg">{rows.length - reached - covered}</b> offen
           </span>
@@ -1240,15 +1243,15 @@ export function WeeklyNeed({ plan, compact }: { plan: Plan; compact?: boolean })
             {fmtNum(totDone, 0)} Sätze + {fmtNum(totPlanned, 0)} geplant
           </span>
         </div>
-        {shownRows.length === 0 && <p className="rounded-xl bg-rec-green/10 px-3 py-2 text-[13px] text-rec-green">Alle Muskeln im Wochenziel ✓</p>}
+        {shownRows.length === 0 && <p className="rounded-xl bg-rec-green/10 px-3 py-2 text-[calc(13px*var(--dt))] text-rec-green">Alle Muskeln im Wochenziel ✓</p>}
         {shownRows.map((r) => {
           const max = Math.max(r.target, r.done + r.planned) || 1;
           const pct = (x: number) => `${(Math.min(x, max) / max) * 100}%`;
           return (
             <div key={r.m.id} className="flex flex-col gap-1">
-              <div className="flex items-baseline justify-between gap-2 text-[13px]">
+              <div className="flex items-baseline justify-between gap-2 text-[calc(13px*var(--dt))]">
                 <span className="font-medium">{r.m.label}</span>
-                <span className={cn('tnum text-[11.5px]', r.status === 'reached' ? 'text-rec-green' : r.status === 'covered' ? 'text-accent' : 'text-muted')}>
+                <span className={cn('tnum text-[calc(11.5px*var(--dt))]', r.status === 'reached' ? 'text-rec-green' : r.status === 'covered' ? 'text-accent' : 'text-muted')}>
                   {r.status === 'reached' ? 'erreicht ✓' : r.status === 'covered' ? `geplant: ${r.days.map((d) => dayLbl(d.date)).join(', ')}` : `fehlen ~${fmtNum(Math.ceil(r.gap))} Sätze`}
                 </span>
               </div>
@@ -1261,10 +1264,10 @@ export function WeeklyNeed({ plan, compact }: { plan: Plan; compact?: boolean })
           );
         })}
         <div className="flex gap-2 pt-1">
-          <button onClick={() => setShowAll(!showAll)} className="h-8 rounded-full bg-raised px-3 text-[12.5px] font-medium text-muted">
+          <button onClick={() => setShowAll(!showAll)} className="h-8 rounded-full bg-raised px-3 text-[calc(12.5px*var(--dt))] font-medium text-muted">
             {showAll ? 'Nur offene' : `Alle ${rows.length} Muskeln`}
           </button>
-          <button onClick={() => setShowFig(!showFig)} className="h-8 rounded-full bg-raised px-3 text-[12.5px] font-medium text-muted">
+          <button onClick={() => setShowFig(!showFig)} className="h-8 rounded-full bg-raised px-3 text-[calc(12.5px*var(--dt))] font-medium text-muted">
             {showFig ? 'Figur ausblenden' : 'Figur zeigen'}
           </button>
         </div>
@@ -1281,12 +1284,12 @@ export function WeeklyNeed({ plan, compact }: { plan: Plan; compact?: boolean })
   return (
     <section>
       <div className="mb-1 flex items-baseline justify-between">
-        <h2 className="text-[19px] font-semibold tracking-tight">Wochenbilanz</h2>
-        <span className="tnum text-[12px] text-muted">
+        <h2 className="text-[calc(19px*var(--dt))] font-semibold tracking-tight">Wochenbilanz</h2>
+        <span className="tnum text-[calc(12px*var(--dt))] text-muted">
           {reached} erreicht · {covered} geplant · {rows.length - reached - covered} offen
         </span>
       </div>
-      <p className="mb-4 text-[12px] text-muted">Sätze pro Muskel in den letzten 7 Tagen plus die geplanten Einheiten – gemessen an deinem Wochenziel. Muskel in der Figur antippen für Erholung, letzte Übung und „Jetzt trainieren“.</p>
+      <p className="mb-4 text-[calc(12px*var(--dt))] text-muted">Sätze pro Muskel in den letzten 7 Tagen plus die geplanten Einheiten – gemessen an deinem Wochenziel. Muskel in der Figur antippen für Erholung, letzte Übung und „Jetzt trainieren“.</p>
       <div className="card mb-3 flex flex-col gap-3 p-3">
         <FigureFrame>
           <MuscleFigure fills={fills} selected={quick ?? open ?? undefined} onSelect={(m) => setQuick(m)} className="w-full" />
@@ -1295,15 +1298,15 @@ export function WeeklyNeed({ plan, compact }: { plan: Plan; compact?: boolean })
         <div className="flex items-end justify-between gap-3 px-1">
           <div className="flex gap-5">
             <div>
-              <div className="tnum text-[24px] font-semibold leading-none">{fmtNum(totDone, 0)}</div>
-              <div className="text-[11.5px] text-muted">Sätze erledigt</div>
+              <div className="tnum text-[calc(24px*var(--dt))] font-semibold leading-none">{fmtNum(totDone, 0)}</div>
+              <div className="text-[calc(11.5px*var(--dt))] text-muted">Sätze erledigt</div>
             </div>
             <div>
-              <div className="tnum text-[24px] font-semibold leading-none text-accent">+{fmtNum(totPlanned, 0)}</div>
-              <div className="text-[11.5px] text-muted">geplant{plan.sessions.length ? ` (${plan.sessions.map((p) => dayLbl(p.date)).join(', ')})` : ''}</div>
+              <div className="tnum text-[calc(24px*var(--dt))] font-semibold leading-none text-accent">+{fmtNum(totPlanned, 0)}</div>
+              <div className="text-[calc(11.5px*var(--dt))] text-muted">geplant{plan.sessions.length ? ` (${plan.sessions.map((p) => dayLbl(p.date)).join(', ')})` : ''}</div>
             </div>
           </div>
-          <div className="flex flex-col gap-1 text-[11px] text-muted">
+          <div className="flex flex-col gap-1 text-[calc(11px*var(--dt))] text-muted">
             <span className="flex items-center gap-1.5"><span className="h-2 w-3 rounded-full bg-rec-green" /> Ziel erreicht</span>
             <span className="flex items-center gap-1.5"><span className="h-2 w-3 rounded-full bg-rec-yellow" /> mind. Hälfte</span>
             <span className="flex items-center gap-1.5"><span className="h-2 w-3 rounded-full bg-rec-orange" /> begonnen</span>
@@ -1326,8 +1329,8 @@ export function WeeklyNeed({ plan, compact }: { plan: Plan; compact?: boolean })
                 aria-expanded={isOpen}
               >
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-[13.5px] font-medium">{r.m.label}</span>
-                  <span className="tnum shrink-0 text-[13px]">
+                  <span className="text-[calc(13.5px*var(--dt))] font-medium">{r.m.label}</span>
+                  <span className="tnum shrink-0 text-[calc(13px*var(--dt))]">
                     <span className="font-semibold text-rec-green">{fmtNum(r.done)}</span>
                     {r.planned > 0 && <span className="font-semibold text-accent"> +{fmtNum(r.planned)}</span>}
                     <span className="text-muted"> / {fmtNum(r.target)}</span>
@@ -1336,7 +1339,7 @@ export function WeeklyNeed({ plan, compact }: { plan: Plan; compact?: boolean })
                 <div className="flex items-baseline justify-between gap-2">
                   <span
                     className={cn(
-                      'tnum text-[11.5px]',
+                      'tnum text-[calc(11.5px*var(--dt))]',
                       r.status === 'reached' ? 'text-rec-green' : r.status === 'covered' ? 'text-accent' : 'text-muted',
                     )}
                   >
@@ -1357,21 +1360,21 @@ export function WeeklyNeed({ plan, compact }: { plan: Plan; compact?: boolean })
                 </div>
               </button>
               {isOpen && (
-                <div className="mx-2.5 mb-2 rounded-xl bg-raised px-3 py-2.5 text-[12.5px]">
+                <div className="mx-2.5 mb-2 rounded-xl bg-raised px-3 py-2.5 text-[calc(12.5px*var(--dt))]">
                   <div className="tnum grid grid-cols-3 gap-2 text-center">
                     <div>
-                      <div className="text-[15px] font-semibold text-rec-green">{fmtNum(r.done)}</div>
+                      <div className="text-[calc(15px*var(--dt))] font-semibold text-rec-green">{fmtNum(r.done)}</div>
                       <div className="text-muted">erledigt</div>
-                      <div className="text-[10.5px] text-muted/80">
+                      <div className="text-[calc(11px*var(--dt))] text-muted/80">
                         {fmtNum(states[r.m.id].direct7)} direkt + {fmtNum(states[r.m.id].indirect7 * 2)} × ½
                       </div>
                     </div>
                     <div>
-                      <div className="text-[15px] font-semibold text-accent">{fmtNum(r.planned)}</div>
+                      <div className="text-[calc(15px*var(--dt))] font-semibold text-accent">{fmtNum(r.planned)}</div>
                       <div className="text-muted">Prognose</div>
                     </div>
                     <div>
-                      <div className="text-[15px] font-semibold">{fmtNum(r.target)}</div>
+                      <div className="text-[calc(15px*var(--dt))] font-semibold">{fmtNum(r.target)}</div>
                       <div className="text-muted">Wochenziel</div>
                     </div>
                   </div>
@@ -1398,7 +1401,7 @@ export function WeeklyNeed({ plan, compact }: { plan: Plan; compact?: boolean })
             </div>
           );
         })}
-        <div className="flex flex-wrap gap-x-4 gap-y-1 px-2.5 pb-1.5 pt-2 text-[11px] text-muted">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 px-2.5 pb-1.5 pt-2 text-[calc(11px*var(--dt))] text-muted">
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-3 rounded-full bg-rec-green" /> erledigt
           </span>
@@ -1487,7 +1490,7 @@ export function SwipeDays({ plan, day, onDay }: { plan: Plan; day: string; onDay
         <button
           onClick={() => go(PAST)}
           aria-label="Zu heute springen"
-          className={cn('mr-1 h-7 rounded-full px-2.5 text-[12px] font-semibold transition', idx === PAST ? 'bg-fg/10 text-fg/70' : 'bg-accent text-bg shadow-[0_0_12px_rgb(var(--accent)/0.45)]')}
+          className={cn('mr-1 h-7 rounded-full px-2.5 text-[calc(12px*var(--dt))] font-semibold transition', idx === PAST ? 'bg-fg/10 text-fg/70' : 'bg-accent text-bg shadow-[0_0_12px_rgb(var(--accent)/0.45)]')}
         >
           Heute
         </button>
@@ -1495,19 +1498,17 @@ export function SwipeDays({ plan, day, onDay }: { plan: Plan; day: string; onDay
           const i = PAST + k;
           const p = plan.sessions.find((x) => x.date === d);
           return (
-            <button
-              key={d}
-              onClick={() => go(i)}
-              aria-label={relDayLabel(d)}
-              className={cn('h-2 rounded-full transition-all', i === idx ? 'w-6 bg-fg' : p ? 'w-2 bg-accent/70' : 'w-2 bg-line/20')}
-            />
+            // Seitenpunkte: sichtbar klein, Tippfläche 44 pt hoch und ohne Lücke zum Nachbarn (page-controls.md)
+            <button key={d} onClick={() => go(i)} aria-label={relDayLabel(d)} className="no-hit -mx-0.5 grid h-11 place-items-center px-1">
+              <span className={cn('block h-2 rounded-full transition-all', i === idx ? 'w-6 bg-fg' : p ? 'w-2 bg-accent/70' : 'w-2 bg-line/20')} />
+            </button>
           );
         })}
         <button aria-label="Nächster Tag" disabled={idx === days.length - 1} onClick={() => go(idx + 1)} className="grid h-8 w-8 place-items-center rounded-full text-muted disabled:opacity-25">
           <ChevronRight size={16} />
         </button>
       </div>
-      <p className="-mt-2 text-center text-[11px] text-muted">{idx < PAST ? `${relDayLabel(day).split(',')[0]} · wischen für andere Tage` : 'Wischen für andere Tage – auch zurück'}</p>
+      <p className="-mt-2 text-center text-[calc(11px*var(--dt))] text-muted">{idx < PAST ? `${relDayLabel(day).split(',')[0]} · wischen für andere Tage` : 'Wischen für andere Tage – auch zurück'}</p>
     </div>
   );
 }
@@ -1565,9 +1566,9 @@ function DoneToday({ session, nextPlanned, onNext }: { session: Session; nextPla
           </div>
         </div>
         <div className="min-w-0">
-          <div className="text-[12px] font-bold uppercase tracking-wider text-rec-green">{ratio >= 0.9 ? 'Geschafft' : 'Training beendet'}</div>
-          <h2 className="truncate text-[26px] font-semibold leading-tight">{session.title.split(' (')[0]}</h2>
-          <div className="tnum text-[13px] text-muted">
+          <div className="text-[calc(12px*var(--dt))] font-bold uppercase tracking-wider text-rec-green">{ratio >= 0.9 ? 'Geschafft' : 'Training beendet'}</div>
+          <h2 className="truncate text-[calc(26px*var(--dt))] font-semibold leading-tight">{session.title.split(' (')[0]}</h2>
+          <div className="tnum text-[calc(13px*var(--dt))] text-muted">
             {st.sets}/{planned} Sätze · {Math.round(ratio * 100)} %
           </div>
         </div>
@@ -1580,8 +1581,8 @@ function DoneToday({ session, nextPlanned, onNext }: { session: Session; nextPla
           ['Pausen', st.restMin != null ? `${Math.round(st.restMin)} min` : `${st.reps} Wdh.`],
         ].map(([l, v], i) => (
           <div key={l} className="rounded-2xl bg-fg/[0.05] px-3 py-2.5">
-            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-muted">{i === 2 && st.restMin == null ? 'Wdh.' : l}</div>
-            <div className="tnum mt-0.5 text-[17px] font-semibold">{v}</div>
+            <div className="text-[calc(11px*var(--dt))] font-semibold uppercase tracking-wider text-muted">{i === 2 && st.restMin == null ? 'Wdh.' : l}</div>
+            <div className="tnum mt-0.5 text-[calc(17px*var(--dt))] font-semibold">{v}</div>
           </div>
         ))}
       </div>
@@ -1589,7 +1590,7 @@ function DoneToday({ session, nextPlanned, onNext }: { session: Session; nextPla
         <button
           onClick={() => ((session.prs?.length ?? 0) > 0 ? setPrOpen(true) : openSummary(session.id))}
           className={cn(
-            'flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-left text-[13px] transition active:scale-[0.99]',
+            'flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-left text-[calc(13px*var(--dt))] transition active:scale-[0.99]',
             (session.prs?.length ?? 0) > 0 ? 'bg-gold/10 ring-1 ring-gold/30' : 'bg-rec-green/10 ring-1 ring-rec-green/20',
           )}
           data-testid="done-prs"
@@ -1632,10 +1633,10 @@ function DoneToday({ session, nextPlanned, onNext }: { session: Session; nextPla
                   <Trophy size={17} strokeWidth={2.4} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[14.5px] font-semibold">{name}</div>
-                  <div className="gold-text text-[13px] font-semibold">{what}</div>
+                  <div className="text-[calc(14.5px*var(--dt))] font-semibold">{name}</div>
+                  <div className="gold-text text-[calc(13px*var(--dt))] font-semibold">{what}</div>
                   {c && (
-                    <div className="tnum mt-0.5 text-[12px] text-muted">
+                    <div className="tnum mt-0.5 text-[calc(12px*var(--dt))] text-muted">
                       Heute bester Satz {c.weighted ? `${fmtNum(c.best.weight)} kg × ${c.best.reps}` : `${c.best.reps} Wdh.`}
                       {c.prevBest && ` · zuletzt ${c.weighted ? `${fmtNum(c.prevBest.weight)} kg × ${c.prevBest.reps}` : `${c.prevBest.reps} Wdh.`}`}
                     </div>
@@ -1648,13 +1649,13 @@ function DoneToday({ session, nextPlanned, onNext }: { session: Session; nextPla
       </Sheet>
       <div className="flex flex-wrap gap-1.5">
         {st.muscles.slice(0, 6).map((m) => (
-          <span key={m.muscle} className="rounded-full bg-rec-green/12 px-2.5 py-1 text-[11.5px] font-medium text-rec-green">
+          <span key={m.muscle} className="rounded-full bg-rec-green/12 px-2.5 py-1 text-[calc(11.5px*var(--dt))] font-medium text-rec-green">
             ✓ {MUSCLE[m.muscle].short} <span className="tnum opacity-70">{fmtNum(m.sets)}</span>
           </span>
         ))}
       </div>
       <div>
-        <div className="mb-1.5 flex justify-between text-[12px] text-muted">
+        <div className="mb-1.5 flex justify-between text-[calc(12px*var(--dt))] text-muted">
           <span>Diese Woche</span>
           <span className="tnum">
             {week}/{goal} Einheiten
@@ -1667,11 +1668,11 @@ function DoneToday({ session, nextPlanned, onNext }: { session: Session; nextPla
         </div>
       </div>
       <div className={cn('grid gap-2', nextPlanned ? 'grid-cols-2' : 'grid-cols-1')}>
-        <Button variant="primary" className="min-w-0 gap-1 px-2 text-[13.5px]" onClick={() => openSummary(session.id)}>
+        <Button variant="primary" className="min-w-0 gap-1 px-2 text-[calc(13.5px*var(--dt))]" onClick={() => openSummary(session.id)}>
           <span className="truncate">Zusammenfassung</span>
         </Button>
         {nextPlanned && (
-          <Button variant="secondary" className="min-w-0 gap-1 px-2 text-[13.5px]" onClick={() => onNext(nextPlanned.date)}>
+          <Button variant="secondary" className="min-w-0 gap-1 px-2 text-[calc(13.5px*var(--dt))]" onClick={() => onNext(nextPlanned.date)}>
             <span className="truncate">
               Nächste:{' '}
               {(() => {
@@ -1694,7 +1695,7 @@ function ActiveTimingBar({ session }: { session: Session }) {
   const settings = useStore((s) => s.settings);
   const exercises = useStore((s) => s.exercises);
   const t = sessionTiming(session, { sessions, settings, exercises }, now);
-  return <GlowProgress value={t.progress} height={30} label={<span className="text-[12px]">{t.label}</span>} />;
+  return <GlowProgress value={t.progress} height={30} label={<span className="text-[calc(12px*var(--dt))]">{t.label}</span>} />;
 }
 
 /** Laufende Trainingsdauer (sekundengenau, eigene Komponente – nur sie aktualisiert sich jede Sekunde) */
@@ -1704,5 +1705,5 @@ function ElapsedClock({ since }: { since: number }) {
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
   const ss = String(sec % 60).padStart(2, '0');
-  return <span className="tnum text-[17px] font-semibold">{h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`}</span>;
+  return <span className="tnum text-[calc(17px*var(--dt))] font-semibold">{h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`}</span>;
 }

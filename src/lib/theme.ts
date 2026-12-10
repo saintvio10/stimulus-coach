@@ -3,6 +3,7 @@ import { useStore } from './store';
 
 export type ThemePref = 'dark' | 'light' | 'system';
 const KEY = 'stimulus-theme';
+let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 
 const effective = (pref: ThemePref): 'dark' | 'light' =>
   pref === 'system' ? (window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : pref;
@@ -11,6 +12,12 @@ const effective = (pref: ThemePref): 'dark' | 'light' =>
 export function applyTheme(pref: ThemePref) {
   const eff = effective(pref);
   const root = document.documentElement;
+  // Wechsel Hell ↔ Dunkel weich überblenden statt hart umzuschalten (kein greller Helligkeitssprung)
+  if ((root.dataset.theme === 'light') !== (eff === 'light') && document.visibilityState === 'visible') {
+    root.classList.add('theme-fade');
+    clearTimeout(fadeTimer);
+    fadeTimer = setTimeout(() => root.classList.remove('theme-fade'), 400);
+  }
   if (eff === 'light') root.dataset.theme = 'light';
   else delete root.dataset.theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', eff === 'light' ? '#f2f2f7' : '#000000');

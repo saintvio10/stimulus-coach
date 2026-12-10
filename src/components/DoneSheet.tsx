@@ -17,7 +17,7 @@ export function DoneSheet({ open, session, onClose, onFinish, onAdded }: { open:
   return (
     <Sheet open={open} onClose={onClose} title="Training geschafft! 🎉">
       <div className="flex flex-col gap-4">
-        <p className="text-[14px] text-muted">
+        <p className="text-[calc(14px*var(--dt))] text-muted">
           Alle {total} Sätze erledigt{mins != null ? ` in ${fmtMin(mins)}` : ''}.
         </p>
         <Button variant="primary" size="lg" className="h-14" onClick={onFinish}>
@@ -27,7 +27,7 @@ export function DoneSheet({ open, session, onClose, onFinish, onAdded }: { open:
           <CardioQuick date={session.date} />
         </div>
         <div className="rounded-2xl bg-raised p-3.5">
-          <div className="text-[14px] font-semibold">Noch Zeit?</div>
+          <div className="text-[calc(14px*var(--dt))] font-semibold">Noch Zeit?</div>
           <ExtraTimeSuggest
             open={open}
             session={session}
@@ -63,7 +63,7 @@ export function ExtraTimeSuggest({ open, session, onAdded }: { open: boolean; se
   };
   return (
     <>
-          <p className="mt-0.5 text-[12.5px] text-muted">Die App schlägt Übungen vor, die zu deinem Wochenplan und deiner Erholung passen – nichts, was heute schon dran war oder in den nächsten 2 Tagen geplant ist.</p>
+          <p className="mt-0.5 text-[calc(12.5px*var(--dt))] text-muted">Die App schlägt Übungen vor, die zu deinem Wochenplan und deiner Erholung passen – nichts, was heute schon dran war oder in den nächsten 2 Tagen geplant ist.</p>
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {[10, 15, 20, 30].map((m) => (
               <Chip key={m} active={extra === m} onClick={() => setExtra(extra === m ? null : m)} className="h-9">
@@ -79,11 +79,11 @@ export function ExtraTimeSuggest({ open, session, onAdded }: { open: boolean; se
                     <div key={it.ex.id} className="flex items-center gap-3 rounded-xl bg-bg p-2.5">
                       <ExerciseIcon id={it.ex.id} pattern={it.ex.pattern} muscles={it.ex.muscles} size={42} />
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[14px] font-semibold">{it.ex.name}</div>
-                        <div className="text-[12px] text-muted">
+                        <div className="truncate text-[calc(14px*var(--dt))] font-semibold">{it.ex.name}</div>
+                        <div className="text-[calc(12px*var(--dt))] text-muted">
                           {it.sets} Sätze · ~{fmtMin(it.minutes)}
                         </div>
-                        <div className="text-[11.5px] leading-snug text-muted/90">{it.why}</div>
+                        <div className="text-[calc(11.5px*var(--dt))] leading-snug text-muted/90">{it.why}</div>
                       </div>
                       <button onClick={() => add([it])} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-fg text-bg" aria-label={`${it.ex.name} hinzufügen`}>
                         <Plus size={17} />
@@ -97,9 +97,9 @@ export function ExtraTimeSuggest({ open, session, onAdded }: { open: boolean; se
                   )}
                 </>
               ) : (
-                <p className="rounded-xl bg-bg px-3 py-2.5 text-[13px] text-muted">Heute nichts Sinnvolles mehr: Die offenen Muskeln sind entweder schon trainiert, noch ermüdet oder bald im Plan. Mehr bringt diese Woche wenig – gut erholen.</p>
+                <p className="rounded-xl bg-bg px-3 py-2.5 text-[calc(13px*var(--dt))] text-muted">Heute nichts Sinnvolles mehr: Die offenen Muskeln sind entweder schon trainiert, noch ermüdet oder bald im Plan. Mehr bringt diese Woche wenig – gut erholen.</p>
               )}
-              {sug.skipped.length > 0 && <p className="text-[11.5px] text-muted">Nicht vorgeschlagen: {sug.skipped.join(' · ')}</p>}
+              {sug.skipped.length > 0 && <p className="text-[calc(11.5px*var(--dt))] text-muted">Nicht vorgeschlagen: {sug.skipped.join(' · ')}</p>}
             </div>
           )}
     </>

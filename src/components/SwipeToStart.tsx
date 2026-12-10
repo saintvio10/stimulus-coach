@@ -43,7 +43,7 @@ export function SwipeToStart({ label = 'Zum Starten wischen', onComplete, classN
     >
       <div className="absolute inset-y-1 left-1 rounded-full bg-accent/25" style={{ width: x + THUMB }} />
       <span
-        className="pointer-events-none absolute inset-0 flex items-center justify-center pl-12 text-[15px] font-medium text-bg transition-opacity"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center pl-12 text-[calc(15px*var(--dt))] font-medium text-bg transition-opacity"
         style={{ opacity: 1 - (x / (max() || 1)) * 0.9 }}
       >
         {label}

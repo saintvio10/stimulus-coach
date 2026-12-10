@@ -62,9 +62,9 @@ export function PRCelebration() {
           <div className="grid h-16 w-16 place-items-center gold-bg rounded-full text-[#3a2a08] shadow-[0_0_34px_rgba(226,182,90,.75)]">
             <Trophy size={32} strokeWidth={2.4} />
           </div>
-          <div className="text-[26px] font-bold leading-tight">{pr.title}</div>
-          <div className="gold-text text-[14px] font-semibold">{pr.exercise}</div>
-          <div className="text-[14px] text-fg/75">{pr.sub}</div>
+          <div className="text-[calc(26px*var(--dt))] font-bold leading-tight">{pr.title}</div>
+          <div className="gold-text text-[calc(14px*var(--dt))] font-semibold">{pr.exercise}</div>
+          <div className="text-[calc(14px*var(--dt))] text-fg/75">{pr.sub}</div>
         </div>
       </div>
     </div>

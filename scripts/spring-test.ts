@@ -1,0 +1,22 @@
+// Prüft die Feder-/Schwung-Helfer (Apple „Designing Fluid Interfaces“)
+import { __setLinearSupport, project, rubberband, spring } from '../src/lib/spring';
+let ok = 0, bad = 0;
+const check = (name: string, cond: boolean, info = '') => { cond ? ok++ : bad++; console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' – ' + info : ''}`); };
+(globalThis as any).CSS = { supports: () => true };
+const crit = spring({ damping: 1, response: 0.4 });
+check('kritisch gedämpft: endet bei 1, kein Überschwingen', (() => { const v = crit.easing.slice(7, -1).split(', ').map(Number); return v[v.length - 1] === 1 && Math.max(...v) <= 1.0001 && v[0] === 0; })(), crit.ms + ' ms');
+check('Response 0,4 s ruht nach 0,3–0,7 s', crit.ms > 300 && crit.ms < 700, crit.ms + ' ms');
+const bouncy = spring({ damping: 0.8, response: 0.3 });
+check('Dämpfung 0,8 schwingt leicht über (1–8 %)', (() => { const m = Math.max(...bouncy.easing.slice(7, -1).split(', ').map(Number)); return m > 1.005 && m < 1.08; })(), bouncy.easing.slice(0, 60));
+const fast = spring({ damping: 1, response: 0.3, velocity: 2000, distance: 300 });
+const slow = spring({ damping: 1, response: 0.3, velocity: 0, distance: 300 });
+const at = (e: string, i: number) => Number(e.slice(7, -1).split(', ')[i]);
+check('Fingergeschwindigkeit wird übernommen (schnellerer Start)', at(fast.easing, 2) > at(slow.easing, 2) + 0.05, `${at(fast.easing, 2)} vs ${at(slow.easing, 2)}`);
+check('Projektion: 0 px/s → 0', project(0) === 0);
+check('Projektion: 1000 px/s → ≈ 499 px (Apple, 0,998)', Math.abs(project(1000) - 499) < 1, String(project(1000)));
+check('Gummiband: wächst, bleibt unter der Strecke', rubberband(100, 600) < 100 && rubberband(200, 600) > rubberband(100, 600) && rubberband(-100, 600) < 0, `${rubberband(100, 600).toFixed(1)} / ${rubberband(200, 600).toFixed(1)}`);
+__setLinearSupport(false);
+const fb = spring({ damping: 1, response: 0.3 });
+check('Fallback ohne linear(): cubic-bezier', fb.easing.startsWith('cubic-bezier('), fb.easing);
+console.log(`\n${ok}/${ok + bad} bestanden`);
+if (bad) (globalThis as { process?: { exit: (n: number) => void } }).process?.exit(1);

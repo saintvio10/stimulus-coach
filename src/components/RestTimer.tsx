@@ -169,9 +169,9 @@ export function RestTimer() {
         <div className={cn('pointer-events-auto flex animate-fade-up items-center rounded-full border py-1 pl-1 pr-1 shadow-xl backdrop-blur-xl', done ? 'border-rec-green/40 bg-rec-green/20' : 'border-line/10 bg-raised/90')}>
           <button type="button" onClick={() => setHiddenFor(null)} aria-label="Pausen-Timer wieder einblenden" className="flex items-center gap-2 pr-2">
             <RestRing frac={frac} left={left} done={done} size={34} stroke={3.5}>
-              <span className={cn('text-[9px] font-bold', done ? 'text-rec-green' : 'text-muted')}>{done ? '✓' : ''}</span>
+              <span className={cn('text-[calc(11px*var(--dt))] font-bold', done ? 'text-rec-green' : 'text-muted')}>{done ? '✓' : ''}</span>
             </RestRing>
-            <span className={cn('tnum text-[15px] font-semibold', done && 'text-rec-green')} data-testid="rest-mini-left">
+            <span className={cn('tnum text-[calc(15px*var(--dt))] font-semibold', done && 'text-rec-green')} data-testid="rest-mini-left">
               {done ? 'Los' : fmtClock(left)}
             </span>
           </button>
@@ -205,24 +205,24 @@ export function RestTimer() {
           <button type="button" onClick={openFocus} aria-label="Fokus-Modus der aktuellen Übung öffnen" className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
             {/* letzte 3 Sekunden: Ring pulsiert im Sekundentakt */}
             <RestRing key={!done && left <= 3 ? `t${Math.ceil(left)}` : 'ring'} className={!done && left <= 3 ? 'animate-tick' : undefined} frac={frac} left={left} done={done} size={42} stroke={4}>
-              <span className={cn('tnum text-[9.5px] font-bold', done ? 'text-rec-green' : 'text-muted')}>{done ? '✓' : `${Math.round(frac * 100)}%`}</span>
+              <span className={cn('tnum text-[calc(11px*var(--dt))] font-bold', done ? 'text-rec-green' : 'text-muted')}>{done ? '✓' : `${Math.round(frac * 100)}%`}</span>
             </RestRing>
             <div className="min-w-0 flex-1">
-              <div className="tnum flex items-baseline gap-1.5 text-[22px] font-semibold leading-none tracking-tight" data-testid="rest-left">
+              <div className="tnum flex items-baseline gap-1.5 text-[calc(22px*var(--dt))] font-semibold leading-none tracking-tight" data-testid="rest-left">
                 {done ? 'Los geht’s' : fmtClock(left)}
                 {swipe.sum !== 0 ? (
-                  <span className={cn('animate-fade-up text-[12px] font-bold', swipe.sum > 0 ? 'text-accent' : 'text-rec-orange')} data-testid="rest-delta">
+                  <span className={cn('animate-fade-up text-[calc(12px*var(--dt))] font-bold', swipe.sum > 0 ? 'text-accent' : 'text-rec-orange')} data-testid="rest-delta">
                     {swipe.sum > 0 ? '+' : '−'}
                     {Math.abs(swipe.sum)} s
                   </span>
                 ) : (
-                  <span className="text-[11px] font-medium text-muted" data-testid="rest-head">
+                  <span className="text-[calc(11px*var(--dt))] font-medium text-muted" data-testid="rest-head">
                     {done ? 'Pause vorbei' : `von ${fmtClock(timer.total)}`}
                     {timer.pausedLeft != null && ' · pausiert'}
                   </span>
                 )}
               </div>
-              <div className="mt-1 truncate text-[12.5px] font-medium text-fg/85" data-testid="rest-next">
+              <div className="mt-1 truncate text-[calc(12.5px*var(--dt))] font-medium text-fg/85" data-testid="rest-next">
                 <span className="text-muted">Ziel:</span> {nextTxt}
               </div>
             </div>

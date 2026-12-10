@@ -21,7 +21,7 @@ export function BackupButton({ dark, className }: { dark?: boolean; className?: 
         if (resultText[r]) toast(resultText[r]);
       }}
       className={cn(
-        'flex h-12 items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold transition active:scale-[0.99]',
+        'flex h-12 items-center justify-center gap-2 rounded-full text-[calc(14.5px*var(--dt))] font-semibold transition active:scale-[0.99]',
         dark ? 'bg-fg/10 text-fg' : 'bg-fg text-bg',
         state === 'done' && (dark ? 'bg-rec-green/15 text-rec-green' : 'bg-rec-green/10 text-rec-green'),
         className,
@@ -48,8 +48,8 @@ export function BackupReminder() {
           <ShieldCheck size={19} />
         </span>
         <div className="min-w-0">
-          <div className="text-[15px] font-semibold">Sicherung fällig</div>
-          <div className="text-[12.5px] leading-snug text-muted">
+          <div className="text-[calc(15px*var(--dt))] font-semibold">Sicherung fällig</div>
+          <div className="text-[calc(12.5px*var(--dt))] leading-snug text-muted">
             {days == null ? 'Noch nie gesichert' : `Letzte vor ${days} Tagen`} · {unsaved} {unsaved === 1 ? 'Training' : 'Trainings'} nur auf diesem Gerät
           </div>
         </div>
@@ -58,7 +58,7 @@ export function BackupReminder() {
         <BackupButton className="flex-1" />
         <button
           onClick={() => mutate((d) => void (d.settings.backupSnoozeUntil = Date.now() + 2 * 86_400_000))}
-          className="h-12 rounded-full px-4 text-[13.5px] font-medium text-muted hover:text-fg"
+          className="h-12 rounded-full px-4 text-[calc(13.5px*var(--dt))] font-medium text-muted hover:text-fg"
         >
           Nicht jetzt
         </button>

@@ -90,7 +90,7 @@ function PlanView() {
         <Button variant="outline" onClick={() => s.startSession(null, 'Freies Training')}>
           <Plus size={15} /> Freies Training starten
         </Button>
-        <HomeWorkoutButton className="h-10 text-[13.5px]" label="Ohne Gym (unterwegs)" />
+        <HomeWorkoutButton className="h-10 text-[calc(13.5px*var(--dt))]" label="Ohne Gym (unterwegs)" />
         <Button variant="ghost" onClick={() => go('kalender')}>
           Woche planen
         </Button>
@@ -175,8 +175,8 @@ function Workout({ session }: { session: Session }) {
       >
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="truncate text-[17px] font-semibold">{session.title}</div>
-            <div className="tnum text-[12px] text-muted">
+            <div className="truncate text-[calc(17px*var(--dt))] font-semibold">{session.title}</div>
+            <div className="tnum text-[calc(12px*var(--dt))] text-muted">
               {session.backfill ? (
                 <span className="font-medium text-accent" data-testid="backfill-label">Nachtragen für {WEEKDAYS_LONG[weekdayOf(session.date)]}, {fmtDate(session.date)}</span>
               ) : (
@@ -213,12 +213,12 @@ function Workout({ session }: { session: Session }) {
       </div>
 
       {session.exercises.length === 0 && (
-        <Card className="text-center text-[13px] text-muted">
+        <Card className="text-center text-[calc(13px*var(--dt))] text-muted">
           Noch keine Übungen. Füge unten deine erste Übung hinzu.
         </Card>
       )}
 
-      {newbie && session.exercises.length > 0 && !session.exercises.some((e) => e.sets.some((x) => x.done)) && <p className="-mb-1 px-1 text-[11.5px] text-muted">Tipp: Übung nach links wischen, um sie zu entfernen, wenn du sie nicht schaffst.</p>}
+      {newbie && session.exercises.length > 0 && !session.exercises.some((e) => e.sets.some((x) => x.done)) && <p className="-mb-1 px-1 text-[calc(11.5px*var(--dt))] text-muted">Tipp: Übung nach links wischen, um sie zu entfernen, wenn du sie nicht schaffst.</p>}
       {/* Übungen gleiten beim Umsortieren, Austauschen oder Hinzufügen an ihren Platz */}
       <div ref={listRef} className="flex flex-col gap-3">
       {session.exercises.map((se, i) => {
@@ -515,7 +515,7 @@ function ExerciseCard({
           <ExerciseIcon id={ex.id} pattern={ex.pattern} muscles={ex.muscles} size={48} />
           <span
             className={cn(
-              'tnum absolute -left-1 -top-1 grid h-5 w-5 place-items-center rounded-full text-[10px] font-semibold ring-1',
+              'tnum absolute -left-1 -top-1 grid h-5 w-5 place-items-center rounded-full text-[calc(11px*var(--dt))] font-semibold ring-1',
               complete ? 'bg-rec-green text-bg ring-rec-green' : 'bg-bg text-muted ring-line/10',
             )}
           >
@@ -524,22 +524,22 @@ function ExerciseCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="truncate text-[15px] font-semibold">{ex.name}</span>
+            <span className="truncate text-[calc(15px*var(--dt))] font-semibold">{ex.name}</span>
             {isCurrent && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-fg/15 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-fg">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-fg/15 px-2 py-0.5 text-[calc(11px*var(--dt))] font-bold uppercase tracking-wide text-fg">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-fg shadow-[0_0_6px_rgb(var(--fg)/0.9)]" /> Jetzt
               </span>
             )}
             {se.superset && <Badge tone="accent">{se.superset}</Badge>}
           </div>
-          <div className="tnum text-[12px] text-muted">
+          <div className="tnum text-[calc(12px*var(--dt))] text-muted">
             {se.skipped && se.missed ? 'Nicht gemacht · wird nachgeholt' : se.skipped ? 'Übersprungen' : `${doneN}/${se.sets.length} Sätze${se.missed ? ` (${se.missed} entfernt)` : ''} · ${se.repMin}–${se.repMax} Wdh. · RIR ${se.targetRir}${rec != null ? ` · ${fmtNum(rec)} kg` : ''}`}
           </div>
         </div>
         <ChevronDown size={18} className={cn('shrink-0 text-muted transition', open && 'rotate-180')} />
       </button>
       {!!se.missed && (
-        <div className="-mt-2 flex items-center justify-between gap-2 px-4 pb-3 text-[12px] text-muted">
+        <div className="-mt-2 flex items-center justify-between gap-2 px-4 pb-3 text-[calc(12px*var(--dt))] text-muted">
           <span>Entfernt – der Planer holt {se.skipped ? 'die Übung' : 'die Sätze'} in den nächsten Tagen nach.</span>
           <button
             data-noswiperow
@@ -564,7 +564,7 @@ function ExerciseCard({
             <ExerciseVisual ex={ex} />
             <button
               onClick={onFocus}
-              className="absolute left-3 top-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-bg/60 px-3 text-[12.5px] font-medium backdrop-blur"
+              className="absolute left-3 top-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-bg/60 px-3 text-[calc(12.5px*var(--dt))] font-medium backdrop-blur"
               aria-label="Fokus-Modus öffnen"
             >
               <Maximize2 size={13} /> Fokus
@@ -578,7 +578,7 @@ function ExerciseCard({
                 <span
                   key={m}
                   className={cn(
-                    'rounded-full px-2 py-0.5 text-[11px] font-medium backdrop-blur',
+                    'rounded-full px-2 py-0.5 text-[calc(11px*var(--dt))] font-medium backdrop-blur',
                     (c ?? 0) >= 0.75 ? 'bg-[rgb(var(--hl)/0.2)] text-[rgb(var(--hl))]' : 'bg-bg/60 text-fg/70',
                   )}
                 >
@@ -594,10 +594,10 @@ function ExerciseCard({
               <div className="flex items-start gap-2.5">
                 <TrendingUp size={18} className={cn('mt-0.5 shrink-0', rec! > lastW! ? 'text-rec-green' : 'rotate-180 text-rec-orange')} />
                 <div>
-                  <div className="tnum text-[15px] font-semibold">
+                  <div className="tnum text-[calc(15px*var(--dt))] font-semibold">
                     {rec! > lastW! ? 'Zeit für mehr Gewicht' : 'Vorschlag: etwas leichter'}: {fmtNum(lastW)} → {fmtNum(rec)} kg
                   </div>
-                  <div className="mt-0.5 line-clamp-2 text-[12px] text-muted">{se.adviceText ?? advice.text}</div>
+                  <div className="mt-0.5 line-clamp-2 text-[calc(12px*var(--dt))] text-muted">{se.adviceText ?? advice.text}</div>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -619,7 +619,7 @@ function ExerciseCard({
               </div>
               {askReason && (
                 <div className="flex flex-col gap-2 rounded-xl bg-bg/50 p-3">
-                  <div className="text-[12.5px] text-muted">Warum bleibst du bei {fmtNum(lastW)} kg?</div>
+                  <div className="text-[calc(12.5px*var(--dt))] text-muted">Warum bleibst du bei {fmtNum(lastW)} kg?</div>
                   <div className="flex flex-wrap gap-1.5">
                     {(
                       [
@@ -652,7 +652,7 @@ function ExerciseCard({
             </div>
           )}
           {se.decision && (
-            <div className="text-[12.5px] text-muted">
+            <div className="text-[calc(12.5px*var(--dt))] text-muted">
               {se.decision === 'accepted'
                 ? `✓ ${rec != null && lastW != null && rec < lastW ? 'Reduktion' : 'Steigerung'} auf ${fmtNum(rec)} kg übernommen.`
                 : rec != null && lastW != null && rec < lastW
@@ -668,7 +668,7 @@ function ExerciseCard({
 
           {/* Beschwerden aus dem heutigen Check-in */}
           {painJ.length > 0 && doneN === 0 && !se.skipped && (
-            <div className="flex flex-col gap-2 rounded-2xl border border-rec-red/30 bg-rec-red/[0.08] p-3.5 text-[13px]">
+            <div className="flex flex-col gap-2 rounded-2xl border border-rec-red/30 bg-rec-red/[0.08] p-3.5 text-[calc(13px*var(--dt))]">
               <div>
                 <b>Belastet {painJ.map((j) => JOINT_LABEL[j]).join(' & ')}</b> – du hast heute dort Beschwerden angegeben.
               </div>
@@ -700,7 +700,7 @@ function ExerciseCard({
             <Big compact label="Pause" value={fmtClock(se.restSec)} />
           </div>
             {advice.increaseRule && (
-              <div className="px-1 text-[11.5px] leading-snug text-muted">
+              <div className="px-1 text-[calc(11.5px*var(--dt))] leading-snug text-muted">
                 <span className="font-semibold text-fg/80">Erhöhen: </span>
                 {advice.increaseRule}
               </div>
@@ -708,14 +708,14 @@ function ExerciseCard({
           </div>
           {/* Sätze – für iPhone: große Stepper */}
           <div ref={setsRef} className="flex flex-col gap-2">
-            <div className="grid grid-cols-[1.75rem_1fr_1fr_3.25rem] gap-2 px-1 text-[10.5px] font-semibold uppercase tracking-wider text-muted">
+            <div className="grid grid-cols-[1.75rem_1fr_1fr_3.25rem] gap-2 px-1 text-[calc(11px*var(--dt))] font-semibold uppercase tracking-wider text-muted">
               <span>#</span>
               <span className="text-center">{ex.equipment === 'bodyweight' ? 'Zusatz (kg)' : 'Gewicht (kg)'}</span>
               <span className="text-center">{ex.unilateral ? 'Wdh. L / R' : 'Wdh.'}</span>
               <span />
             </div>
             {ex.unilateral && (
-              <p className="-mt-1 px-1 text-[11px] text-muted">Arme einzeln: mit dem schwächeren Arm beginnen, der andere macht gleich viele Wdh. Für den Fortschritt zählt der schwächere Arm.</p>
+              <p className="-mt-1 px-1 text-[calc(11px*var(--dt))] text-muted">Arme einzeln: mit dem schwächeren Arm beginnen, der andere macht gleich viele Wdh. Für den Fortschritt zählt der schwächere Arm.</p>
             )}
             {se.sets.map((st, i) => {
               const activeSet = !st.done && se.sets.findIndex((x) => !x.done) === i;
@@ -731,7 +731,7 @@ function ExerciseCard({
                       // nach kurzer Zeit wieder einklappen, solange der Satz erledigt bleibt
                       setTimeout(() => setOpenDone((x) => (x === st.id ? null : x)), 8000);
                     }}
-                    className={cn('flex h-9 items-center gap-2.5 rounded-xl bg-rec-green/[0.08] px-2.5 text-left text-[13px]', justDone === st.id && 'animate-fade-up')}
+                    className={cn('flex h-9 items-center gap-2.5 rounded-xl bg-rec-green/[0.08] px-2.5 text-left text-[calc(13px*var(--dt))]', justDone === st.id && 'animate-fade-up')}
                     aria-label={`Satz ${i + 1} erledigt – antippen zum Ändern`}
                     data-testid="set-done-row"
                   >
@@ -751,7 +751,7 @@ function ExerciseCard({
                       <span className="ml-1.5 font-normal text-muted">{st.failure ? 'MV' : st.rir != null ? `RIR ${st.rir}` : ''}</span>
                     </span>
                     {st.note && <MessageSquare size={13} className="shrink-0 text-accent" />}
-                    <span className="shrink-0 text-[11.5px] text-muted">ändern</span>
+                    <span className="shrink-0 text-[calc(11.5px*var(--dt))] text-muted">ändern</span>
                   </button>
                 );
               }
@@ -768,7 +768,7 @@ function ExerciseCard({
                 >
                   <div className="grid grid-cols-[1.75rem_1fr_1fr_3.25rem] items-center gap-2">
                     <button
-                      className="tnum select-none text-center text-[14px] font-semibold text-muted [-webkit-touch-callout:none]"
+                      className="tnum select-none text-center text-[calc(14px*var(--dt))] font-semibold text-muted [-webkit-touch-callout:none]"
                       onClick={() => setMenuFor(menuFor === st.id ? null : st.id)}
                       aria-label={`Satz ${i + 1}: Optionen`}
                       aria-expanded={menuFor === st.id}
@@ -804,7 +804,7 @@ function ExerciseCard({
                               : s.updateSet(session.id, se.uid, st.id, { [key]: v, [otherKey]: other, reps: v == null ? other : other == null ? v : Math.min(v, other), sides: 'split' });
                           return (
                             <div key={side} className="relative min-w-0">
-                              <span className="pointer-events-none absolute -left-1 -top-1 z-10 grid h-4 w-4 place-items-center rounded-full bg-accent text-[9px] font-bold text-white">{side}</span>
+                              <span className="pointer-events-none absolute -left-1 -top-1 z-10 grid h-4 w-4 place-items-center rounded-full bg-accent text-[calc(11px*var(--dt))] font-bold text-on-accent">{side}</span>
                               <NumStepper
                                 id={side === 'L' ? `r-${st.id}` : `rr-${st.id}`}
                                 value={val}
@@ -822,7 +822,7 @@ function ExerciseCard({
                             onClick={() => s.mutate((d) => void (d.exercises.find((x) => x.id === ex.id)!.linkSides = ex.linkSides === false))}
                             className={cn(
                               'absolute right-1/2 top-1/2 z-20 grid h-6 w-6 -translate-y-1/2 translate-x-1/2 place-items-center rounded-full ring-2 ring-raised',
-                              ex.linkSides !== false ? 'bg-accent text-white' : 'bg-bg text-muted',
+                              ex.linkSides !== false ? 'bg-accent text-on-accent' : 'bg-bg text-muted',
                             )}
                             aria-label={ex.linkSides !== false ? 'Links/Rechts getrennt eintragen' : 'Links/Rechts verknüpfen'}
                             title={ex.linkSides !== false ? 'Verknüpft: beide Seiten gleich' : 'Getrennt: Seiten einzeln'}
@@ -864,12 +864,12 @@ function ExerciseCard({
                   </div>
                   {(activeSet || noteFor === st.id) && !st.done && (
                     <div className="flex items-center gap-1.5 pl-[2.25rem]">
-                      <span className="w-8 text-[10.5px] font-semibold uppercase tracking-wider text-muted">RIR</span>
+                      <span className="w-8 text-[calc(11px*var(--dt))] font-semibold uppercase tracking-wider text-muted">RIR</span>
                       {[0, 1, 2, 3, 4].map((r) => (
                         <button
                           key={r}
                           onClick={() => s.updateSet(session.id, se.uid, st.id, { rir: r, rirSet: true, failure: false })}
-                          className={cn('tnum h-9 min-w-9 flex-1 rounded-lg text-[14px] font-semibold', !(st.failure || (s.settings.defaultMv !== false && !st.rirSet)) && (st.rir ?? se.targetRir) === r ? 'bg-fg text-bg' : 'bg-bg text-muted')}
+                          className={cn('tnum h-9 min-w-9 flex-1 rounded-lg text-[calc(14px*var(--dt))] font-semibold', !(st.failure || (s.settings.defaultMv !== false && !st.rirSet)) && (st.rir ?? se.targetRir) === r ? 'bg-fg text-bg' : 'bg-bg text-muted')}
                         >
                           {r}
                         </button>
@@ -881,7 +881,7 @@ function ExerciseCard({
                           const on = st.failure || (s.settings.defaultMv !== false && !st.rirSet);
                           s.updateSet(session.id, se.uid, st.id, on ? { failure: false, rir: se.targetRir, rirSet: true } : { failure: true, rir: 0, rirSet: true });
                         }}
-                        className={cn('h-9 rounded-lg px-2.5 text-[12px] font-semibold', st.failure || (s.settings.defaultMv !== false && !st.rirSet) ? 'bg-rec-red/20 text-rec-red' : 'bg-bg text-muted')}
+                        className={cn('h-9 rounded-lg px-2.5 text-[calc(12px*var(--dt))] font-semibold', st.failure || (s.settings.defaultMv !== false && !st.rirSet) ? 'bg-rec-red/20 text-rec-red' : 'bg-bg text-muted')}
                       >
                         MV
                       </button>
@@ -895,7 +895,7 @@ function ExerciseCard({
                     />
                   )}
                   {st.done && (
-                    <div className="tnum pl-[2.25rem] text-[11.5px] text-muted">
+                    <div className="tnum pl-[2.25rem] text-[calc(11.5px*var(--dt))] text-muted">
                       {prIds.has(st.id) && <span className="gold-text mr-1.5 font-semibold">🏆 Rekord</span>}
                       {(st.reps ?? 0) >= se.repMax && <span className="mr-1.5 font-semibold text-rec-green">✓ oberes Ende</span>}
                       {ex.unilateral && sideMeasured(st) && `Links ${st.repsL} · Rechts ${st.repsR} · `}
@@ -954,7 +954,7 @@ function ExerciseCard({
             })}
             <LiveAdjustBanner sessionId={session.id} se={se} ex={ex} />
             {newbie && (
-              <p className="px-1 text-[11px] text-muted">
+              <p className="px-1 text-[calc(11px*var(--dt))] text-muted">
                 Satz → wischen = erledigt · Zahl halten &amp; ziehen = ändern · Satz halten = Optionen
               </p>
             )}
@@ -962,7 +962,7 @@ function ExerciseCard({
 
           {/* Aufwärmen: deutlich schwächer/stärker als erwartet? */}
           {isCurrent && doneN === 0 && !se.skipped && rec != null && rec > 0 && (
-            <div className="rounded-2xl bg-raised px-3.5 py-3 text-[13px]">
+            <div className="rounded-2xl bg-raised px-3.5 py-3 text-[calc(13px*var(--dt))]">
               <div className="mb-2 text-muted">Wie fühlte sich das Aufwärmen an? (optional)</div>
               <div className="flex flex-wrap gap-1.5">
                 {(
@@ -984,7 +984,7 @@ function ExerciseCard({
                 if (!first || to === cur) return null;
                 return (
                   <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className="text-[12.5px]">
+                    <span className="text-[calc(12.5px*var(--dt))]">
                       {se.warmup === 'hard' ? 'Vorschlag: Arbeitssätze eine Stufe leichter' : 'Vorschlag: eine Stufe schwerer'} – {fmtNum(to)} kg statt {fmtNum(cur)} kg.
                     </span>
                     <Button
@@ -1005,7 +1005,7 @@ function ExerciseCard({
           )}
 
           {complete && (
-            <div className="flex items-center gap-2 rounded-xl bg-rec-green/10 px-3 py-2.5 text-[13px] text-rec-green">
+            <div className="flex items-center gap-2 rounded-xl bg-rec-green/10 px-3 py-2.5 text-[calc(13px*var(--dt))] text-rec-green">
               <Check size={15} className="shrink-0" /> Optimale Satzzahl erreicht ({se.sets.length}). Weitere Sätze bringen heute kaum Zusatznutzen – weiter zur nächsten Übung.
             </div>
           )}
@@ -1015,15 +1015,15 @@ function ExerciseCard({
             if (!v) return null;
             const toneCls = { good: 'text-rec-green', mixed: 'text-rec-yellow', light: 'text-accent', heavy: 'text-rec-orange' };
             return (
-              <div className="rounded-xl bg-raised px-3.5 py-3 text-[13px]">
-                <div className={cn('text-[14.5px] font-semibold', toneCls[v.tone])}>{v.title}</div>
+              <div className="rounded-xl bg-raised px-3.5 py-3 text-[calc(13px*var(--dt))]">
+                <div className={cn('text-[calc(14.5px*var(--dt))] font-semibold', toneCls[v.tone])}>{v.title}</div>
                 <ul className="mt-1.5 flex flex-col gap-1 text-fg/80">
                   {v.points.map((pt) => (
                     <li key={pt}>· {pt}</li>
                   ))}
                 </ul>
                 <div className="mt-2 font-semibold">{v.next}</div>
-                <div className="mt-2 flex items-center gap-2 text-[12px] text-muted">
+                <div className="mt-2 flex items-center gap-2 text-[calc(12px*var(--dt))] text-muted">
                   Gefühlt anders?
                   {(['easy', 'hard'] as const).map((fv) => (
                     <button
@@ -1093,7 +1093,7 @@ function ExerciseCard({
             </div>
           )}
           {showCues && (
-            <div className="flex flex-col gap-2 rounded-xl bg-raised p-3 text-[13px]">
+            <div className="flex flex-col gap-2 rounded-xl bg-raised p-3 text-[calc(13px*var(--dt))]">
               <ul className="flex list-disc flex-col gap-1 pl-4">
                 {ex.cues.map((c) => (
                   <li key={c}>{c}</li>
@@ -1112,17 +1112,17 @@ function ExerciseCard({
           )}
           {/* Details & Begründung – eingeklappt, damit man sofort eintragen kann */}
           <details className="group rounded-2xl bg-raised/60" data-testid="ex-details">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-3 text-[13px] font-medium [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-3 text-[calc(13px*var(--dt))] font-medium [&::-webkit-details-marker]:hidden">
               Details, Verlauf &amp; Begründung
               <ChevronDown size={16} className="text-muted transition group-open:rotate-180" />
             </summary>
             <div className="flex flex-col gap-3 px-3 pb-3">
-          <div className="flex flex-col gap-1 text-[12.5px] text-muted">
+          <div className="flex flex-col gap-1 text-[calc(12.5px*var(--dt))] text-muted">
             <span>
               Ziel-RIR {se.targetRir}{last ? '' : ' · Erstes Mal – Gewicht frei wählen'}
             </span>
             {se.why && (
-              <span className="rounded-xl bg-raised px-3 py-2 text-[12.5px] leading-relaxed text-fg/85">
+              <span className="rounded-xl bg-raised px-3 py-2 text-[calc(12.5px*var(--dt))] leading-relaxed text-fg/85">
                 <span className="font-semibold">Warum diese Übung? </span>
                 {se.why}
               </span>
@@ -1131,12 +1131,12 @@ function ExerciseCard({
           </div>
 
           {!(((incAdvice && lastW != null && rec != null && rec > lastW) || (decAdvice && lastW != null && rec != null && rec < lastW)) && !se.decision && doneN === 0) && (
-          <div className={cn('rounded-xl px-3 py-2.5 text-[13px]', advice.type === 'increase' ? 'bg-rec-green/10 text-rec-green' : advice.type === 'deload' || advice.type === 'decrease' ? 'bg-rec-orange/10 text-rec-orange' : 'bg-raised text-fg/85')}>
+          <div className={cn('rounded-xl px-3 py-2.5 text-[calc(13px*var(--dt))]', advice.type === 'increase' ? 'bg-rec-green/10 text-rec-green' : advice.type === 'deload' || advice.type === 'decrease' ? 'bg-rec-orange/10 text-rec-orange' : 'bg-raised text-fg/85')}>
             <span className="flex gap-2">
               <Zap size={14} className="mt-0.5 shrink-0" />
               <span>
                 {se.adviceText ?? advice.text}
-                {advice.rangeNote && !(se.adviceText ?? advice.text).includes('Zielbereich') && <span className="mt-1 block text-[12px] opacity-80">{advice.rangeNote}</span>}
+                {advice.rangeNote && !(se.adviceText ?? advice.text).includes('Zielbereich') && <span className="mt-1 block text-[calc(12px*var(--dt))] opacity-80">{advice.rangeNote}</span>}
               </span>
             </span>
           </div>
@@ -1147,10 +1147,10 @@ function ExerciseCard({
             <div className="flex items-center gap-3 rounded-2xl bg-raised px-3.5 py-3">
               <History size={17} className="shrink-0 text-muted" />
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Letztes Mal · {fmtShortDay(last.date)}</div>
-                <div className="tnum mt-0.5 text-[15px] font-semibold">
+                <div className="text-[calc(11px*var(--dt))] font-semibold uppercase tracking-wider text-muted">Letztes Mal · {fmtShortDay(last.date)}</div>
+                <div className="tnum mt-0.5 text-[calc(15px*var(--dt))] font-semibold">
                   {new Set(last.sets.map((x) => x.weight)).size > 1 ? (
-                    <span className="text-[14px]">{last.sets.map((x) => `${fmtNum(x.weight)} × ${x.reps}`).join(' · ')}</span>
+                    <span className="text-[calc(14px*var(--dt))]">{last.sets.map((x) => `${fmtNum(x.weight)} × ${x.reps}`).join(' · ')}</span>
                   ) : (
                     <>
                       {fmtNum(last.sets[0].weight)} kg <span className="font-normal text-muted">× {last.sets.map((x) => x.reps).join(' / ')} Wdh.</span>
@@ -1159,14 +1159,14 @@ function ExerciseCard({
                 </div>
               </div>
               {last.feedback && (
-                <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', last.feedback === 'hard' ? 'bg-rec-orange/15 text-rec-orange' : last.feedback === 'easy' ? 'bg-accent/15 text-accent' : 'bg-rec-green/15 text-rec-green')}>
+                <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[calc(11px*var(--dt))] font-medium', last.feedback === 'hard' ? 'bg-rec-orange/15 text-rec-orange' : last.feedback === 'easy' ? 'bg-accent/15 text-accent' : 'bg-rec-green/15 text-rec-green')}>
                   {last.feedback === 'hard' ? 'war zu schwer' : last.feedback === 'easy' ? 'war zu leicht' : 'war passend'}
                 </span>
               )}
             </div>
           )}
           <ExerciseHistory ex={ex} sessions={s.sessions} excludeSessionId={session.id} />
-              <p className="px-1 text-[11px] text-muted">Vorausgefüllt mit der Empfehlung. Ein geändertes Gewicht wird automatisch in die folgenden Sätze übernommen – meist musst du nur die Wiederholungen anpassen.</p>
+              <p className="px-1 text-[calc(11px*var(--dt))] text-muted">Vorausgefüllt mit der Empfehlung. Ein geändertes Gewicht wird automatisch in die folgenden Sätze übernommen – meist musst du nur die Wiederholungen anpassen.</p>
             </div>
           </details>
           {(noteOpen || !!se.note) && (
@@ -1213,11 +1213,11 @@ function WorkoutProgress({ session, now, onJump }: { session: Session; now: numb
   return (
     <div className="mt-3 flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <div className="tnum text-[22px] font-semibold leading-none tracking-tight">
+        <div className="tnum text-[calc(22px*var(--dt))] font-semibold leading-none tracking-tight">
           {pct}
-          <span className="text-[14px] text-muted">%</span>
+          <span className="text-[calc(14px*var(--dt))] text-muted">%</span>
         </div>
-        <div className="tnum text-[12.5px] text-muted">
+        <div className="tnum text-[calc(12.5px*var(--dt))] text-muted">
           Übung <span className="font-semibold text-fg">{Math.min(curIdx + 1, list.length)}</span>/{list.length} · Satz{' '}
           <span className="font-semibold text-fg">{done}</span>/{total}
         </div>
@@ -1251,7 +1251,7 @@ function WorkoutProgress({ session, now, onJump }: { session: Session; now: numb
           })}
         </div>
       </GlowProgress>
-      <div className="tnum flex justify-between text-[11px] text-muted">
+      <div className="tnum flex justify-between text-[calc(11px*var(--dt))] text-muted">
         <span className="truncate">{current ? `Jetzt: ${exMap.get(current.exerciseId)?.name ?? ''}` : 'Alle Übungen erledigt – Training beenden'}</span>
         <span className="shrink-0">
           {session.backfill ? 'nachgetragen · Dauer wird geschätzt' : `${fmtMin(elapsedMin)} von ~${fmtMin(session.estMinutes ?? session.plannedMinutes)}`}
@@ -1264,10 +1264,10 @@ function WorkoutProgress({ session, now, onJump }: { session: Session; now: numb
 function Big({ label, value, unit, accent, compact }: { label: string; value: string; unit?: string; accent?: boolean; compact?: boolean }) {
   return (
     <div className={cn('min-w-0 rounded-2xl bg-raised px-2 text-center', compact ? 'py-1.5' : 'py-2.5')}>
-      <div className="text-[10px] font-medium uppercase tracking-wider text-muted">{label}</div>
-      <div className={cn('tnum truncate font-semibold leading-tight', compact ? 'text-[16px]' : 'mt-0.5 text-[19px]', accent && 'text-accent')}>
+      <div className="text-[calc(11px*var(--dt))] font-medium uppercase tracking-wider text-muted">{label}</div>
+      <div className={cn('tnum truncate font-semibold leading-tight', compact ? 'text-[calc(16px*var(--dt))]' : 'mt-0.5 text-[calc(19px*var(--dt))]', accent && 'text-accent')}>
         {value}
-        {unit && <span className="ml-0.5 text-[12px] font-medium text-muted">{unit}</span>}
+        {unit && <span className="ml-0.5 text-[calc(12px*var(--dt))] font-medium text-muted">{unit}</span>}
       </div>
     </div>
   );
@@ -1334,7 +1334,7 @@ function NumStepper({
         autoComplete="off"
         disabled={disabled}
         aria-label={label}
-        className="tnum h-full min-w-0 flex-1 bg-transparent text-center text-[18px] font-semibold text-fg placeholder:text-muted/50 focus:outline-none"
+        className="tnum h-full min-w-0 flex-1 bg-transparent text-center text-[calc(18px*var(--dt))] font-semibold text-fg placeholder:text-muted focus:outline-none"
         placeholder={placeholder}
         value={shown}
         onFocus={(e) => e.target.select()}
@@ -1359,9 +1359,9 @@ function NumStepper({
 function Info({ label, value, sub, accent }: { label: string; value: React.ReactNode; sub?: string; accent?: boolean }) {
   return (
     <div className="min-w-0 rounded-xl bg-raised px-2.5 py-2">
-      <div className="truncate text-[10.5px] text-muted">{label}</div>
-      <div className={cn('tnum truncate text-[14px] font-semibold', accent && 'text-accent')}>{value}</div>
-      {sub && <div className="tnum truncate text-[10.5px] text-muted">{sub}</div>}
+      <div className="truncate text-[calc(11px*var(--dt))] text-muted">{label}</div>
+      <div className={cn('tnum truncate text-[calc(14px*var(--dt))] font-semibold', accent && 'text-accent')}>{value}</div>
+      {sub && <div className="tnum truncate text-[calc(11px*var(--dt))] text-muted">{sub}</div>}
     </div>
   );
 }
@@ -1396,11 +1396,11 @@ export function ExercisePicker({
     <button key={e.id} onClick={() => onPick(e, mode === 'swap' ? pauseReason ?? undefined : undefined)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-raised">
       <ExerciseIcon id={e.id} pattern={e.pattern} muscles={e.muscles} size={44} />
       <div className="min-w-0">
-        <div className="truncate text-[14px] font-medium">
+        <div className="truncate text-[calc(14px*var(--dt))] font-medium">
           {e.name}
-          {painConflict(e, pain).length > 0 && <span className="ml-1.5 rounded-full bg-rec-red/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-rec-red">belastet {painConflict(e, pain).map((j) => JOINT_LABEL[j]).join('/')}</span>}
+          {painConflict(e, pain).length > 0 && <span className="ml-1.5 rounded-full bg-rec-red/15 px-1.5 py-0.5 text-[calc(11px*var(--dt))] font-semibold text-rec-red">belastet {painConflict(e, pain).map((j) => JOINT_LABEL[j]).join('/')}</span>}
         </div>
-        <div className="truncate text-[12px] text-muted">
+        <div className="truncate text-[calc(12px*var(--dt))] text-muted">
           {Object.keys(e.muscles)
             .map((m) => MUSCLE[m as keyof typeof MUSCLE].short)
             .join(', ')}
@@ -1413,7 +1413,7 @@ export function ExercisePicker({
       <Input id="picker-q" placeholder="Suchen…" value={q} onChange={(e) => setQ(e.target.value)} className="mb-2" />
       {mode === 'swap' && (
         <div className="mb-3 rounded-xl bg-raised p-2.5">
-          <div className="mb-1.5 text-[12px] text-muted">Grund (optional) – bestimmt, ob {current?.name ?? 'die Übung'} künftig wieder eingeplant wird:</div>
+          <div className="mb-1.5 text-[calc(12px*var(--dt))] text-muted">Grund (optional) – bestimmt, ob {current?.name ?? 'die Übung'} künftig wieder eingeplant wird:</div>
           <div className="flex flex-wrap gap-1.5">
             <Chip active={pauseReason === null} onClick={() => setPauseReason(null)} className="h-8">
               Nur heute
@@ -1447,7 +1447,7 @@ export function ExercisePicker({
           {g.items.map(row)}
         </div>
       ))}
-      {!list.length && <p className="py-6 text-center text-[13px] text-muted">Keine passende Übung. Lege eigene Übungen unter „Übungen“ an.</p>}
+      {!list.length && <p className="py-6 text-center text-[calc(13px*var(--dt))] text-muted">Keine passende Übung. Lege eigene Übungen unter „Übungen“ an.</p>}
       <div className="hidden">
         <Dumbbell />
       </div>
@@ -1457,7 +1457,7 @@ export function ExercisePicker({
 
 function MenuItem({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="flex h-10 items-center gap-2 rounded-xl bg-bg/60 px-3 text-left text-[13px] font-medium hover:bg-bg">
+    <button onClick={onClick} className="flex h-10 items-center gap-2 rounded-xl bg-bg/60 px-3 text-left text-[calc(13px*var(--dt))] font-medium hover:bg-bg">
       <span className="text-muted">{icon}</span>
       {label}
     </button>

@@ -56,29 +56,29 @@ export function DaySummary({ eaten, t }: { eaten: EntrySum; t: DayTargets }) {
           <div className="absolute inset-0 flex flex-col items-center justify-center pb-3 text-center" data-testid="kcal-state" data-state={logged ? st.state : 'empty'}>
             {!logged ? (
               <>
-                <div className="tnum text-[30px] font-bold leading-none tracking-tight">{fmtK(t.kcal)}</div>
-                <div className="mt-1 text-[12px] text-muted">noch nichts eingetragen</div>
+                <div className="tnum text-[calc(30px*var(--dt))] font-bold leading-none tracking-tight">{fmtK(t.kcal)}</div>
+                <div className="mt-1 text-[calc(12px*var(--dt))] text-muted">noch nichts eingetragen</div>
               </>
             ) : st.state === 'below' ? (
               <>
-                <div className="tnum text-[30px] font-bold leading-none tracking-tight">{fmtK(t.kcal - k)}</div>
-                <div className="mt-1 text-[12px] text-muted">Übrig · Zielbereich ab {fmtK(t.kcalMin)}</div>
+                <div className="tnum text-[calc(30px*var(--dt))] font-bold leading-none tracking-tight">{fmtK(t.kcal - k)}</div>
+                <div className="mt-1 text-[calc(12px*var(--dt))] text-muted">Übrig · Zielbereich ab {fmtK(t.kcalMin)}</div>
               </>
             ) : st.state === 'in' ? (
               <>
-                <div className="text-[15px] font-bold leading-tight text-rec-green">Im Zielbereich</div>
-                <div className="tnum mt-1 max-w-[120px] text-[11.5px] leading-snug text-muted">{st.toMax > 0 ? `noch bis zu ${fmtK(st.toMax)} kcal` : 'Obergrenze erreicht'}</div>
+                <div className="text-[calc(15px*var(--dt))] font-bold leading-tight text-rec-green">Im Zielbereich</div>
+                <div className="tnum mt-1 max-w-[120px] text-[calc(11.5px*var(--dt))] leading-snug text-muted">{st.toMax > 0 ? `noch bis zu ${fmtK(st.toMax)} kcal` : 'Obergrenze erreicht'}</div>
               </>
             ) : (
               <>
-                <div className="tnum text-[30px] font-bold leading-none tracking-tight text-rec-orange">+{fmtK(Math.max(0, k - t.kcalMax))}</div>
-                <div className="mt-1 text-[12px] text-muted">über dem Zielbereich</div>
+                <div className="tnum text-[calc(30px*var(--dt))] font-bold leading-none tracking-tight text-rec-orange">+{fmtK(Math.max(0, k - t.kcalMax))}</div>
+                <div className="mt-1 text-[calc(12px*var(--dt))] text-muted">über dem Zielbereich</div>
               </>
             )}
           </div>
         </div>
         <button onClick={() => setGoalOpen(true)} className="flex flex-col items-center text-center" data-testid="goal-open" aria-label="Ziel anpassen">
-          <div className="tnum text-[17px] font-semibold leading-tight">
+          <div className="tnum text-[calc(17px*var(--dt))] font-semibold leading-tight">
             {t.kcalMax > t.kcalMin ? (
               <>
                 {fmtK(t.kcalMin)}–<br />
@@ -88,7 +88,7 @@ export function DaySummary({ eaten, t }: { eaten: EntrySum; t: DayTargets }) {
               fmtK(t.kcal)
             )}
           </div>
-          <div className="flex items-center gap-1 text-[12.5px] text-muted">
+          <div className="flex items-center gap-1 text-[calc(12.5px*var(--dt))] text-muted">
             Ziel <Pencil size={11} />
           </div>
         </button>
@@ -99,7 +99,7 @@ export function DaySummary({ eaten, t }: { eaten: EntrySum; t: DayTargets }) {
         <Macro label="Fett" sum={eaten} k="fat" goal={t.fat} />
       </div>
       {logged && (eaten.unknown.carbs > 0 || eaten.unknown.fat > 0 || eaten.unknown.protein > 0) && (
-        <p className="mt-3 text-center text-[11px] text-muted" data-testid="macro-incomplete">
+        <p className="mt-3 text-center text-[calc(11px*var(--dt))] text-muted" data-testid="macro-incomplete">
           „≥“ / „?“ = unvollständig: bei {Math.max(eaten.unknown.carbs, eaten.unknown.fat, eaten.unknown.protein)} {Math.max(eaten.unknown.carbs, eaten.unknown.fat, eaten.unknown.protein) === 1 ? 'Eintrag' : 'Einträgen'} fehlen Werte – Eintrag antippen, um sie zu ergänzen.
         </p>
       )}
@@ -111,11 +111,11 @@ function Stat({ value, label, hint }: { value: string; label: string; hint?: str
   const [show, setShow] = useState(false);
   return (
     <div className="flex flex-col items-center text-center">
-      <div className="tnum text-[20px] font-semibold">{value}</div>
-      <button className={cn('text-[12.5px] text-muted', hint && 'underline decoration-dotted underline-offset-2')} disabled={!hint} onClick={() => setShow(!show)}>
+      <div className="tnum text-[calc(20px*var(--dt))] font-semibold">{value}</div>
+      <button className={cn('text-[calc(12.5px*var(--dt))] text-muted', hint && 'underline decoration-dotted underline-offset-2')} disabled={!hint} onClick={() => setShow(!show)}>
         {label}
       </button>
-      {show && hint && <p className="mt-1 max-w-[7.5rem] text-[10.5px] leading-snug text-muted">{hint}</p>}
+      {show && hint && <p className="mt-1 max-w-[7.5rem] text-[calc(11px*var(--dt))] leading-snug text-muted">{hint}</p>}
     </div>
   );
 }
@@ -129,11 +129,11 @@ function Macro({ label, sum, k, goal }: { label: string; sum: EntrySum; k: 'prot
   const v = on && goal > 0 ? Math.min(1, value / goal) : 0;
   return (
     <div className="flex flex-col items-center gap-1.5 text-center" data-testid={`macro-${k}`} data-unknown={unknown}>
-      <div className="text-[12.5px] text-muted">{label}</div>
+      <div className="text-[calc(12.5px*var(--dt))] text-muted">{label}</div>
       <div className="relative h-1.5 w-full rounded-full bg-line/10">
         {!allUnknown && <div className={cn('absolute inset-y-0 left-0 rounded-full', value > goal * 1.1 ? 'bg-rec-orange' : 'bg-accent', unknown > 0 && 'opacity-60')} style={{ width: `${v * 100}%`, transition: 'width .8s cubic-bezier(.2,.8,.2,1)' }} />}
       </div>
-      <div className="tnum text-[12.5px] font-semibold">
+      <div className="tnum text-[calc(12.5px*var(--dt))] font-semibold">
         {sum.count === 0 ? '–' : allUnknown ? '?' : `${unknown > 0 ? '≥ ' : ''}${fmtK(value)}`} / {fmtK(goal)} g
       </div>
     </div>
@@ -164,8 +164,8 @@ export function MealList({ day, targets }: { day: string; targets: DayTargets })
   return (
     <>
       <div className="mt-2 flex items-baseline justify-between px-1">
-        <h2 className="text-[20px] font-bold tracking-tight">Mahlzeiten</h2>
-        <button onClick={() => setOpen({ kind: 'split' })} className="text-[13.5px] font-semibold text-accent" data-testid="meal-split-open">
+        <h2 className="text-[calc(20px*var(--dt))] font-bold tracking-tight">Mahlzeiten</h2>
+        <button onClick={() => setOpen({ kind: 'split' })} className="text-[calc(13.5px*var(--dt))] font-semibold text-accent" data-testid="meal-split-open">
           {MEAL_SPLITS[split].label} <Info size={13} className="-mt-0.5 inline" />
         </button>
       </div>
@@ -182,16 +182,16 @@ export function MealList({ day, targets }: { day: string; targets: DayTargets })
               <li key={m.id} className="flex items-center gap-3 px-4 py-3.5" data-testid={`meal-${m.id}`}>
                 <button className="flex min-w-0 flex-1 items-center gap-3.5 text-left" onClick={() => setOpen({ kind: 'detail', meal: m.id })} aria-label={`${m.label} öffnen`}>
                   <Ring value={t.kcal ? sum.kcal / t.kcal : sum.kcal ? 1 : 0} size={54} stroke={4.5} color={sum.kcal > t.kcal * 1.15 && t.kcal > 0 ? 'rgb(var(--rec-orange))' : 'rgb(var(--accent))'}>
-                    <span className="text-[22px] leading-none">{m.emoji}</span>
+                    <span className="text-[calc(22px*var(--dt))] leading-none">{m.emoji}</span>
                   </Ring>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-[16px] font-semibold">
+                    <div className="flex items-center gap-1.5 text-[calc(16px*var(--dt))] font-semibold">
                       {m.label} <ArrowRight size={15} strokeWidth={2.4} />
                     </div>
-                    <div className="tnum text-[13px] text-muted">
+                    <div className="tnum text-[calc(13px*var(--dt))] text-muted">
                       {fmtK(sum.kcal)} / {fmtK(t.kcal)} kcal
                     </div>
-                    <div className={cn('tnum text-[11.5px]', t.protein && sum.protein >= t.protein * 0.9 ? 'text-rec-green' : 'text-muted')}>
+                    <div className={cn('tnum text-[calc(11.5px*var(--dt))]', t.protein && sum.protein >= t.protein * 0.9 ? 'text-rec-green' : 'text-muted')}>
                       {sum.count && sum.unknown.protein === sum.count ? '?' : `${sum.unknown.protein ? '≥ ' : ''}${fmtK(sum.protein)}`} / {t.protein} g Eiweiß
                     </div>
                   </div>
@@ -209,12 +209,12 @@ export function MealList({ day, targets }: { day: string; targets: DayTargets })
           {groups.other.length > 0 && (
             <li className="flex items-center gap-3 px-4 py-3">
               <button className="flex min-w-0 flex-1 items-center gap-3.5 text-left" onClick={() => setOpen({ kind: 'detail', meal: 'other' })}>
-                <div className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full bg-raised text-[20px]">🍽️</div>
+                <div className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full bg-raised text-[calc(20px*var(--dt))]">🍽️</div>
                 <div>
-                  <div className="flex items-center gap-1.5 text-[15px] font-semibold">
+                  <div className="flex items-center gap-1.5 text-[calc(15px*var(--dt))] font-semibold">
                     Ohne Mahlzeit <ArrowRight size={14} />
                   </div>
-                  <div className="tnum text-[12.5px] text-muted">
+                  <div className="tnum text-[calc(12.5px*var(--dt))] text-muted">
                     {groups.other.length} {groups.other.length === 1 ? 'Eintrag' : 'Einträge'} · {fmtK(sumEntries(groups.other).kcal)} kcal – antippen zum Zuordnen
                   </div>
                 </div>
@@ -277,7 +277,7 @@ function MealAddSheet({
               role="radio"
               aria-checked={meal === m.id}
               onClick={() => setMeal(m.id)}
-              className={cn('h-9 rounded-full text-[12.5px] font-medium transition', meal === m.id ? 'bg-fg text-bg' : 'text-muted')}
+              className={cn('h-9 rounded-full text-[calc(12.5px*var(--dt))] font-medium transition', meal === m.id ? 'bg-fg text-bg' : 'text-muted')}
             >
               {m.id === 'breakfast' ? 'Frühstück' : m.id === 'lunch' ? 'Mittag' : m.id === 'dinner' ? 'Abend' : 'Snack'}
             </button>
@@ -305,8 +305,8 @@ function MealAddSheet({
                 <button onClick={() => add(Object.fromEntries(Object.entries(q).filter(([k]) => k !== 'count')) as Omit<FoodEntry, 'id'>)} className="flex w-full items-center gap-3 py-2.5 text-left">
                   {imgOf(q.foodId) && <FoodThumb src={imgOf(q.foodId)} size={38} />}
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[14px]">{q.name}</div>
-                    <div className="tnum text-[12px] text-muted">
+                    <div className="truncate text-[calc(14px*var(--dt))]">{q.name}</div>
+                    <div className="tnum text-[calc(12px*var(--dt))] text-muted">
                       {q.kcal} kcal · {q.protein != null ? `${fmtNum(q.protein)} g` : '? g'} Eiweiß{q.count > 1 ? ` · ${q.count}× gegessen` : ''}
                     </div>
                   </div>
@@ -319,21 +319,21 @@ function MealAddSheet({
           </ul>
         </div>
         <div className="grid grid-cols-4 gap-1.5" data-testid="add-sources">
-          <Button variant="secondary" className="h-10 gap-1 px-1 text-[12px]" onClick={() => onPick('photo', meal)}>
+          <Button variant="secondary" className="h-10 gap-1 px-1 text-[calc(12px*var(--dt))]" onClick={() => onPick('photo', meal)}>
             <Camera size={15} className="shrink-0" /> Foto
           </Button>
-          <Button variant="secondary" className="h-10 gap-1 px-1 text-[12px]" onClick={() => onPick('barcode', meal)}>
+          <Button variant="secondary" className="h-10 gap-1 px-1 text-[calc(12px*var(--dt))]" onClick={() => onPick('barcode', meal)}>
             <ScanBarcode size={15} className="shrink-0" /> Code
           </Button>
-          <Button variant="secondary" className="h-10 gap-1 px-1 text-[12px]" onClick={() => onPick('search', meal)}>
+          <Button variant="secondary" className="h-10 gap-1 px-1 text-[calc(12px*var(--dt))]" onClick={() => onPick('search', meal)}>
             <Search size={15} className="shrink-0" /> Suche
           </Button>
-          <Button variant="secondary" className="h-10 gap-1 px-1 text-[12px]" onClick={() => onPick('recipe', meal)}>
+          <Button variant="secondary" className="h-10 gap-1 px-1 text-[calc(12px*var(--dt))]" onClick={() => onPick('recipe', meal)}>
             <ChefHat size={15} className="shrink-0" /> Rezept
           </Button>
         </div>
         <details className="group rounded-2xl bg-raised/60" open={!list.length || undefined}>
-          <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-3 text-[13px] font-medium [&::-webkit-details-marker]:hidden" data-testid="manual-toggle">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-3 text-[calc(13px*var(--dt))] font-medium [&::-webkit-details-marker]:hidden" data-testid="manual-toggle">
             Von Hand eintragen
             <ChevronDown size={16} className="text-muted transition group-open:rotate-180" />
           </summary>
@@ -371,7 +371,7 @@ function MealAddSheet({
               <Plus size={18} />
             </Button>
           </div>
-          <p className="text-[11px] text-muted">Leer lassen, wenn unbekannt – das zählt nicht als 0 g. Eine eingetippte 0 heißt „enthält keins“.</p>
+          <p className="text-[calc(11px*var(--dt))] text-muted">Leer lassen, wenn unbekannt – das zählt nicht als 0 g. Eine eingetippte 0 heißt „enthält keins“.</p>
         </form>
         </details>
       </div>
@@ -404,8 +404,8 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
             ] as const
           ).map(([l, v, g]) => (
             <div key={l}>
-              <div className="text-[16px] font-semibold">{v}</div>
-              <div className="text-[11px] text-muted">
+              <div className="text-[calc(16px*var(--dt))] font-semibold">{v}</div>
+              <div className="text-[calc(11px*var(--dt))] text-muted">
                 {l}
                 {g != null ? ` / ${fmtK(g)}` : ''}
               </div>
@@ -413,7 +413,7 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
           ))}
         </div>
         {main && entries.length > 0 && sum.unknown.protein === 0 && sum.protein < minP && (
-          <p className="rounded-xl bg-rec-yellow/10 px-3 py-2 text-[12.5px]">
+          <p className="rounded-xl bg-rec-yellow/10 px-3 py-2 text-[calc(12.5px*var(--dt))]">
             Noch {fmtK(minP - sum.protein)} g Eiweiß bis {minP} g (0,4 g/kg) – ab da nutzt eine Mahlzeit den Muskelaufbau voll aus.
           </p>
         )}
@@ -431,18 +431,18 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
                 withUndo(`${e.name.split(',')[0]} noch einmal eingetragen`, ['nutrition'], () => s.addFood(day, rest));
               }}
             >
-            <div className="flex items-center gap-2 py-2.5 text-[14px]">
+            <div className="flex items-center gap-2 py-2.5 text-[calc(14px*var(--dt))]">
               {imgOf(e.foodId) && <FoodThumb src={imgOf(e.foodId)} size={36} />}
               <button className="min-w-0 flex-1 text-left" onClick={() => setEdit(e)} aria-label={`${e.name} bearbeiten`}>
                 <div className="truncate">
                   {e.source === 'photo' ? '📷 ' : e.source === 'text' ? '✨ ' : e.source === 'barcode' ? '▥ ' : e.source === 'recipe' ? '🍲 ' : ''}
                   {e.name}
                 </div>
-                <div className="tnum text-[12px] text-muted">{macroLine(e)}</div>
+                <div className="tnum text-[calc(12px*var(--dt))] text-muted">{macroLine(e)}</div>
                 {(() => {
                   const ps = partsOf(e, s.foods);
                   return ps && ps.length > 1 ? (
-                    <div className="mt-0.5 truncate text-[11.5px] text-fg/70" data-testid="entry-parts-line">
+                    <div className="mt-0.5 truncate text-[calc(11.5px*var(--dt))] text-fg/70" data-testid="entry-parts-line">
                       {ps.map((x) => `${x.name} ${x.grams} g`).join(' · ')}
                     </div>
                   ) : null;
@@ -452,7 +452,7 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
                 aria-label="Mahlzeit ändern"
                 value={e.meal ?? ''}
                 onChange={(ev) => s.moveFood(day, e.id, ev.target.value as MealId)}
-                className="h-8 max-w-[6.5rem] rounded-lg border border-line/10 bg-raised px-1.5 text-[12px]"
+                className="h-8 max-w-[6.5rem] rounded-lg border border-line/10 bg-raised px-1.5 text-[calc(12px*var(--dt))]"
               >
                 {!e.meal && <option value="">Zuordnen …</option>}
                 {MEALS.map((m) => (
@@ -468,9 +468,9 @@ function MealDetailSheet({ day, meal, target, onClose, onAdd }: { day: string; m
             </SwipeComplete>
             </li>
           ))}
-          {!entries.length && <li className="py-6 text-center text-[13px] text-muted">Noch nichts eingetragen.</li>}
+          {!entries.length && <li className="py-6 text-center text-[calc(13px*var(--dt))] text-muted">Noch nichts eingetragen.</li>}
         </ul>
-        {entries.length > 0 && <p className="text-[11px] text-muted">Eintrag antippen, um Name, Menge oder Nährwerte zu ändern. „?“ = unbekannt.</p>}
+        {entries.length > 0 && <p className="text-[calc(11px*var(--dt))] text-muted">Eintrag antippen, um Name, Menge oder Nährwerte zu ändern. „?“ = unbekannt.</p>}
         {meal !== 'other' && (
           <Button variant="primary" size="lg" onClick={onAdd}>
             <Plus size={17} /> Hinzufügen
@@ -620,12 +620,12 @@ export function EntryEditSheet({ day, entry, onClose }: { day: string; entry: Fo
                         aria-label="Name des Bestandteils"
                         value={p.name}
                         onChange={(e) => setParts(parts.map((x, k) => (k === i ? { ...x, name: e.target.value, base: { ...x.base, name: e.target.value } } : x)))}
-                        className="w-full truncate bg-transparent text-[14px] font-medium outline-none"
+                        className="w-full truncate bg-transparent text-[calc(14px*var(--dt))] font-medium outline-none"
                       />
-                      <div className="tnum text-[11.5px] text-muted">{macroLine(p)}</div>
+                      <div className="tnum text-[calc(11.5px*var(--dt))] text-muted">{macroLine(p)}</div>
                     </div>
-                    <Input aria-label={`${p.name} Menge in g`} inputMode="decimal" className="h-9 w-20 text-center text-[14px]" value={String(p.grams)} onChange={(e) => setPartGrams(i, e.target.value)} />
-                    <span className="text-[12px] text-muted">g</span>
+                    <Input aria-label={`${p.name} Menge in g`} inputMode="decimal" className="h-9 w-20 text-center text-[calc(14px*var(--dt))]" value={String(p.grams)} onChange={(e) => setPartGrams(i, e.target.value)} />
+                    <span className="text-[calc(12px*var(--dt))] text-muted">g</span>
                     <Button size="icon" variant="ghost" aria-label={`${p.name} entfernen`} onClick={() => removePart(i)}>
                       <Trash2 size={14} />
                     </Button>
@@ -633,7 +633,7 @@ export function EntryEditSheet({ day, entry, onClose }: { day: string; entry: Fo
                 ))}
               </ul>
             </div>
-            <div className="tnum rounded-2xl bg-accent/10 px-3.5 py-2.5 text-[13px]" data-testid="entry-parts-sum">
+            <div className="tnum rounded-2xl bg-accent/10 px-3.5 py-2.5 text-[calc(13px*var(--dt))]" data-testid="entry-parts-sum">
               <span className="font-semibold">Summe: </span>
               {macroLine(tot)}
             </div>
@@ -658,9 +658,9 @@ export function EntryEditSheet({ day, entry, onClose }: { day: string; entry: Fo
           <div className="rounded-2xl bg-raised p-3" data-testid="part-add">
             {pick ? (
               <div className="flex items-end gap-2">
-                <div className="min-w-0 flex-1 text-[13px]">
+                <div className="min-w-0 flex-1 text-[calc(13px*var(--dt))]">
                   <div className="truncate font-medium">{pick.name}</div>
-                  <div className="text-[11px] text-muted">{pick.kcal100} kcal je 100 g</div>
+                  <div className="text-[calc(11px*var(--dt))] text-muted">{pick.kcal100} kcal je 100 g</div>
                 </div>
                 <Field label="Menge g">
                   <Input id="part-g" inputMode="decimal" autoFocus className="w-20" value={pg} onChange={(e) => setPg(e.target.value)} />
@@ -676,7 +676,7 @@ export function EntryEditSheet({ day, entry, onClose }: { day: string; entry: Fo
                   <ul className="mt-1.5 flex flex-col gap-1">
                     {found.map((x) => (
                       <li key={x.id}>
-                        <button className="w-full rounded-lg bg-bg/60 px-2.5 py-1.5 text-left text-[12.5px]" onClick={() => setPick(x)}>
+                        <button className="w-full rounded-lg bg-bg/60 px-2.5 py-1.5 text-left text-[calc(12.5px*var(--dt))]" onClick={() => setPick(x)}>
                           {x.name}
                           {x.brand ? ` · ${x.brand}` : ''} <span className="text-muted">({x.kcal100} kcal/100 g)</span>
                         </button>
@@ -692,7 +692,7 @@ export function EntryEditSheet({ day, entry, onClose }: { day: string; entry: Fo
             <Plus size={15} /> {parts ? 'Bestandteil hinzufügen' : 'In Bestandteile aufteilen (z. B. + Milch)'}
           </Button>
         )}
-        <p className="text-[11px] text-muted">
+        <p className="text-[calc(11px*var(--dt))] text-muted">
           {parts
             ? 'Die Summe ergibt sich aus den Bestandteilen. Fehlt bei einem Bestandteil ein Wert, gilt er in der Summe als unbekannt.'
             : 'Leer = unbekannt (zählt nicht als 0). Ohne bekannte Menge werden die Werte beim Ändern nicht umgerechnet. Beim Aufteilen wird der bisherige Eintrag zum ersten Bestandteil – dessen Menge dann anpassen.'}
@@ -717,8 +717,8 @@ function DayCompleteToggle({ day }: { day: string }) {
     >
       <span className={cn('grid h-6 w-6 shrink-0 place-items-center rounded-full border', done ? 'border-rec-green bg-rec-green text-bg' : 'border-line/30')}>{done && <Check size={14} strokeWidth={3} />}</span>
       <span className="min-w-0">
-        <span className="block text-[14px] font-semibold">{done ? 'Tag vollständig erfasst' : 'Alles eingetragen?'}</span>
-        <span className="block text-[11.5px] text-muted">
+        <span className="block text-[calc(14px*var(--dt))] font-semibold">{done ? 'Tag vollständig erfasst' : 'Alles eingetragen?'}</span>
+        <span className="block text-[calc(11.5px*var(--dt))] text-muted">
           {done ? 'Zählt für Durchschnitte und die Kalorienempfehlung.' : 'Antippen, wenn der Tag komplett ist – sonst zählt er nicht in Durchschnitte.'}
         </span>
       </span>
@@ -733,7 +733,7 @@ function SplitSheet({ targets, onClose }: { targets: DayTargets; onClose: () => 
   return (
     <Sheet open onClose={onClose} title="Wie viel pro Mahlzeit?">
       <div className="flex flex-col gap-3" data-testid="meal-split">
-        <p className="text-[13px] text-muted">
+        <p className="text-[calc(13px*var(--dt))] text-muted">
           Tagesziel {fmtK(targets.kcal)} kcal · {targets.protein} g Eiweiß · {targets.carbs} g KH · {targets.fat} g Fett. Wähle, wie du es über den Tag verteilen willst:
         </p>
         {(Object.keys(MEAL_SPLITS) as MealSplitId[]).map((id) => {
@@ -746,9 +746,9 @@ function SplitSheet({ targets, onClose }: { targets: DayTargets; onClose: () => 
               className={cn('rounded-2xl border px-3.5 py-3 text-left transition', id === cur ? 'border-accent bg-accent/10' : 'border-line/10 bg-raised')}
               aria-pressed={id === cur}
             >
-              <div className="text-[14.5px] font-semibold">{sp.label}</div>
-              <div className="text-[12px] text-muted">{sp.text}</div>
-              <div className="tnum mt-2 grid grid-cols-4 gap-1 text-center text-[11.5px]">
+              <div className="text-[calc(14.5px*var(--dt))] font-semibold">{sp.label}</div>
+              <div className="text-[calc(12px*var(--dt))] text-muted">{sp.text}</div>
+              <div className="tnum mt-2 grid grid-cols-4 gap-1 text-center text-[calc(11.5px*var(--dt))]">
                 {MEALS.map((m, i) => (
                   <div key={m.id}>
                     <div>{m.emoji}</div>
@@ -760,7 +760,7 @@ function SplitSheet({ targets, onClose }: { targets: DayTargets; onClose: () => 
             </button>
           );
         })}
-        <div className="rounded-2xl bg-raised px-3.5 py-3 text-[12.5px] leading-relaxed">
+        <div className="rounded-2xl bg-raised px-3.5 py-3 text-[calc(12.5px*var(--dt))] leading-relaxed">
           <div className="mb-1 font-semibold">Was die Studien sagen</div>
           <p>
             <b>Kalorien:</b> Wie du sie über den Tag verteilst, ist für Muskelaufbau und Körperfett zweitrangig – entscheidend ist die Tagesmenge. Ein größeres Frühstück macht vielen über den Tag satter, verbrennt aber nicht
@@ -773,7 +773,7 @@ function SplitSheet({ targets, onClose }: { targets: DayTargets; onClose: () => 
           <p className="mt-1.5">
             <b>Rund ums Training:</b> Eine Mahlzeit mit Eiweiß und Kohlenhydraten 1–3 h vorher und eine innerhalb einiger Stunden danach reichen – ein enges „anaboles Fenster“ gibt es nicht.
           </p>
-          <p className="mt-1.5 text-[11px] text-muted">
+          <p className="mt-1.5 text-[calc(11px*var(--dt))] text-muted">
             Quellen: Schoenfeld & Aragon 2018 (JISSN); Mamerow et al. 2014; Areta et al. 2013; Trommelen et al. 2023; Schoenfeld et al. 2015 (Mahlzeitenfrequenz); Ruddick-Collins et al. 2022; Aragon & Schoenfeld 2013; Helms et
             al. 2014.
           </p>
@@ -828,12 +828,12 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
         <div className="rounded-2xl border border-accent/30 bg-accent/[0.07] px-4 py-3.5" data-testid="goal-rec">
           <div className="label">Für dich empfohlen</div>
           <div className="tnum mt-1 flex items-baseline gap-3">
-            <span className="text-[26px] font-bold leading-none">{fmtK(recKcal)}</span>
-            <span className="text-[13px] text-muted">kcal</span>
-            <span className="text-[26px] font-bold leading-none">{recProtein}</span>
-            <span className="text-[13px] text-muted">g Eiweiß</span>
+            <span className="text-[calc(26px*var(--dt))] font-bold leading-none">{fmtK(recKcal)}</span>
+            <span className="text-[calc(13px*var(--dt))] text-muted">kcal</span>
+            <span className="text-[calc(26px*var(--dt))] font-bold leading-none">{recProtein}</span>
+            <span className="text-[calc(13px*var(--dt))] text-muted">g Eiweiß</span>
           </div>
-          <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+          <p className="mt-2 text-[calc(12.5px*var(--dt))] leading-relaxed text-muted">
             {advice.status === 'unknown' ? (
               <>
                 Startwert für Muskelaufbau aus {fmtNum(start.weight, 1)} kg{start.basis === 'mifflin' ? `, ${s.profile.height} cm, ${s.profile.age} Jahre` : ''} und ~{fmtNum(start.perWeek, 0)} Trainings pro Woche: Erhalt ≈ {fmtK(start.maintenance)} kcal + {Math.round(start.surplusPct * 100)} %. Wiege dich 2 Wochen lang morgens – dann passt die App den Wert an deinen echten Verlauf an.
@@ -842,19 +842,19 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
               <>
                 Aus deinem Gewichtsverlauf{tr ? ` (Ø ${fmtNum(tr.mean, 1)} kg, ${tr.perWeek >= 0 ? '+' : ''}${fmtNum(tr.perWeek, 2)} kg/Woche)` : ''}: {advice.title}.{' '}
                 {advice.delta !== 0 ? `${advice.delta > 0 ? '+' : '−'}${Math.abs(advice.delta)} kcal gegenüber jetzt.` : advice.status === 'adherence' ? 'Ziel bleibt – erst das Ziel einhalten.' : 'Dein Ziel passt.'}
-                <span className="mt-1 block text-[11.5px]">{advice.text}</span>
+                <span className="mt-1 block text-[calc(11.5px*var(--dt))]">{advice.text}</span>
               </>
             )}{' '}
             Eiweiß: 1,8 g pro kg Körpergewicht.
           </p>
           {advice.status === 'unknown' && start.basis !== 'mifflin' && (
             <div className="mt-2 flex items-center gap-1.5">
-              <span className="text-[12px]">Genauer mit:</span>
+              <span className="text-[calc(12px*var(--dt))]">Genauer mit:</span>
               {(['m', 'f'] as const).map((x) => (
                 <button
                   key={x}
                   onClick={() => s.mutate((d) => void (d.profile.sex = x))}
-                  className={cn('h-8 rounded-full px-3.5 text-[12.5px] font-medium', sex === x ? 'bg-fg text-bg' : 'bg-raised')}
+                  className={cn('h-8 rounded-full px-3.5 text-[calc(12.5px*var(--dt))] font-medium', sex === x ? 'bg-fg text-bg' : 'bg-raised')}
                 >
                   {x === 'm' ? 'Mann' : 'Frau'}
                 </button>
@@ -873,7 +873,7 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
             {isRec ? 'Empfehlung ist eingestellt' : 'Empfehlung übernehmen'}
           </Button>
           {advice.status === 'unknown' && start.basis === 'mifflin' && (
-            <button className="mt-2 w-full text-center text-[11.5px] text-muted underline-offset-2 hover:underline" onClick={() => s.mutate((d) => void (d.profile.sex = undefined))}>
+            <button className="mt-2 w-full text-center text-[calc(11.5px*var(--dt))] text-muted underline-offset-2 hover:underline" onClick={() => s.mutate((d) => void (d.profile.sex = undefined))}>
               Berechnet als {sex === 'm' ? 'Mann' : 'Frau'} – ändern
             </button>
           )}
@@ -883,7 +883,7 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
           <div className="label mb-1.5">Oder selbst einstellen: Kalorien pro Tag</div>
           <Stepper value={kcal} step={50} min={1200} max={6000} unit="kcal" onChange={setKcal} />
           {width > 0 && (
-            <p className="tnum mt-1 text-center text-[11.5px] text-muted">
+            <p className="tnum mt-1 text-center text-[calc(11.5px*var(--dt))] text-muted">
               Zielkorridor {fmtK(kcal - width / 2)}–{fmtK(kcal + width / 2)} kcal
             </p>
           )}
@@ -891,8 +891,8 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
 
         <label className="flex items-start gap-3 rounded-2xl bg-raised px-3.5 py-3" data-testid="kcal-auto">
           <div className="min-w-0 flex-1">
-            <div className="text-[13.5px] font-semibold">Automatisch anpassen</div>
-            <div className="text-[11.5px] leading-relaxed text-muted">
+            <div className="text-[calc(13.5px*var(--dt))] font-semibold">Automatisch anpassen</div>
+            <div className="text-[calc(11.5px*var(--dt))] leading-relaxed text-muted">
               Alle 2 Wochen prüft die App deinen Gewichtsverlauf: Nimmst du langsamer zu als geplant, steigen die Kalorien um 100–250 kcal, bei zu schneller Zunahme sinken sie. Du siehst jede Änderung und kannst sie rückgängig machen.
             </div>
           </div>
@@ -906,22 +906,22 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
             {[1.6, 1.8, 2.0, 2.2].map((k) => {
               const g = Math.round((k * w) / 5) * 5;
               return (
-                <button key={k} onClick={() => setProtein(g)} className={cn('rounded-xl py-1.5 text-center text-[12px]', protein === g ? 'bg-fg text-bg' : 'bg-raised text-muted')}>
+                <button key={k} onClick={() => setProtein(g)} className={cn('rounded-xl py-1.5 text-center text-[calc(12px*var(--dt))]', protein === g ? 'bg-fg text-bg' : 'bg-raised text-muted')}>
                   <div className="font-semibold">{k.toFixed(1).replace('.', ',')} g/kg</div>
                   <div className="tnum">{g} g</div>
                 </button>
               );
             })}
           </div>
-          <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
+          <p className="mt-1.5 text-[calc(11.5px*var(--dt))] leading-relaxed text-muted">
             Morton et al. 2018 (Meta-Analyse): Oberhalb von ~1,6 g/kg brachte mehr Eiweiß im Mittel keinen weiteren Muskelzuwachs. 2,2 g/kg ist die obere Grenze des 95-%-Konfidenzintervalls dieser Schwelle – also ein Sicherheitspuffer für Menschen, deren Bedarf höher liegt, kein belegter Zusatznutzen gegenüber 1,6 g/kg.
           </p>
         </div>
 
-        <div className="tnum rounded-2xl bg-raised px-3.5 py-3 text-[12.5px]">
+        <div className="tnum rounded-2xl bg-raised px-3.5 py-3 text-[calc(12.5px*var(--dt))]">
           <div className="mb-0.5 font-semibold">Daraus ergibt sich</div>
           {derived.protein} g Eiweiß · {derived.carbs} g Kohlenhydrate · {derived.fat} g Fett
-          <div className="mt-0.5 text-[11.5px] text-muted">Fett ~27 % der Kalorien (mind. 0,8 g/kg), Kohlenhydrate der Rest.</div>
+          <div className="mt-0.5 text-[calc(11.5px*var(--dt))] text-muted">Fett ~27 % der Kalorien (mind. 0,8 g/kg), Kohlenhydrate der Rest.</div>
         </div>
       </div>
     </Sheet>
@@ -942,9 +942,9 @@ function Stepper({ value, step, min, max, unit, onChange }: { value: number; ste
           onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, '')) || 0)}
           onBlur={() => set(value)}
           aria-label={unit === 'kcal' ? 'Kalorien' : 'Eiweiß in Gramm'}
-          className="tnum h-11 w-full rounded-xl border border-line/10 bg-raised text-center text-[20px] font-semibold"
+          className="tnum h-11 w-full rounded-xl border border-line/10 bg-raised text-center text-[calc(20px*var(--dt))] font-semibold"
         />
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-muted">{unit}</span>
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[calc(12px*var(--dt))] text-muted">{unit}</span>
       </div>
       <Button size="icon" variant="secondary" className="h-11 w-11" onClick={() => set(value + step)} aria-label={`${step} ${unit} mehr`}>
         <Plus size={18} />
@@ -972,13 +972,13 @@ export function SuggestionsCard({ day, eaten, targets }: { day: string; eaten: E
     <Card className="border-accent/25" data-testid="suggestions">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="text-[15px] font-semibold">
+          <div className="text-[calc(15px*var(--dt))] font-semibold">
             {kcalLeft > 0 ? `Noch ${fmtK(kcalLeft)} kcal` : 'Kalorien erreicht'}
             {proteinLeft >= 15 ? ` · ${proteinLeft} g Eiweiß offen` : ''}
           </div>
-          {!proteinKnown && <div className="text-[11.5px] text-muted">Eiweiß unbekannt bei {eaten.unknown.protein} Einträgen – Vorschläge nur nach Kalorien.</div>}
+          {!proteinKnown && <div className="text-[calc(11.5px*var(--dt))] text-muted">Eiweiß unbekannt bei {eaten.unknown.protein} Einträgen – Vorschläge nur nach Kalorien.</div>}
         </div>
-        <button onClick={() => setPrefsOpen(true)} className="flex shrink-0 items-center gap-1 text-[12px] text-accent" aria-label="Vorlieben">
+        <button onClick={() => setPrefsOpen(true)} className="flex shrink-0 items-center gap-1 text-[calc(12px*var(--dt))] text-accent" aria-label="Vorlieben">
           <SlidersHorizontal size={13} /> Vorlieben
         </button>
       </div>
@@ -995,8 +995,8 @@ export function SuggestionsCard({ day, eaten, targets }: { day: string; eaten: E
                 className="flex w-full items-center gap-3 rounded-xl bg-raised px-3 py-2 text-left"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13.5px] font-medium">{q.name}</div>
-                  <div className="tnum text-[11.5px] text-muted">{q.why}</div>
+                  <div className="truncate text-[calc(13.5px*var(--dt))] font-medium">{q.name}</div>
+                  <div className="tnum text-[calc(11.5px*var(--dt))] text-muted">{q.why}</div>
                 </div>
                 <Plus size={16} className="shrink-0 text-muted" />
               </button>
@@ -1004,9 +1004,9 @@ export function SuggestionsCard({ day, eaten, targets }: { day: string; eaten: E
           ))}
         </ul>
       ) : (
-        <p className="mt-1.5 text-[12.5px] text-muted">Nichts Passendes unter deinen Lebensmitteln – trag öfter Gegessenes ein oder lege ein Rezept an.</p>
+        <p className="mt-1.5 text-[calc(12.5px*var(--dt))] text-muted">Nichts Passendes unter deinen Lebensmitteln – trag öfter Gegessenes ein oder lege ein Rezept an.</p>
       )}
-      {now.getHours() >= 20 && proteinLeft >= 15 && <p className="mt-2 text-[11.5px] text-muted">Vor dem Schlafen eignet sich eine eiweißreiche Mahlzeit (z. B. Quark) – sie unterstützt den Muskelaufbau über Nacht.</p>}
+      {now.getHours() >= 20 && proteinLeft >= 15 && <p className="mt-2 text-[calc(11.5px*var(--dt))] text-muted">Vor dem Schlafen eignet sich eine eiweißreiche Mahlzeit (z. B. Quark) – sie unterstützt den Muskelaufbau über Nacht.</p>}
       {prefsOpen && <PrefsSheet onClose={() => setPrefsOpen(false)} />}
     </Card>
   );
@@ -1044,7 +1044,7 @@ function PrefsSheet({ onClose }: { onClose: () => void }) {
         <Field label="Nie vorschlagen">
           <Input id="pref-excl" placeholder="z. B. fisch, thunfisch, ei" value={excl} onChange={(e) => setExcl(e.target.value)} />
         </Field>
-        <p className="text-[11.5px] text-muted">Stichwörter mit Komma trennen. Ein Vorschlag wird ausgeschlossen, sobald sein Name eines der Wörter enthält.</p>
+        <p className="text-[calc(11.5px*var(--dt))] text-muted">Stichwörter mit Komma trennen. Ein Vorschlag wird ausgeschlossen, sobald sein Name eines der Wörter enthält.</p>
       </div>
     </Sheet>
   );
@@ -1070,8 +1070,8 @@ function RecipeSheet({ day, meal, onClose }: { day: string; meal?: MealId; onClo
               {recipes.map((r) => (
                 <li key={r.id} className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2.5">
                   <button className="min-w-0 flex-1 text-left" onClick={() => setView({ kind: 'log', food: r })}>
-                    <div className="truncate text-[14px] font-medium">🍲 {r.name}</div>
-                    <div className="tnum text-[11.5px] text-muted">
+                    <div className="truncate text-[calc(14px*var(--dt))] font-medium">🍲 {r.name}</div>
+                    <div className="tnum text-[calc(11.5px*var(--dt))] text-muted">
                       {r.recipe!.servings} Portionen à {r.servingG} g · {Math.round((r.kcal100 * (r.servingG ?? 100)) / 100)} kcal · {fmtNum(Math.round((r.protein100 * (r.servingG ?? 100)) / 10) / 10)} g Eiweiß pro Portion
                     </div>
                   </button>
@@ -1082,7 +1082,7 @@ function RecipeSheet({ day, meal, onClose }: { day: string; meal?: MealId; onClo
               ))}
             </ul>
           ) : (
-            <p className="text-[13px] text-muted">Noch keine Rezepte. Lege eins aus mehreren Zutaten an, z. B. deinen Meal-Prep-Topf, und trage später einzelne Portionen ein.</p>
+            <p className="text-[calc(13px*var(--dt))] text-muted">Noch keine Rezepte. Lege eins aus mehreren Zutaten an, z. B. deinen Meal-Prep-Topf, und trage später einzelne Portionen ein.</p>
           )}
           <Button variant="primary" size="lg" onClick={() => setView({ kind: 'edit' })}>
             <Plus size={17} /> Neues Rezept
@@ -1151,28 +1151,28 @@ function RecipeEditor({ id, onClose }: { id?: string; onClose: () => void }) {
           <div className="label mb-1">Zutaten</div>
           <ul className="flex flex-col divide-y divide-line/[0.06]" data-testid="recipe-ings">
             {ings.map((i, k) => (
-              <li key={k} className="flex items-center gap-2 py-2 text-[13px]">
+              <li key={k} className="flex items-center gap-2 py-2 text-[calc(13px*var(--dt))]">
                 <div className="min-w-0 flex-1">
                   <div className="truncate">
                     {i.name} · {i.grams} g
                   </div>
-                  <div className="tnum text-[11.5px] text-muted">{macroLine(i)}</div>
+                  <div className="tnum text-[calc(11.5px*var(--dt))] text-muted">{macroLine(i)}</div>
                 </div>
                 <Button size="icon" variant="ghost" aria-label={`${i.name} entfernen`} onClick={() => setIngs(ings.filter((_, x) => x !== k))}>
                   <Trash2 size={13} />
                 </Button>
               </li>
             ))}
-            {!ings.length && <li className="py-3 text-[12.5px] text-muted">Noch keine Zutaten.</li>}
+            {!ings.length && <li className="py-3 text-[calc(12.5px*var(--dt))] text-muted">Noch keine Zutaten.</li>}
           </ul>
         </div>
         <div className="rounded-2xl bg-raised p-3">
-          <div className="mb-1.5 text-[12.5px] font-semibold">Zutat hinzufügen</div>
+          <div className="mb-1.5 text-[calc(12.5px*var(--dt))] font-semibold">Zutat hinzufügen</div>
           {pick ? (
             <div className="flex items-end gap-2">
-              <div className="min-w-0 flex-1 text-[13px]">
+              <div className="min-w-0 flex-1 text-[calc(13px*var(--dt))]">
                 <div className="truncate font-medium">{pick.name}</div>
-                <div className="text-[11px] text-muted">
+                <div className="text-[calc(11px*var(--dt))] text-muted">
                   {pick.kcal100} kcal · {fmtNum(pick.protein100)} g E je 100 g
                 </div>
               </div>
@@ -1190,7 +1190,7 @@ function RecipeEditor({ id, onClose }: { id?: string; onClose: () => void }) {
                 <ul className="mt-1.5 flex flex-col gap-1">
                   {found.map((f) => (
                     <li key={f.id}>
-                      <button className="w-full rounded-lg bg-bg/60 px-2.5 py-1.5 text-left text-[12.5px]" onClick={() => setPick(f)}>
+                      <button className="w-full rounded-lg bg-bg/60 px-2.5 py-1.5 text-left text-[calc(12.5px*var(--dt))]" onClick={() => setPick(f)}>
                         {f.name}
                         {f.brand ? ` · ${f.brand}` : ''} <span className="text-muted">({f.kcal100} kcal/100 g)</span>
                       </button>
@@ -1199,7 +1199,7 @@ function RecipeEditor({ id, onClose }: { id?: string; onClose: () => void }) {
                 </ul>
               )}
               <details className="mt-2">
-                <summary className="cursor-pointer text-[12px] text-muted">Oder von Hand (Werte für die Menge)</summary>
+                <summary className="cursor-pointer text-[calc(12px*var(--dt))] text-muted">Oder von Hand (Werte für die Menge)</summary>
                 <div className="mt-2 grid grid-cols-3 gap-1.5">
                   <Input id="r-mn" placeholder="Name" className="col-span-2" value={manual.name} onChange={(e) => setManual({ ...manual, name: e.target.value })} />
                   <Input id="r-mg" placeholder="g" inputMode="decimal" value={manual.grams} onChange={(e) => setManual({ ...manual, grams: e.target.value })} />
@@ -1223,9 +1223,9 @@ function RecipeEditor({ id, onClose }: { id?: string; onClose: () => void }) {
             <Input id="r-serv" inputMode="numeric" value={servings} onChange={(e) => setServings(e.target.value)} />
           </Field>
         </div>
-        <p className="text-[11px] text-muted">Gesamtgewicht leer = Summe der Zutaten ({sumG} g). Nach dem Kochen gewogen ist genauer (Wasser verdampft oder kommt dazu).</p>
+        <p className="text-[calc(11px*var(--dt))] text-muted">Gesamtgewicht leer = Summe der Zutaten ({sumG} g). Nach dem Kochen gewogen ist genauer (Wasser verdampft oder kommt dazu).</p>
         {ings.length > 0 && (
-          <div className="tnum rounded-2xl bg-accent/10 px-3.5 py-3 text-[12.5px]" data-testid="recipe-portion">
+          <div className="tnum rounded-2xl bg-accent/10 px-3.5 py-3 text-[calc(12.5px*var(--dt))]" data-testid="recipe-portion">
             <div className="font-semibold">
               1 Portion ≈ {Math.round(totalG / n)} g · {Math.round(sum.kcal / n)} kcal
             </div>
@@ -1251,7 +1251,7 @@ export function AutoKcalNotice() {
   if (age > 10) return null;
   const up = last.to > last.from;
   return (
-    <div className="mb-3 rounded-xl bg-accent/10 px-3 py-2.5 text-[12.5px]" data-testid="auto-kcal-notice">
+    <div className="mb-3 rounded-xl bg-accent/10 px-3 py-2.5 text-[calc(12.5px*var(--dt))]" data-testid="auto-kcal-notice">
       <div className="font-semibold">
         Automatisch angepasst: {fmtK(last.from)} → {fmtK(last.to)} kcal ({up ? '+' : '−'}
         {Math.abs(last.to - last.from)})
@@ -1260,7 +1260,7 @@ export function AutoKcalNotice() {
         {last.reason} · {age === 0 ? 'heute' : age === 1 ? 'gestern' : `vor ${age} Tagen`}
       </div>
       <button
-        className="mt-1 text-[12px] font-medium text-accent"
+        className="mt-1 text-[calc(12px*var(--dt))] font-medium text-accent"
         onClick={() => {
           s.mutate((d) => {
             const diff = last.from - last.to;

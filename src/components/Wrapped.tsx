@@ -41,7 +41,7 @@ const In = ({ d = 0, className, children }: { d?: number; className?: string; ch
 );
 
 const Kicker = ({ children, d = 0 }: { children: ReactNode; d?: number }) => (
-  <In d={d} className="text-[13px] font-semibold uppercase tracking-[0.18em] text-white/70">
+  <In d={d} className="text-[calc(13px*var(--dt))] font-semibold uppercase tracking-[0.18em] text-white/70">
     {children}
   </In>
 );
@@ -77,12 +77,12 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
         <div className="wr-pop text-[min(26vw,140px)] font-black leading-[0.9] tracking-tighter" style={{ animationDelay: '150ms' }}>
           {big}
         </div>
-        <In d={450} className="text-[26px] font-bold leading-tight">
+        <In d={450} className="text-[calc(26px*var(--dt))] font-bold leading-tight">
           Das war {P.title}
           <br />
           im Gym.
         </In>
-        <In d={800} className="mt-6 text-[13.5px] text-white/65">
+        <In d={800} className="mt-6 text-[calc(13.5px*var(--dt))] text-white/65">
           Tippe rechts für weiter, links für zurück. Gedrückt halten pausiert, nach unten wischen schließt.
         </In>
       </div>
@@ -101,8 +101,8 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
         <div className="wr-pop text-[min(34vw,180px)] font-black leading-none tracking-tighter" style={{ animationDelay: '100ms' }}>
           <CountUp to={st.sessions} ms={1100} />×
         </div>
-        <In d={300} className="text-[28px] font-bold leading-tight">im Training.</In>
-        <In d={700} className="mt-4 flex flex-col gap-2 text-[16px]">
+        <In d={300} className="text-[calc(28px*var(--dt))] font-bold leading-tight">im Training.</In>
+        <In d={700} className="mt-4 flex flex-col gap-2 text-[calc(16px*var(--dt))]">
           <span>
             ⏱ <b>{hm(st.minutes)}</b> Trainingszeit
           </span>
@@ -116,7 +116,7 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
           )}
         </In>
         {favDay && (
-          <In d={1200} className="mt-4 self-start rounded-full bg-white/15 px-4 py-2 text-[15px] backdrop-blur">
+          <In d={1200} className="mt-4 self-start rounded-full bg-white/15 px-4 py-2 text-[calc(15px*var(--dt))] backdrop-blur">
             Dein Lieblingstag: <b>{favDay}</b>
           </In>
         )}
@@ -140,7 +140,7 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
           </div>
           <div className="mt-6 flex flex-col gap-3">
             {(Object.keys(SLOT_LABEL) as DaySlot[]).map((k, i) => (
-              <In key={k} d={500 + i * 140} className="flex items-center gap-3 text-[15px]">
+              <In key={k} d={500 + i * 140} className="flex items-center gap-3 text-[calc(15px*var(--dt))]">
                 <span className="w-[72px] shrink-0 text-white/80">{SLOT_LABEL[k]}</span>
                 <span className="h-3 flex-1 overflow-hidden rounded-full bg-white/15">
                   <span className="wr-grow block h-full rounded-full bg-white" style={{ width: `${(st.slots[k] / max) * 100}%`, animationDelay: `${600 + i * 140}ms` }} />
@@ -167,16 +167,16 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
           <div className="wr-pop text-[min(19vw,104px)] font-black leading-none tracking-tighter" style={{ animationDelay: '100ms' }}>
             <CountUp to={st.volumeKg} ms={1800} />
           </div>
-          <In d={300} className="text-[28px] font-bold leading-tight">
+          <In d={300} className="text-[calc(28px*var(--dt))] font-bold leading-tight">
             Kilo bewegt.
           </In>
           <In d={1300} className="mt-6 rounded-3xl bg-black/20 p-5 backdrop-blur">
-            <div className="text-[44px] leading-none">{cmp.emoji}</div>
-            <div className="mt-2 text-[19px] font-semibold leading-snug">
+            <div className="text-[calc(44px*var(--dt))] leading-none">{cmp.emoji}</div>
+            <div className="mt-2 text-[calc(19px*var(--dt))] font-semibold leading-snug">
               So schwer wie <b>{fmtNum(cmp.n)}</b> {cmp.what}.
             </div>
           </In>
-          <In d={1700} className="tnum mt-2 text-[15px] text-white/80">
+          <In d={1700} className="tnum mt-2 text-[calc(15px*var(--dt))] text-white/80">
             {fmtNum(st.sets)} Sätze · {fmtNum(st.reps)} Wiederholungen
           </In>
         </div>
@@ -197,10 +197,10 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
           <div className="wr-pop rounded-[36px] bg-white p-3 shadow-[0_20px_60px_rgba(0,0,0,0.45)]" style={{ animationDelay: '200ms' }}>
             {top.ex ? <ExerciseIcon id={top.ex.id} pattern={top.ex.pattern} muscles={top.ex.muscles} size={170} className="!rounded-[26px] !ring-0" /> : <div className="h-[170px] w-[170px]" />}
           </div>
-          <In d={700} className="text-[30px] font-black leading-tight">
+          <In d={700} className="text-[calc(30px*var(--dt))] font-black leading-tight">
             {top.name}
           </In>
-          <In d={1000} className="text-[17px] text-white/85">
+          <In d={1000} className="text-[calc(17px*var(--dt))] text-white/85">
             <b>{top.sets}</b> Sätze{top.volume > 0 && <> · <b>{fmtNum(Math.round(top.volume))}</b> kg bewegt</>}
           </In>
         </div>
@@ -219,11 +219,11 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
           <div className="flex flex-col gap-3">
             {st.topExercises.map((e, i) => (
               <In key={e.id} d={250 + i * 220} className="flex items-center gap-4">
-                <span className={cn('tnum w-9 shrink-0 text-[34px] font-black leading-none', i === 0 ? 'text-white' : 'text-white/55')}>{i + 1}</span>
+                <span className={cn('tnum w-9 shrink-0 text-[calc(34px*var(--dt))] font-black leading-none', i === 0 ? 'text-white' : 'text-white/65')}>{i + 1}</span>
                 {e.ex && <ExerciseIcon id={e.ex.id} pattern={e.ex.pattern} muscles={e.ex.muscles} size={52} className="!rounded-2xl bg-white ring-0" />}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[17px] font-bold">{e.name}</span>
-                  <span className="text-[13px] text-white/70">{e.sets} Sätze</span>
+                  <span className="block truncate text-[calc(17px*var(--dt))] font-bold">{e.name}</span>
+                  <span className="text-[calc(13px*var(--dt))] text-white/70">{e.sets} Sätze</span>
                 </span>
               </In>
             ))}
@@ -253,7 +253,7 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
           </In>
           <div className="flex flex-col gap-1.5">
             {st.topMuscles.slice(0, 3).map((m, i) => (
-              <In key={m.id} d={800 + i * 180} className="flex items-center justify-between rounded-2xl bg-black/20 px-4 py-2.5 text-[16px] backdrop-blur">
+              <In key={m.id} d={800 + i * 180} className="flex items-center justify-between rounded-2xl bg-black/20 px-4 py-2.5 text-[calc(16px*var(--dt))] backdrop-blur">
                 <span>
                   <span className="mr-2 font-black text-[#fde047]">{i + 1}</span>
                   {m.label}
@@ -279,17 +279,17 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
           <div className="wr-pop text-[min(22vw,110px)] font-black leading-none tracking-tighter" style={{ animationDelay: '100ms' }}>
             +<CountUp to={st.gains[0].pct} digits={0} ms={1300} />%
           </div>
-          <In d={350} className="text-[20px] font-bold leading-snug">bei {st.gains[0].name}</In>
+          <In d={350} className="text-[calc(20px*var(--dt))] font-bold leading-snug">bei {st.gains[0].name}</In>
           <div className="mt-4 flex flex-col gap-2">
             {st.gains.map((g, i) => (
               <In key={g.id} d={900 + i * 200} className="flex items-center gap-3 rounded-2xl bg-black/20 px-4 py-3 backdrop-blur">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold">{g.name}</span>
-                  <span className="tnum text-[13px] text-white/75">
+                  <span className="block truncate text-[calc(15px*var(--dt))] font-semibold">{g.name}</span>
+                  <span className="tnum text-[calc(13px*var(--dt))] text-white/75">
                     {fmtNum(g.from)} → {fmtNum(g.to)} kg (geschätztes Maximum)
                   </span>
                 </span>
-                <span className="tnum shrink-0 text-[18px] font-black text-[#bbf7d0]">+{fmtNum(g.pct, 0)} %</span>
+                <span className="tnum shrink-0 text-[calc(18px*var(--dt))] font-black text-[#bbf7d0]">+{fmtNum(g.pct, 0)} %</span>
               </In>
             ))}
           </div>
@@ -312,7 +312,7 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
               <div className="wr-pop gold-text text-[min(34vw,170px)] font-black leading-none tracking-tighter" style={{ animationDelay: '100ms' }}>
                 <CountUp to={st.prs} ms={1000} />
               </div>
-              <In d={300} className="text-[28px] font-bold leading-tight">
+              <In d={300} className="text-[calc(28px*var(--dt))] font-bold leading-tight">
                 {st.prs === 1 ? 'Rekord' : 'Rekorde'} 🏆
               </In>
             </>
@@ -321,11 +321,11 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
           )}
           {st.heaviest && (
             <In d={900} className="mt-6 rounded-3xl bg-black/30 p-5 backdrop-blur">
-              <div className="text-[13px] font-semibold uppercase tracking-[0.14em] text-[#fde68a]/80">Schwerster Satz</div>
-              <div className="tnum mt-1 text-[40px] font-black leading-none">
-                {fmtNum(st.heaviest.weight)} kg <span className="text-[26px] text-white/70">× {st.heaviest.reps}</span>
+              <div className="text-[calc(13px*var(--dt))] font-semibold uppercase tracking-[0.14em] text-[#fde68a]/80">Schwerster Satz</div>
+              <div className="tnum mt-1 text-[calc(40px*var(--dt))] font-black leading-none">
+                {fmtNum(st.heaviest.weight)} kg <span className="text-[calc(26px*var(--dt))] text-white/70">× {st.heaviest.reps}</span>
               </div>
-              <div className="mt-1 text-[16px] text-white/85">{st.heaviest.name}</div>
+              <div className="mt-1 text-[calc(16px*var(--dt))] text-white/85">{st.heaviest.name}</div>
             </In>
           )}
         </div>
@@ -345,7 +345,7 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
           <div className="wr-pop text-[min(34vw,170px)] font-black leading-none tracking-tighter" style={{ animationDelay: '100ms' }}>
             <CountUp to={st.bestStreakWeeks} ms={900} />
           </div>
-          <In d={300} className="text-[28px] font-bold leading-tight">
+          <In d={300} className="text-[calc(28px*var(--dt))] font-bold leading-tight">
             {st.bestStreakWeeks === 1 ? 'Woche' : 'Wochen'} am Stück.
           </In>
           <In d={700} className="mt-5 flex flex-wrap gap-1.5">
@@ -353,7 +353,7 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
               <span key={i} className={cn('wr-pop h-4 w-4 rounded-[5px]', on ? 'bg-white' : 'bg-white/20')} style={{ animationDelay: `${700 + i * 35}ms` }} />
             ))}
           </In>
-          <In d={1000} className="text-[15px] text-white/85">
+          <In d={1000} className="text-[calc(15px*var(--dt))] text-white/85">
             In <b>{st.weeksTrained}</b> von {st.weeks} Wochen trainiert.
           </In>
         </div>
@@ -369,13 +369,13 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
     body: (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
         <Kicker>Dein Trainingstyp</Kicker>
-        <div className="wr-pop text-[120px] leading-none" style={{ animationDelay: '250ms' }}>
+        <div className="wr-pop text-[calc(120px*var(--dt))] leading-none" style={{ animationDelay: '250ms' }}>
           {st.persona.emoji}
         </div>
-        <In d={800} className="text-[36px] font-black leading-tight">
+        <In d={800} className="text-[calc(36px*var(--dt))] font-black leading-tight">
           {st.persona.title}
         </In>
-        <In d={1200} className="max-w-[300px] text-[17px] leading-snug text-white/80">
+        <In d={1200} className="max-w-[300px] text-[calc(17px*var(--dt))] leading-snug text-white/80">
           {st.persona.text}
         </In>
       </div>
@@ -392,10 +392,10 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
         <In className="rounded-[30px] bg-gradient-to-br from-[#7e22ce] via-[#db2777] to-[#f97316] p-[1.5px]">
           <div className="rounded-[29px] bg-[#111113] p-5">
             <div className="flex items-center justify-between">
-              <span className="text-[13px] font-semibold uppercase tracking-[0.16em] text-white/60">Stimulus · {P.kind === 'year' ? P.key : P.label}</span>
-              <span className="text-[26px]">{st.persona.emoji}</span>
+              <span className="text-[calc(13px*var(--dt))] font-semibold uppercase tracking-[0.16em] text-white/60">Stimulus · {P.kind === 'year' ? P.key : P.label}</span>
+              <span className="text-[calc(26px*var(--dt))]">{st.persona.emoji}</span>
             </div>
-            <div className="mt-1 text-[22px] font-black">{st.persona.title}</div>
+            <div className="mt-1 text-[calc(22px*var(--dt))] font-black">{st.persona.title}</div>
             <div className="mt-4 grid grid-cols-2 gap-3">
               {[
                 ['Trainings', fmtNum(st.sessions)],
@@ -406,8 +406,8 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
                 ['Serie', `${st.bestStreakWeeks} Wo.`],
               ].map(([k, v], i) => (
                 <In key={k} d={200 + i * 90} className="rounded-2xl bg-white/[0.06] px-3 py-2">
-                  <div className="text-[11.5px] uppercase tracking-wider text-white/50">{k}</div>
-                  <div className="tnum text-[20px] font-bold">{v}</div>
+                  <div className="text-[calc(11.5px*var(--dt))] uppercase tracking-wider text-white/65">{k}</div>
+                  <div className="tnum text-[calc(20px*var(--dt))] font-bold">{v}</div>
                 </In>
               ))}
             </div>
@@ -415,14 +415,14 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
               <div className="mt-3 grid grid-cols-2 gap-3">
                 {top && (
                   <div className="min-w-0 rounded-2xl bg-white/[0.06] px-3 py-2.5">
-                    <div className="text-[11.5px] uppercase tracking-wider text-white/50">Nr. 1 Übung</div>
-                    <div className="line-clamp-2 text-[14.5px] font-bold leading-tight">{top.name}</div>
+                    <div className="text-[calc(11.5px*var(--dt))] uppercase tracking-wider text-white/65">Nr. 1 Übung</div>
+                    <div className="line-clamp-2 text-[calc(14.5px*var(--dt))] font-bold leading-tight">{top.name}</div>
                   </div>
                 )}
                 {st.topMuscles[0] && (
                   <div className="min-w-0 rounded-2xl bg-white/[0.06] px-3 py-2.5">
-                    <div className="text-[11.5px] uppercase tracking-wider text-white/50">Top-Muskel</div>
-                    <div className="line-clamp-2 text-[14.5px] font-bold leading-tight">{st.topMuscles[0].label}</div>
+                    <div className="text-[calc(11.5px*var(--dt))] uppercase tracking-wider text-white/65">Top-Muskel</div>
+                    <div className="line-clamp-2 text-[calc(14.5px*var(--dt))] font-bold leading-tight">{st.topMuscles[0].label}</div>
                   </div>
                 )}
               </div>
@@ -430,14 +430,14 @@ function buildSlides(st: WrappedStats, actions: { share: () => void; restart: ()
           </div>
         </In>
         <div className="flex gap-2" data-no-tap>
-          <button onClick={actions.share} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-white text-[15px] font-semibold text-black active:scale-[0.98]">
+          <button onClick={actions.share} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-white text-[calc(15px*var(--dt))] font-semibold text-black active:scale-[0.98]">
             <Share2 size={17} /> Teilen
           </button>
           <button onClick={actions.restart} className="grid h-12 w-12 place-items-center rounded-full bg-white/10 active:scale-[0.96]" aria-label="Nochmal ansehen">
             <RotateCcw size={18} />
           </button>
         </div>
-        <button data-no-tap onClick={actions.close} className="h-11 text-[14px] font-medium text-white/60">
+        <button data-no-tap onClick={actions.close} className="h-11 text-[calc(14px*var(--dt))] font-medium text-white/60">
           Schließen
         </button>
       </div>
@@ -544,7 +544,7 @@ export function WrappedStory({ period, onClose }: { period: WrappedPeriod; onClo
             ))}
           </div>
           <div className="mt-2.5 flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-white/80">
+            <span className="flex items-center gap-1.5 text-[calc(12.5px*var(--dt))] font-semibold text-white/80">
               <Sparkles size={14} /> {period.kind === 'year' ? `Rückblick ${period.key}` : `Rückblick ${period.label}`}
             </span>
             <button data-no-tap onClick={() => closeRef.current()} className="grid h-9 w-9 place-items-center rounded-full bg-black/20 backdrop-blur" aria-label="Rückblick schließen">
@@ -567,7 +567,7 @@ export function WrappedStory({ period, onClose }: { period: WrappedPeriod; onClo
           data-slide={cur.id}
         >
           {cur.body}
-          {paused && <div className="pointer-events-none absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+10px)] text-center text-[12px] text-white/60">pausiert</div>}
+          {paused && <div className="pointer-events-none absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+10px)] text-center text-[calc(12px*var(--dt))] text-white/60">pausiert</div>}
         </div>
       </div>
     </div>,
@@ -620,18 +620,18 @@ export function WrappedCard({ placement }: { placement: 'top' | 'bottom' }) {
               <Sparkles size={22} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2 text-[16px] font-bold text-fg">
+              <span className="flex items-center gap-2 text-[calc(16px*var(--dt))] font-bold text-fg">
                 {main.kind === 'year' ? `Dein Trainingsjahr ${main.key}` : `Dein ${main.label}`}
-                {!seen.includes(main.key) && <span className="rounded-full bg-[#db2777] px-2 py-0.5 text-white text-[10.5px] font-bold uppercase tracking-wider">Neu</span>}
+                {!seen.includes(main.key) && <span className="rounded-full bg-[#db2777] px-2 py-0.5 text-white text-[calc(11px*var(--dt))] font-bold uppercase tracking-wider">Neu</span>}
               </span>
-              <span className="block text-[12.5px] leading-snug text-muted">Trainings, Lieblingsübung, Kraftzuwachs, Rekorde & dein Trainingstyp</span>
+              <span className="block text-[calc(12.5px*var(--dt))] leading-snug text-muted">Trainings, Lieblingsübung, Kraftzuwachs, Rekorde & dein Trainingstyp</span>
             </span>
             <ChevronRight size={20} className="shrink-0 text-muted" />
           </button>
           {periods.length > 1 && (
             <div className="relative mt-3 flex flex-wrap gap-1.5">
               {periods.map((p) => (
-                <button key={p.key} onClick={() => start(p)} className="rounded-full bg-fg/[0.06] px-3 py-1.5 text-[12.5px] font-medium text-fg/85 active:scale-[0.97]">
+                <button key={p.key} onClick={() => start(p)} className="rounded-full bg-fg/[0.06] px-3 py-1.5 text-[calc(12.5px*var(--dt))] font-medium text-fg/85 active:scale-[0.97]">
                   {p.label}
                 </button>
               ))}
@@ -669,7 +669,7 @@ export function WrappedMenuEntry({ onOpen }: { onOpen?: () => void }) {
   return (
     <>
       <div className="col-span-2 flex flex-col gap-2 rounded-2xl bg-raised px-4 py-3.5" data-testid="wrapped-menu">
-        <button onClick={() => start(periods[0])} className="flex items-center gap-3 text-left text-[14px] font-medium">
+        <button onClick={() => start(periods[0])} className="flex items-center gap-3 text-left text-[calc(14px*var(--dt))] font-medium">
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[#7e22ce] to-[#db2777] text-white">
             <Sparkles size={15} />
           </span>
@@ -679,7 +679,7 @@ export function WrappedMenuEntry({ onOpen }: { onOpen?: () => void }) {
         {periods.length > 1 && (
           <div className="flex flex-wrap gap-1.5 pl-10">
             {periods.slice(1).map((p) => (
-              <button key={p.key} onClick={() => start(p)} className="rounded-full bg-fg/[0.06] px-3 py-1 text-[12.5px] font-medium text-fg/80 active:scale-[0.97]">
+              <button key={p.key} onClick={() => start(p)} className="rounded-full bg-fg/[0.06] px-3 py-1 text-[calc(12.5px*var(--dt))] font-medium text-fg/80 active:scale-[0.97]">
                 {p.label}
               </button>
             ))}

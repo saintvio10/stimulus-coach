@@ -73,10 +73,10 @@ export function ScrubChart({
       return best;
     });
   };
-  const muted = dark ? 'text-fg/55' : 'text-muted';
+  const muted = dark ? 'text-fg/65' : 'text-muted';
   return (
     <div className={cn('select-none', className)}>
-      <div className="mb-1 flex items-baseline justify-between gap-2 text-[12px]" data-testid="scrub-readout">
+      <div className="mb-1 flex items-baseline justify-between gap-2 text-[calc(12px*var(--dt))]" data-testid="scrub-readout">
         <span className={cn('min-w-0 truncate', muted)}>
           <span className={cn('font-semibold', dark ? 'text-fg' : 'text-fg')}>{cur.label}</span>
           {cur.detail ? ` · ${cur.detail}` : ''}
@@ -127,7 +127,7 @@ export function ScrubChart({
           <circle cx={xs[idx]} cy={ys[idx]} r={5.5} fill={col} stroke={dark ? '#111' : 'rgb(var(--bg))'} strokeWidth={2} />
         </svg>
       </div>
-      <div className={cn('mt-0.5 flex justify-between text-[10.5px]', muted)}>
+      <div className={cn('mt-0.5 flex justify-between text-[calc(11px*var(--dt))]', muted)}>
         <span>{points[0].label}</span>
         <span>← Finger über die Kurve ziehen →</span>
         <span>{points[points.length - 1].label}</span>

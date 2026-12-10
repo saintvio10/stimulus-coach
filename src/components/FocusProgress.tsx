@@ -86,7 +86,7 @@ export function FocusProgress({
       <div className="flex flex-col gap-2 rounded-[24px] bg-fg/[0.06] p-4">
         {hist.length ? (
           <>
-            <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
+            <div className="flex items-baseline justify-between gap-2 text-[calc(12.5px*var(--dt))]">
               <span className="font-medium text-fg/80">Verlauf · Volumen ({metric})</span>
               {diff != null ? (
                 <span className={cn('tnum font-semibold', diff > 0.5 ? 'text-rec-green' : diff < -0.5 ? 'text-rec-orange' : 'text-fg/60')}>
@@ -94,30 +94,30 @@ export function FocusProgress({
                   {fmtNum(diff, 0)} % ggü. letztem Mal
                 </span>
               ) : (
-                <span className="text-fg/40">Vergleich ab dem 1. Satz</span>
+                <span className="text-fg/60">Vergleich ab dem 1. Satz</span>
               )}
             </div>
             {diff != null && (
-              <div className="-mt-1 text-[11px] text-fg/40">
+              <div className="-mt-1 text-[calc(11px*var(--dt))] text-fg/60">
                 Verglichen auf gleicher Satzzahl: heute {n} {n === 1 ? 'Satz' : 'Sätze'} = {fmtNum(vToday, 0)} · letztes Mal nach {n} = {fmtNum(vLast, 0)}
               </div>
             )}
             <div className="flex h-28 items-end gap-1.5" role="img" aria-label="Verlauf Volumen je Einheit">
               {bars.map((b, i) => (
                 <div key={i} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
-                  <span className={cn('tnum text-[10px]', b.today ? 'text-rec-green' : 'text-fg/45')}>{b.v ? fmtNum(b.v, 0) : ''}</span>
+                  <span className={cn('tnum text-[calc(11px*var(--dt))]', b.today ? 'text-rec-green' : 'text-fg/60')}>{b.v ? fmtNum(b.v, 0) : ''}</span>
                   <div
                     className={cn('w-full rounded-t-md transition-[height] duration-500', b.today ? 'bg-rec-green' : i === bars.length - 2 ? 'bg-fg/45' : 'bg-fg/20')}
                     style={{ height: `${Math.max(3, (b.v / maxV) * 64)}px` }}
                   />
-                  <span className={cn('tnum truncate text-[10px]', b.today ? 'font-semibold text-fg' : 'text-fg/45')}>{b.label}</span>
-                  <span className="tnum text-[9.5px] text-fg/35">
+                  <span className={cn('tnum truncate text-[calc(11px*var(--dt))]', b.today ? 'font-semibold text-fg' : 'text-fg/60')}>{b.label}</span>
+                  <span className="tnum text-[calc(11px*var(--dt))] text-fg/60">
                     {b.sets} {b.sets === 1 ? 'Satz' : 'Sätze'}
                   </span>
                 </div>
               ))}
             </div>
-            <div className="flex flex-wrap justify-between gap-x-3 text-[11.5px] text-fg/50">
+            <div className="flex flex-wrap justify-between gap-x-3 text-[calc(11.5px*var(--dt))] text-fg/65">
               <span>
                 Letztes Mal ({fmtShortDay(last!.date)}): {last!.sets.length} Sätze · {fmtNum(volOf(last!.sets), 0)} {metric}
               </span>
@@ -129,7 +129,7 @@ export function FocusProgress({
             </div>
           </>
         ) : (
-          <p className="text-[12px] text-fg/45">Erstes Mal mit dieser Übung – ab dem nächsten Mal siehst du hier den Vergleich und den Verlauf.</p>
+          <p className="text-[calc(12px*var(--dt))] text-fg/60">Erstes Mal mit dieser Übung – ab dem nächsten Mal siehst du hier den Vergleich und den Verlauf.</p>
         )}
       </div>
     );
@@ -137,20 +137,20 @@ export function FocusProgress({
   return (
     <div className="flex flex-col gap-3 rounded-[24px] bg-fg/[0.06] p-4">
       <div>
-        <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-fg/45">Dein Ziel heute</div>
-        <div className="tnum mt-1 text-[19px] font-semibold leading-snug">
+        <div className="text-[calc(11px*var(--dt))] font-semibold uppercase tracking-[0.12em] text-fg/60">Dein Ziel heute</div>
+        <div className="tnum mt-1 text-[calc(19px*var(--dt))] font-semibold leading-snug">
           {se.sets.length} Sätze × {goals[0]?.goal ?? se.repMin}
           {goals.length > 1 && goals[goals.length - 1].goal !== goals[0].goal ? `–${goals[goals.length - 1].goal}` : ''} Wdh.
           {goalW != null && goalW > 0 && <span className="text-fg/70"> · {fmtNum(goalW)} kg</span>}
-          <span className="text-fg/50"> · RIR {se.targetRir}</span>
+          <span className="text-fg/65"> · RIR {se.targetRir}</span>
         </div>
-        <div className="mt-0.5 text-[12px] text-fg/45">
+        <div className="mt-0.5 text-[calc(12px*var(--dt))] text-fg/60">
           Bereich {se.repMin}–{se.repMax} Wdh. ·{' '}
           {goals.some((g) => g.last && g.w === g.last.w) ? 'gleiches Gewicht: 1 Wdh. mehr als letztes Mal' : 'Richtwert, Folgesätze je ~1 Wdh. weniger'}
         </div>
       </div>
-      <div className="tnum overflow-hidden rounded-2xl bg-bg/50 text-[13px]">
-        <div className="grid grid-cols-[2.4rem_1fr_1fr_1fr] px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-fg/40">
+      <div className="tnum overflow-hidden rounded-2xl bg-bg/50 text-[calc(13px*var(--dt))]">
+        <div className="grid grid-cols-[2.4rem_1fr_1fr_1fr] px-3 py-1.5 text-[calc(11px*var(--dt))] font-semibold uppercase tracking-wider text-fg/60">
           <span>Satz</span>
           <span>Letztes Mal</span>
           <span>Ziel</span>
@@ -168,15 +168,15 @@ export function FocusProgress({
               onClick={t && onEditSet ? () => onEditSet(g.k) : undefined}
               className={cn('grid grid-cols-[2.4rem_1fr_1fr_1fr] items-center px-3 py-1.5', g.current && 'bg-fg/[0.07]', t && onEditSet && 'cursor-pointer active:bg-fg/[0.1]')}
             >
-              <span className={cn('font-semibold', g.current ? 'text-fg' : 'text-fg/50')}>{g.k + 1}</span>
-              <span className="text-fg/55">{fmtSet(g.last)}</span>
+              <span className={cn('font-semibold', g.current ? 'text-fg' : 'text-fg/65')}>{g.k + 1}</span>
+              <span className="text-fg/65">{fmtSet(g.last)}</span>
               <span className="text-fg/85">{g.w != null && !(bw && !g.w) ? `${fmtNum(g.w)}×${g.goal}` : `${g.goal}`}</span>
-              <span className={cn('text-right font-semibold', tone || 'text-fg/30')}>
+              <span className={cn('text-right font-semibold', tone || 'text-fg/60')}>
                 {t ? (
                   <>
                     {fmtSet(t)}
-                    {g.last && g.last.w === t.w && t.r !== g.last.r && <span className="ml-1 text-[11px]">{t.r > g.last.r ? `+${t.r - g.last.r}` : t.r - g.last.r}</span>}
-                    {onEditSet && <span className="ml-1 text-[10px] font-normal text-fg/35">✎</span>}
+                    {g.last && g.last.w === t.w && t.r !== g.last.r && <span className="ml-1 text-[calc(11px*var(--dt))]">{t.r > g.last.r ? `+${t.r - g.last.r}` : t.r - g.last.r}</span>}
+                    {onEditSet && <span className="ml-1 text-[calc(11px*var(--dt))] font-normal text-fg/60">✎</span>}
                   </>
                 ) : g.current ? (
                   'jetzt'
@@ -188,7 +188,7 @@ export function FocusProgress({
           );
         })}
       </div>
-      {onEditSet && doneToday.length > 0 && <div className="-mt-1 text-[11px] text-fg/35">Erledigten Satz antippen, um ihn zu korrigieren.</div>}
+      {onEditSet && doneToday.length > 0 && <div className="-mt-1 text-[calc(11px*var(--dt))] text-fg/60">Erledigten Satz antippen, um ihn zu korrigieren.</div>}
     </div>
   );
 }

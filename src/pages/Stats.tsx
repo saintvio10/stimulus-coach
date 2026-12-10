@@ -15,15 +15,15 @@ type Range = '30' | '90' | 'all';
 function Big({ icon, label, value, unit, sub, good }: { icon: ReactNode; label: string; value: ReactNode; unit?: string; sub?: ReactNode; /** Wert ist wirklich gut → leicht grün */ good?: boolean }) {
   return (
     <Card className="p-4 sm:p-4">
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+      <div className="flex items-center gap-1.5 text-[calc(11px*var(--dt))] font-semibold uppercase tracking-wider text-muted">
         {icon}
         {label}
       </div>
-      <div className={cn('tnum mt-1.5 text-[26px] font-semibold leading-none tracking-tight', good && 'text-rec-green')}>
+      <div className={cn('tnum mt-1.5 text-[calc(26px*var(--dt))] font-semibold leading-none tracking-tight', good && 'text-rec-green')}>
         {value}
-        {unit && <span className="ml-1 text-[15px] font-medium text-muted">{unit}</span>}
+        {unit && <span className="ml-1 text-[calc(15px*var(--dt))] font-medium text-muted">{unit}</span>}
       </div>
-      {sub && <div className="mt-1.5 text-[12px] text-muted">{sub}</div>}
+      {sub && <div className="mt-1.5 text-[calc(12px*var(--dt))] text-muted">{sub}</div>}
     </Card>
   );
 }
@@ -32,10 +32,10 @@ function Row({ label, value, hint, good }: { label: string; value: ReactNode; hi
   return (
     <div className="flex items-baseline justify-between gap-3 py-2.5">
       <div className="min-w-0">
-        <div className="text-[14px]">{label}</div>
-        {hint && <div className="text-[11.5px] text-muted">{hint}</div>}
+        <div className="text-[calc(14px*var(--dt))]">{label}</div>
+        {hint && <div className="text-[calc(11.5px*var(--dt))] text-muted">{hint}</div>}
       </div>
-      <div className={cn('tnum shrink-0 text-right text-[15px] font-semibold', good && 'text-rec-green')}>{value}</div>
+      <div className={cn('tnum shrink-0 text-right text-[calc(15px*var(--dt))] font-semibold', good && 'text-rec-green')}>{value}</div>
     </div>
   );
 }
@@ -54,7 +54,7 @@ export default function StatsPage() {
       <div className="flex flex-col">
         <WrappedMenuEntry />
       </div>
-      <button onClick={() => go('rueckblick')} className="card flex items-center justify-between p-4 text-left text-[14px] font-medium">
+      <button onClick={() => go('rueckblick')} className="card flex items-center justify-between p-4 text-left text-[calc(14px*var(--dt))] font-medium">
         Wochenrückblick ansehen <span className="text-muted">→</span>
       </button>
       <Segmented
@@ -102,7 +102,7 @@ export default function StatsPage() {
                 {st.avgRestPerSession != null && <Row label="Ø Pausenzeit pro Training" value={`${Math.round(st.avgRestPerSession)} min`} hint="geschätzt: Satzabstand minus ~40 s Arbeit" />}
               </div>
             ) : (
-              <p className="text-[13px] text-muted">Pausen werden ab jetzt pro Satz gemessen – nach dem nächsten Training siehst du hier deine Werte.</p>
+              <p className="text-[calc(13px*var(--dt))] text-muted">Pausen werden ab jetzt pro Satz gemessen – nach dem nächsten Training siehst du hier deine Werte.</p>
             )}
           </Card>
 
@@ -121,9 +121,9 @@ export default function StatsPage() {
                 <div className="label mb-2">Stärkste Steigerung (geschätztes 1RM)</div>
                 <ul className="flex flex-col gap-2">
                   {st.topGains.map((g) => (
-                    <li key={g.name} className="flex items-center gap-3 text-[13.5px]">
+                    <li key={g.name} className="flex items-center gap-3 text-[calc(13.5px*var(--dt))]">
                       <span className="min-w-0 flex-1 truncate">{g.name}</span>
-                      <span className="tnum text-[12px] text-muted">
+                      <span className="tnum text-[calc(12px*var(--dt))] text-muted">
                         {fmtNum(g.from, 1)} → {fmtNum(g.to, 1)} kg
                       </span>
                       <span className={g.pct >= 0 ? 'tnum w-14 text-right font-semibold text-rec-green' : 'tnum w-14 text-right font-semibold text-muted'}>
@@ -143,13 +143,13 @@ export default function StatsPage() {
                 <Star size={15} /> Sätze pro Woche je Muskel
               </span>
             </SectionTitle>
-            <p className="-mt-1 mb-3 text-[12px] text-muted">Ø {rangeTxt}, Strich = dein Wochenziel</p>
+            <p className="-mt-1 mb-3 text-[calc(12px*var(--dt))] text-muted">Ø {rangeTxt}, Strich = dein Wochenziel</p>
             <ul className="flex flex-col gap-2.5">
               {st.muscles.map((m) => {
                 const target = personalTarget(data, m.muscle, s.settings.sessionsPerWeek);
                 const max = Math.max(target * 1.3, ...st.muscles.map((x) => x.perWeek));
                 return (
-                  <li key={m.muscle} className="flex items-center gap-3 text-[13px]">
+                  <li key={m.muscle} className="flex items-center gap-3 text-[calc(13px*var(--dt))]">
                     <span className="w-[92px] shrink-0 truncate">{MUSCLE[m.muscle].short}</span>
                     <span className="relative h-2 flex-1 rounded-full bg-raised">
                       <span
@@ -182,7 +182,7 @@ export default function StatsPage() {
               </div>
             </Card>
           )}
-          <p className="flex items-center gap-1.5 px-1 text-[11.5px] text-muted">
+          <p className="flex items-center gap-1.5 px-1 text-[calc(11.5px*var(--dt))] text-muted">
             <CalendarClock size={12} /> Volumen = Gewicht × Wiederholungen aller erledigten Sätze.
           </p>
         </>

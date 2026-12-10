@@ -18,17 +18,17 @@ export function GoalBanner({ ex, se, advice, prior, dark, className }: { ex: Exe
       data-testid="goal-banner"
       className={cn('rounded-2xl px-4 py-3', dark ? 'bg-accent/[0.16] ring-1 ring-accent/30' : 'bg-accent/[0.1] ring-1 ring-accent/25', className)}
     >
-      <div className={cn('text-[11px] font-semibold uppercase tracking-[0.12em]', dark ? 'text-fg/60' : 'text-muted')}>
+      <div className={cn('text-[calc(11px*var(--dt))] font-semibold uppercase tracking-[0.12em]', dark ? 'text-fg/60' : 'text-muted')}>
         Ziel · Satz {cur.k + 1}/{se.sets.length}
       </div>
       <div className="tnum mt-0.5 flex flex-wrap items-baseline gap-x-2 leading-none">
-        <span className="text-[34px] font-bold tracking-tight">{cur.goal}</span>
-        <span className="text-[16px] font-semibold">Wdh.{ex.unilateral ? ' je Seite' : ''}</span>
-        <span className="text-[16px] font-semibold opacity-70">×</span>
-        <span className="text-[24px] font-bold tracking-tight">{bw && !w ? 'Körpergewicht' : w != null && w > 0 ? `${fmtNum(w)} kg` : 'Gewicht wählen'}</span>
-        <span className="text-[16px] font-semibold text-accent">· RIR {se.targetRir}</span>
+        <span className="text-[calc(34px*var(--dt))] font-bold tracking-tight">{cur.goal}</span>
+        <span className="text-[calc(16px*var(--dt))] font-semibold">Wdh.{ex.unilateral ? ' je Seite' : ''}</span>
+        <span className="text-[calc(16px*var(--dt))] font-semibold opacity-70">×</span>
+        <span className="text-[calc(24px*var(--dt))] font-bold tracking-tight">{bw && !w ? 'Körpergewicht' : w != null && w > 0 ? `${fmtNum(w)} kg` : 'Gewicht wählen'}</span>
+        <span className="text-[calc(16px*var(--dt))] font-semibold text-accent">· RIR {se.targetRir}</span>
       </div>
-      <div className={cn('mt-1.5 text-[12px]', dark ? 'text-fg/55' : 'text-muted')}>
+      <div className={cn('mt-1.5 text-[calc(12px*var(--dt))]', dark ? 'text-fg/65' : 'text-muted')}>
         Bereich {se.repMin}–{se.repMax}
         {loadHint(ex) && w ? ` · ${loadHint(ex)}` : ''}
         {l ? ` · letztes Mal ${bw && !l.w ? l.r : `${fmtNum(l.w)} × ${l.r}`}` : ''}

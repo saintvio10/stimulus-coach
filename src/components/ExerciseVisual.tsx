@@ -45,7 +45,7 @@ export function ExerciseVisual({ ex, className, dark }: { ex: Exercise; classNam
             setAnim(!anim);
           }}
           className={cn(
-            'absolute bottom-3 right-3 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium backdrop-blur',
+            'absolute bottom-3 right-3 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[calc(12px*var(--dt))] font-medium backdrop-blur',
             dark ? 'bg-fg/10 text-fg' : 'bg-bg/60 text-fg',
           )}
           aria-label={anim ? 'Bild anzeigen' : 'Bewegung als Animation anzeigen'}

@@ -136,19 +136,19 @@ export default function ExercisesPage() {
                   <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEdit(e)}>
                     <ExerciseIcon id={e.id} pattern={e.pattern} muscles={e.muscles} size={52} />
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 truncate text-[14px] font-medium">
+                      <div className="flex items-center gap-1.5 truncate text-[calc(14px*var(--dt))] font-medium">
                         {e.name}
                         {e.custom && <Badge>eigene</Badge>}
                         {e.pausedUntil && e.pausedUntil >= dateKey() && <Badge tone="orange">pausiert bis {fmtShortDay(e.pausedUntil)}</Badge>}
                       </div>
-                      <div className="truncate text-[12px] text-muted">
+                      <div className="truncate text-[calc(12px*var(--dt))] text-muted">
                         {Object.entries(e.muscles)
                           .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
                           .map(([m, c]) => `${MUSCLE[m as MuscleId].short}${(c ?? 0) < 0.75 ? ' (ind.)' : ''}`)
                           .join(', ')}{' '}
                         · {e.repMin}–{e.repMax} Wdh.
                       </div>
-                      {e.note && <div className="truncate text-[11px] text-rec-orange">{e.note}</div>}
+                      {e.note && <div className="truncate text-[calc(11px*var(--dt))] text-rec-orange">{e.note}</div>}
                     </div>
                   </button>
                   <button
@@ -178,7 +178,7 @@ export default function ExercisesPage() {
         </section>
       ))}
 
-      <p className="px-1 text-[12px] text-muted">
+      <p className="px-1 text-[calc(12px*var(--dt))] text-muted">
         Sperren = wird nie eingeplant. Bevorzugt = leichter Bonus bei der Auswahl. Austauschen = diese Übung sperren und eine Alternative bevorzugen.
       </p>
 
@@ -310,12 +310,12 @@ function EditSheet({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
         </div>
 
         <div>
-          <div className="mb-2 text-[12px] font-medium text-muted">Muskelbeteiligung pro Satz (1 = direkt, 0,5 = indirekt)</div>
+          <div className="mb-2 text-[calc(12px*var(--dt))] font-medium text-muted">Muskelbeteiligung pro Satz (1 = direkt, 0,5 = indirekt)</div>
           <div className="grid gap-1.5 sm:grid-cols-2">
             {MUSCLES.map((m) => (
               <div key={m.id} className="flex items-center justify-between gap-2 rounded-xl bg-raised px-3 py-1.5">
                 <button
-                  className={cn('text-[13px]', e.primary === m.id ? 'font-semibold text-accent' : 'text-fg')}
+                  className={cn('text-[calc(13px*var(--dt))]', e.primary === m.id ? 'font-semibold text-accent' : 'text-fg')}
                   onClick={() => setE({ ...e, primary: m.id, muscles: { ...e.muscles, [m.id]: 1 } })}
                   title="Als Zielmuskel festlegen"
                 >
@@ -327,7 +327,7 @@ function EditSheet({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
                     <button
                       key={c}
                       onClick={() => setE({ ...e, muscles: { ...e.muscles, [m.id]: c } })}
-                      className={cn('tnum h-7 w-8 rounded-md text-[11px]', (e.muscles[m.id] ?? 0) === c ? 'bg-fg text-bg' : 'text-muted hover:bg-bg')}
+                      className={cn('tnum h-7 w-8 rounded-md text-[calc(11px*var(--dt))]', (e.muscles[m.id] ?? 0) === c ? 'bg-fg text-bg' : 'text-muted hover:bg-bg')}
                     >
                       {c === 0 ? '–' : fmtNum(c, 2)}
                     </button>
@@ -401,7 +401,7 @@ function EditSheet({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
         <Field label="Ausführungshinweise (eine Zeile pro Hinweis)">
           <textarea
             id="ed-cues"
-            className="min-h-[90px] w-full rounded-xl border border-line/10 bg-bg p-3 text-[15px] focus:border-accent/60 focus:outline-none"
+            className="min-h-[90px] w-full rounded-xl border border-line/10 bg-bg p-3 text-[calc(15px*var(--dt))] focus:border-accent/60 focus:outline-none"
             value={cuesText}
             onChange={(x) => setCuesText(x.target.value)}
           />
@@ -411,7 +411,7 @@ function EditSheet({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
         </Field>
         {e.pausedUntil && e.pausedUntil >= dateKey() && (
           <div className="flex items-center justify-between rounded-xl bg-raised px-3 py-2.5">
-            <span className="text-[13px]">
+            <span className="text-[calc(13px*var(--dt))]">
               Pausiert bis {fmtShortDay(e.pausedUntil)} ({e.pausedReason === 'pain' ? 'Beschwerden' : 'Gerät'})
             </span>
             <Button size="sm" variant="secondary" onClick={() => setE({ ...e, pausedUntil: undefined, pausedReason: undefined })}>
@@ -420,11 +420,11 @@ function EditSheet({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
           </div>
         )}
         <div className="flex items-center justify-between rounded-xl bg-raised px-3 py-2.5">
-          <span className="text-[13px]">Arme/Beine einzeln erfassen (Wdh. links & rechts)</span>
+          <span className="text-[calc(13px*var(--dt))]">Arme/Beine einzeln erfassen (Wdh. links & rechts)</span>
           <Switch id="ed-uni" checked={!!e.unilateral} onChange={(v) => setE({ ...e, unilateral: v })} label="Einzeln erfassen" />
         </div>
         <div className="flex items-center justify-between rounded-xl bg-raised px-3 py-2.5">
-          <span className="text-[13px]">Gesperrt (nie einplanen)</span>
+          <span className="text-[calc(13px*var(--dt))]">Gesperrt (nie einplanen)</span>
           <Switch id="ed-lock" checked={e.locked} onChange={(v) => setE({ ...e, locked: v })} label="Gesperrt" />
         </div>
       </div>

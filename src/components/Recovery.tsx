@@ -26,8 +26,8 @@ export function StaleSessionCard() {
   return (
     <Card className="flex flex-col gap-3 ring-1 ring-rec-yellow/40" data-testid="stale-session">
       <div>
-        <div className="text-[16px] font-semibold">Training von {day === 'Gestern' ? 'gestern' : `${WEEKDAYS_LONG[weekdayOf(active.date)]}, ${fmtDate(active.date)}`} ist noch offen</div>
-        <p className="mt-0.5 text-[13px] text-muted">
+        <div className="text-[calc(16px*var(--dt))] font-semibold">Training von {day === 'Gestern' ? 'gestern' : `${WEEKDAYS_LONG[weekdayOf(active.date)]}, ${fmtDate(active.date)}`} ist noch offen</div>
+        <p className="mt-0.5 text-[calc(13px*var(--dt))] text-muted">
           {active.title} · {n} {n === 1 ? 'Satz' : 'Sätze'} abgehakt. {n ? 'Speichern übernimmt alle abgehakten Sätze mit dem Datum des Trainings.' : 'Noch kein Satz abgehakt – erst im Training abhaken, dann speichern.'}
         </p>
       </div>
@@ -71,7 +71,7 @@ export function RecoveryCard() {
       <SectionTitle>Daten wiederherstellen</SectionTitle>
       <div className="flex flex-col gap-4">
         <div>
-          <div className="mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold">
+          <div className="mb-1.5 flex items-center gap-1.5 text-[calc(13px*var(--dt))] font-semibold">
             <Trash2 size={14} /> Papierkorb (30 Tage)
           </div>
           {trash.length ? (
@@ -82,8 +82,8 @@ export function RecoveryCard() {
                 return (
                   <li key={t.session.id} className="flex items-center gap-3 py-2.5">
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[14px]">{t.session.title}</div>
-                      <div className="tnum text-[12px] text-muted">
+                      <div className="truncate text-[calc(14px*var(--dt))]">{t.session.title}</div>
+                      <div className="tnum text-[calc(12px*var(--dt))] text-muted">
                         {fmtDate(t.session.date)} · {n ? `${n} Sätze` : 'nichts abgehakt'} · entfernt {fmtDate(dateKey(t.at))}
                       </div>
                     </div>
@@ -104,23 +104,23 @@ export function RecoveryCard() {
               })}
             </ul>
           ) : (
-            <p className="text-[12.5px] text-muted">Leer. Gelöschte oder verworfene Trainings landen hier und lassen sich 30 Tage lang zurückholen.</p>
+            <p className="text-[calc(12.5px*var(--dt))] text-muted">Leer. Gelöschte oder verworfene Trainings landen hier und lassen sich 30 Tage lang zurückholen.</p>
           )}
         </div>
         <div>
-          <div className="mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold">
+          <div className="mb-1.5 flex items-center gap-1.5 text-[calc(13px*var(--dt))] font-semibold">
             <History size={14} /> Wiederherstellungspunkte
           </div>
-          <p className="mb-2 text-[12px] text-muted">Die App sichert einmal pro Tag automatisch den Stand (letzte 7 Tage). Wiederherstellen führt zusammen: Fehlendes kommt zurück, Aktuelles bleibt.</p>
+          <p className="mb-2 text-[calc(12px*var(--dt))] text-muted">Die App sichert einmal pro Tag automatisch den Stand (letzte 7 Tage). Wiederherstellen führt zusammen: Fehlendes kommt zurück, Aktuelles bleibt.</p>
           {snaps == null ? (
-            <p className="text-[12.5px] text-muted">Lädt …</p>
+            <p className="text-[calc(12.5px*var(--dt))] text-muted">Lädt …</p>
           ) : snaps.length ? (
             <ul className="flex flex-col divide-y divide-line/[0.06]">
               {snaps.map((x) => (
                 <li key={x.day} className="flex items-center gap-3 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <div className="text-[14px]">{relDayLabel(x.day)}, {fmtDate(x.day)}</div>
-                    <div className="tnum text-[12px] text-muted">{x.sessions} Trainings · Stand {x.at ? new Date(x.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '–'} Uhr</div>
+                    <div className="text-[calc(14px*var(--dt))]">{relDayLabel(x.day)}, {fmtDate(x.day)}</div>
+                    <div className="tnum text-[calc(12px*var(--dt))] text-muted">{x.sessions} Trainings · Stand {x.at ? new Date(x.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '–'} Uhr</div>
                   </div>
                   <Button
                     size="sm"
@@ -144,7 +144,7 @@ export function RecoveryCard() {
               ))}
             </ul>
           ) : (
-            <p className="text-[12.5px] text-muted">Noch keine – der erste entsteht heute automatisch.</p>
+            <p className="text-[calc(12.5px*var(--dt))] text-muted">Noch keine – der erste entsteht heute automatisch.</p>
           )}
         </div>
       </div>
@@ -182,8 +182,8 @@ export function BackfillSheet({ day, open, onClose }: { day: string; open: boole
         {planned ? (
           <div className="rounded-2xl bg-raised p-3.5 ring-1 ring-accent/30" data-testid="backfill-planned">
             <div className="label">An diesem Tag geplant</div>
-            <div className="mt-0.5 text-[17px] font-semibold">{planned.plan.label}</div>
-            <ul className="mt-2 flex flex-col gap-1 text-[13px]">
+            <div className="mt-0.5 text-[calc(17px*var(--dt))] font-semibold">{planned.plan.label}</div>
+            <ul className="mt-2 flex flex-col gap-1 text-[calc(13px*var(--dt))]">
               {planned.plan.exercises.map((e) => (
                 <li key={e.exerciseId} className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 truncate">{exName(e.exerciseId)}</span>
@@ -194,7 +194,7 @@ export function BackfillSheet({ day, open, onClose }: { day: string; open: boole
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-[11.5px] leading-snug text-muted">
+            <p className="mt-2 text-[calc(11.5px*var(--dt))] leading-snug text-muted">
               {planned.source === 'saved'
                 ? 'So stand der Plan an diesem Tag in der App.'
                 : 'Aus deinen Daten bis zum Vortag neu berechnet – so hätte die App den Plan an dem Morgen erstellt. Kleine Abweichungen sind möglich, wenn du danach Einstellungen geändert hast.'}
@@ -204,7 +204,7 @@ export function BackfillSheet({ day, open, onClose }: { day: string; open: boole
             </Button>
           </div>
         ) : (
-          <p className="text-[13px] text-muted">Für diesen Tag lässt sich kein Plan mehr ermitteln – wähle eine Vorlage.</p>
+          <p className="text-[calc(13px*var(--dt))] text-muted">Für diesen Tag lässt sich kein Plan mehr ermitteln – wähle eine Vorlage.</p>
         )}
         {recent.length > 0 && (
           <div>
@@ -214,8 +214,8 @@ export function BackfillSheet({ day, open, onClose }: { day: string; open: boole
                 <li key={x.id}>
                   <button onClick={() => start({ session: x })} className="flex w-full items-center gap-3 rounded-2xl bg-raised px-3.5 py-3 text-left active:scale-[0.99]">
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[14.5px] font-medium">{x.title}</div>
-                      <div className="tnum text-[12px] text-muted">
+                      <div className="truncate text-[calc(14.5px*var(--dt))] font-medium">{x.title}</div>
+                      <div className="tnum text-[calc(12px*var(--dt))] text-muted">
                         {WEEKDAYS_LONG[weekdayOf(x.date)]}, {fmtDate(x.date)} · {x.exercises.filter((e) => !e.skipped).length} Übungen · {doneSets(x)} Sätze
                       </div>
                     </div>
@@ -236,7 +236,7 @@ export function BackfillSheet({ day, open, onClose }: { day: string; open: boole
             Leer starten
           </Button>
         </div>
-        <p className="text-[12px] text-muted">Werte lassen sich im Training anpassen. Danach Sätze abhaken und „Beenden“ → „Speichern“ – das Training zählt für diesen Tag.</p>
+        <p className="text-[calc(12px*var(--dt))] text-muted">Werte lassen sich im Training anpassen. Danach Sätze abhaken und „Beenden“ → „Speichern“ – das Training zählt für diesen Tag.</p>
       </div>
     </Sheet>
   );

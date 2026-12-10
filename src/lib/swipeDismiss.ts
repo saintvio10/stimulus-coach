@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { liveTranslate, project, rubberband, spring, springTransition, Velocity } from './spring';
 
 /**
  * „Nach unten wischen zum Schließen“ (wie bei iOS-Sheets).
  * Greift nur bei einer klar senkrechten Bewegung nach unten und nur, wenn der scrollbare Inhalt ganz oben steht –
  * normales Scrollen, waagerechtes Wischen und Eingabefelder bleiben unberührt.
- * Weit genug (oder schnell genug) gezogen → das Fenster gleitet nach unten weg und schließt; sonst federt es zurück.
+ *
+ * Bewegung nach Apples „Fluid Interfaces“:
+ * - folgt dem Finger 1:1, nach oben mit Gummiband
+ * - beim Loslassen entscheidet die *projizierte* Endposition (Schwung), nicht die Loslass-Position
+ * - die Feder übernimmt die Fingergeschwindigkeit (keine Naht); zurück mit leichtem Nachfedern nur nach Schwung
+ * - jederzeit wieder greifbar: ein zurückfederndes Fenster wird an seiner aktuellen Position weitergezogen
  */
 export function useSwipeDismiss(
   onClose: () => void,
@@ -16,31 +22,44 @@ export function useSwipeDismiss(
   onCloseRef.current = onClose;
   const [dy, setDy] = useState(0);
   const [phase, setPhase] = useState<'idle' | 'drag' | 'back' | 'out'>('idle');
+  const [curve, setCurve] = useState<{ easing: string; ms: number }>(() => spring({ response: 0.3 }));
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
 
   useEffect(() => {
     const el = ref.current;
     if (!enabled || !el) return;
     let sx = 0,
       sy = 0,
-      lastY = 0,
-      lastT = 0,
-      vel = 0,
+      base = 0,
       cur = 0;
     let tracking = false;
     let dragging = false;
+    const vel = new Velocity();
     const timers: ReturnType<typeof setTimeout>[] = [];
+    const clearTimers = () => timers.splice(0).forEach(clearTimeout);
 
     const start = (e: TouchEvent) => {
       if (e.touches.length !== 1) return;
+      if (phaseRef.current === 'out') return;
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select, [contenteditable="true"], [data-noswipe], [role="slider"]')) return;
       sx = e.touches[0].clientX;
-      sy = lastY = e.touches[0].clientY;
-      lastT = performance.now();
-      vel = 0;
+      sy = e.touches[0].clientY;
       cur = 0;
+      base = 0;
       tracking = true;
       dragging = false;
+      // mitten im Zurückfedern gegriffen → an der sichtbaren Position weitermachen, ohne Sprung
+      if (phaseRef.current === 'back') {
+        clearTimers();
+        base = liveTranslate(el).y;
+        cur = base;
+        dragging = true;
+        setDy(base);
+        setPhase('drag');
+      }
+      vel.reset(sy);
     };
     const move = (e: TouchEvent) => {
       if (!tracking) return;
@@ -65,12 +84,9 @@ export function useSwipeDismiss(
         }
       }
       e.preventDefault();
-      const now = performance.now();
-      const yy = e.touches[0].clientY;
-      if (now > lastT) vel = (yy - lastY) / (now - lastT);
-      lastY = yy;
-      lastT = now;
-      cur = y >= 0 ? y : -Math.min(28, Math.sqrt(-y) * 2.2);
+      vel.push(e.touches[0].clientY);
+      const raw = base + y;
+      cur = raw >= 0 ? raw : rubberband(raw, el.offsetHeight || 600);
       setDy(cur);
     };
     const end = () => {
@@ -78,13 +94,25 @@ export function useSwipeDismiss(
       tracking = false;
       if (!dragging) return;
       dragging = false;
-      if (cur > distance || (vel > 0.5 && cur > 30)) {
+      const v = vel.get();
+      const h = el.offsetHeight || 600;
+      // Zielwahl über die projizierte Endposition: offen (0) oder geschlossen (unten)
+      const projected = cur + project(v);
+      const close = cur > distance || (cur > 24 && v > 0 && projected > Math.min(h * 0.5, distance * 2.2));
+      if (close) {
+        const remaining = h * 1.1 - cur;
+        const s = spring({ damping: 1, response: 0.3, velocity: Math.max(0, v), distance: remaining });
+        setCurve(s);
         setPhase('out');
-        timers.push(setTimeout(() => onCloseRef.current(), 220));
+        // schließen, sobald das Fenster optisch draußen ist
+        timers.push(setTimeout(() => onCloseRef.current(), Math.min(s.ms, 320)));
       } else {
+        // zurück zur Ruhelage; mit Schwung nach oben leicht nachfedern (Sheet-Werte: Dämpfung 0,8 · 0,3 s)
+        const s = spring({ damping: Math.abs(v) > 300 ? 0.8 : 1, response: 0.3, velocity: -v, distance: cur });
+        setCurve(s);
         setPhase('back');
         setDy(0);
-        timers.push(setTimeout(() => setPhase('idle'), 260));
+        timers.push(setTimeout(() => setPhase('idle'), s.ms + 20));
       }
     };
     el.addEventListener('touchstart', start, { passive: true });
@@ -96,7 +124,7 @@ export function useSwipeDismiss(
       el.removeEventListener('touchmove', move);
       el.removeEventListener('touchend', end);
       el.removeEventListener('touchcancel', end);
-      timers.forEach(clearTimeout);
+      clearTimers();
     };
   }, [enabled, scrollRef, distance, selfScroll]);
 
@@ -106,11 +134,11 @@ export function useSwipeDismiss(
       : {
           transform: phase === 'out' ? 'translateY(110%)' : `translateY(${dy}px)`,
           // je weiter nach unten gezogen, desto durchsichtiger (bis ~35 % kurz vor dem Schließen)
-          opacity: phase === 'out' ? 0 : Math.max(0.35, 1 - dy / 450),
-          transition: phase === 'drag' ? 'none' : 'transform .24s cubic-bezier(.2,.8,.2,1), opacity .24s ease-out',
+          opacity: phase === 'out' ? 0.35 : Math.max(0.35, 1 - Math.max(0, dy) / 450),
+          transition: phase === 'drag' ? 'none' : springTransition(['transform', 'opacity'], curve),
           willChange: 'transform, opacity',
         };
   /** Abdunklung dahinter blendet beim Ziehen aus */
-  const backdropOpacity = phase === 'out' ? 0 : phase === 'drag' || phase === 'back' ? Math.max(0, 1 - dy / 500) : 1;
-  return { ref, style, backdropOpacity, dragging: phase === 'drag' };
+  const backdropOpacity = phase === 'out' ? 0 : phase === 'drag' || phase === 'back' ? Math.max(0, 1 - Math.max(0, dy) / 500) : 1;
+  return { ref, style, backdropOpacity, dragging: phase === 'drag', curve: phase === 'drag' ? null : curve };
 }

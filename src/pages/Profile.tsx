@@ -96,8 +96,8 @@ export default function ProfilePage() {
             </Field>
           </div>
           <div className="rounded-xl bg-raised p-3">
-            <div className="text-[13.5px] font-medium">Wochenziel bei wenigen Einheiten (Annahme)</div>
-            <p className="mt-0.5 text-[11.5px] text-muted">
+            <div className="text-[calc(13.5px*var(--dt))] font-medium">Wochenziel bei wenigen Einheiten (Annahme)</div>
+            <p className="mt-0.5 text-[calc(11.5px*var(--dt))] text-muted">
               Startannahme der App, kein Studienwert: Bei 1 oder 2 Einheiten pro 7 Tagen wird das Wochenziel verkleinert, weil pro Einheit nur begrenzt sinnvolles Volumen möglich ist. Prüfe im
               Wochenrückblick, ob du das Ziel erreichst und trotzdem Fortschritt machst – und passe den Faktor dann an.
             </p>
@@ -111,12 +111,12 @@ export default function ProfilePage() {
                 const v = (st[k] as number | undefined) ?? def;
                 return (
                   <div key={k} className="flex items-center justify-between gap-2 rounded-lg bg-bg px-2.5 py-2">
-                    <span className="text-[12.5px]">{l}</span>
+                    <span className="text-[calc(12.5px*var(--dt))]">{l}</span>
                     <span className="flex items-center gap-1.5">
                       <button className="grid h-7 w-7 place-items-center rounded-full bg-raised" aria-label={`${l} Faktor verringern`} onClick={() => setS({ [k]: Math.max(0.3, Math.round((v - 0.05) * 100) / 100) })}>
                         −
                       </button>
-                      <span className="tnum w-11 text-center text-[13px] font-semibold">×{fmtNum(v, 2)}</span>
+                      <span className="tnum w-11 text-center text-[calc(13px*var(--dt))] font-semibold">×{fmtNum(v, 2)}</span>
                       <button className="grid h-7 w-7 place-items-center rounded-full bg-raised" aria-label={`${l} Faktor erhöhen`} onClick={() => setS({ [k]: Math.min(1, Math.round((v + 0.05) * 100) / 100) })}>
                         +
                       </button>
@@ -142,7 +142,7 @@ export default function ProfilePage() {
         <div className="flex items-center justify-between gap-2">
           <SectionTitle>Muskelprioritäten</SectionTitle>
           <button
-            className="mb-3 text-[13px] font-medium text-accent"
+            className="mb-3 text-[calc(13px*var(--dt))] font-medium text-accent"
             onClick={() =>
               s.mutate((d) => {
                 d.profile.priorityTies = allEqualPriority(d.profile) ? [] : d.profile.priorities.slice(1);
@@ -158,14 +158,14 @@ export default function ProfilePage() {
             const tied = i > 0 && (p.priorityTies ?? []).includes(g);
             return (
               <li key={g} className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2">
-                <span className="tnum w-5 text-[13px] font-semibold text-muted">{tied ? '' : prioPlace(g, p)}</span>
-                <span className="flex-1 text-[14px] font-medium">{GROUP_LABEL[g]}</span>
-                <span className="tnum text-[12px] text-muted" data-testid={`prio-target-${g}`}>
+                <span className="tnum w-5 text-[calc(13px*var(--dt))] font-semibold text-muted">{tied ? '' : prioPlace(g, p)}</span>
+                <span className="flex-1 text-[calc(14px*var(--dt))] font-medium">{GROUP_LABEL[g]}</span>
+                <span className="tnum text-[calc(12px*var(--dt))] text-muted" data-testid={`prio-target-${g}`}>
                   {ms.map((m) => fmtNum(personalTarget(s as unknown as AppData, m.id, plan.spw))).join(' / ')} Sätze
                 </span>
                 {i > 0 && (
                   <button
-                    className={`grid h-8 min-w-8 place-items-center rounded-full px-2 text-[12px] font-semibold ${tied ? 'bg-accent/15 text-accent' : 'text-muted'}`}
+                    className={`grid h-8 min-w-8 place-items-center rounded-full px-2 text-[calc(12px*var(--dt))] font-semibold ${tied ? 'bg-accent/15 text-accent' : 'text-muted'}`}
                     aria-pressed={tied}
                     aria-label={`${GROUP_LABEL[g]} gleich wichtig wie ${GROUP_LABEL[p.priorities[i - 1]]}`}
                     onClick={() =>
@@ -202,10 +202,10 @@ export default function ProfilePage() {
             );
           })}
         </ol>
-        <p className="mt-2 text-[11.5px] leading-relaxed text-muted" data-testid="prio-target-note">
+        <p className="mt-2 text-[calc(11.5px*var(--dt))] leading-relaxed text-muted" data-testid="prio-target-note">
           Sätze = aktuell wirksames Wochenziel je Muskel (letzte 7 Tage): ausgelegt auf {fmtNum(plan.spw)} Einheit{plan.spw === 1 ? '' : 'en'} pro 7 Tage laut Plan, inklusive gelernter Volumen-Anpassung – dieselbe Zahl wie in Heute, Muskelanalyse und Plan. Ändert sich deine Verfügbarkeit, ändert sich das Ziel mit.
         </p>
-        <p className="mt-3 text-[12px] text-muted">
+        <p className="mt-3 text-[calc(12px*var(--dt))] text-muted">
           Höhere Priorität = höheres Wochenziel, früher in der Einheit und mehr Gewicht bei der Auswahl. <Equal size={11} className="inline" /> = gleich wichtig wie darüber. Kein Muskel fällt dabei komplett heraus; Änderungen gelten für künftige Pläne, absolvierte Trainings bleiben unverändert.
         </p>
       </Card>
@@ -252,7 +252,7 @@ export default function ProfilePage() {
             { value: 'system', label: 'Wie System' },
           ]}
         />
-        <p className="mt-2 text-[11.5px] text-muted">Gilt für die ganze App inkl. Übungsbilder und Videos. Nur die Rückblick-Story bleibt farbig.</p>
+        <p className="mt-2 text-[calc(11.5px*var(--dt))] text-muted">Gilt für die ganze App inkl. Übungsbilder und Videos. Nur die Rückblick-Story bleibt farbig.</p>
       </Card>
 
       <Card>
@@ -261,8 +261,8 @@ export default function ProfilePage() {
           <Switch id="n-en" checked={st.nutritionEnabled} onChange={(v) => setS({ nutritionEnabled: v })} label="Ernährung" />
         </Row>
         <div className="mt-3 rounded-xl bg-raised/50 p-3">
-          <div className="mb-1 text-[13.5px] font-medium">Foto-Erkennung (KI)</div>
-          <p className="mb-2 text-[11.5px] text-muted">Mahlzeit fotografieren → Claude schätzt Bestandteile, Mengen, kcal und Eiweiß. Barcode-Scan und Suche funktionieren ohne Schlüssel.</p>
+          <div className="mb-1 text-[calc(13.5px*var(--dt))] font-medium">Foto-Erkennung (KI)</div>
+          <p className="mb-2 text-[calc(11.5px*var(--dt))] text-muted">Mahlzeit fotografieren → Claude schätzt Bestandteile, Mengen, kcal und Eiweiß. Barcode-Scan und Suche funktionieren ohne Schlüssel.</p>
           <AiKeySetup />
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-6">
@@ -285,10 +285,10 @@ export default function ProfilePage() {
 
       {/* Hick: Seltenes eingeklappt – oben nur, was man regelmäßig ändert */}
       <details className="group" data-testid="settings-advanced">
-        <summary className="flex cursor-pointer list-none items-center justify-between rounded-2xl border border-line/[0.08] bg-surface px-4 py-3.5 text-[14.5px] font-semibold [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center justify-between rounded-2xl border border-line/[0.08] bg-surface px-4 py-3.5 text-[calc(14.5px*var(--dt))] font-semibold [&::-webkit-details-marker]:hidden">
           <span>
             Erweitert
-            <span className="block text-[12px] font-normal text-muted">Gewichtsstufen, Pausen-Timer, Lernen, Daten & Backup, Cloud-Sync</span>
+            <span className="block text-[calc(12px*var(--dt))] font-normal text-muted">Gewichtsstufen, Pausen-Timer, Lernen, Daten & Backup, Cloud-Sync</span>
           </span>
           <ChevronDown size={18} className="text-muted transition group-open:rotate-180" />
         </summary>
@@ -311,7 +311,7 @@ export default function ProfilePage() {
           </Field>
         </div>
         <DumbbellList />
-        <p className="mt-2 text-[12px] text-muted">Pro Übung lassen sich unter „Übungen“ eigene Stufen festlegen (z. B. Zusatzgewichte am Kabel).</p>
+        <p className="mt-2 text-[calc(12px*var(--dt))] text-muted">Pro Übung lassen sich unter „Übungen“ eigene Stufen festlegen (z. B. Zusatzgewichte am Kabel).</p>
       </Card>
 
       <Card>
@@ -369,7 +369,7 @@ function OfflineVideosCard() {
   return (
     <Card>
       <SectionTitle>Offline im Studio</SectionTitle>
-      <p className="mb-3 text-[12.5px] text-muted">
+      <p className="mb-3 text-[calc(12.5px*var(--dt))] text-muted">
         Übungsbilder sind automatisch offline verfügbar. Bewegungsvideos werden nach dem ersten Ansehen gespeichert – oder hier alle auf einmal (~18 MB, am besten im WLAN).
       </p>
       <Button
@@ -391,8 +391,8 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   return (
     <div className="flex items-center justify-between gap-4">
       <div>
-        <div className="text-[14px]">{label}</div>
-        {hint && <div className="text-[12px] text-muted">{hint}</div>}
+        <div className="text-[calc(14px*var(--dt))]">{label}</div>
+        {hint && <div className="text-[calc(12px*var(--dt))] text-muted">{hint}</div>}
       </div>
       {children}
     </div>
@@ -485,11 +485,11 @@ function DataCard({ onReset }: { onReset: () => void }) {
   return (
     <Card>
       <SectionTitle>Daten & Backup</SectionTitle>
-      <p className="mb-3 text-[13px] text-muted">
+      <p className="mb-3 text-[calc(13px*var(--dt))] text-muted">
         Alle Daten liegen lokal auf diesem Gerät (IndexedDB) und überstehen Neuladen, Schließen und App-Updates unter derselben Adresse. Zum Umziehen (z. B. Safari → Home-Bildschirm,
         neues Gerät): hier sichern und in der anderen App „Importieren“ → „Zusammenführen“.
       </p>
-      <p className="text-[12.5px] text-muted">
+      <p className="text-[calc(12.5px*var(--dt))] text-muted">
         Letzte Sicherung:{' '}
         <span className="font-medium text-fg">
           {s.settings.lastBackupAt ? new Date(s.settings.lastBackupAt).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'noch nie'}
@@ -536,7 +536,7 @@ function DataCard({ onReset }: { onReset: () => void }) {
           <textarea
             id="paste-json"
             placeholder="Kopiertes Backup hier einfügen (lange tippen → Einsetzen)"
-            className="h-28 w-full rounded-xl border border-line/10 bg-bg p-3 font-mono text-[11px]"
+            className="h-28 w-full rounded-xl border border-line/10 bg-bg p-3 font-mono text-[calc(11px*var(--dt))]"
             value={paste}
             onChange={(e) => setPaste(e.target.value)}
           />
@@ -558,9 +558,9 @@ function DataCard({ onReset }: { onReset: () => void }) {
               Aus Zwischenablage
             </Button>
           </div>
-          <details className="text-[12px] text-muted">
+          <details className="text-[calc(12px*var(--dt))] text-muted">
             <summary className="cursor-pointer">Eigenes Backup als Text anzeigen</summary>
-            <textarea readOnly className="mt-2 h-28 w-full rounded-xl border border-line/10 bg-bg p-3 font-mono text-[11px]" value={json()} onFocus={(e) => e.target.select()} />
+            <textarea readOnly className="mt-2 h-28 w-full rounded-xl border border-line/10 bg-bg p-3 font-mono text-[calc(11px*var(--dt))]" value={json()} onFocus={(e) => e.target.select()} />
           </details>
         </div>
       )}
@@ -614,34 +614,34 @@ function DataCard({ onReset }: { onReset: () => void }) {
         }
       >
         {preview && (
-          <div className="flex flex-col gap-3 text-[14px]">
+          <div className="flex flex-col gap-3 text-[calc(14px*var(--dt))]">
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-2xl bg-raised p-3">
                 <div className="label">Trainings im Backup</div>
-                <div className="tnum mt-1 text-[22px] font-semibold">{preview.total}</div>
+                <div className="tnum mt-1 text-[calc(22px*var(--dt))] font-semibold">{preview.total}</div>
               </div>
               <div className="rounded-2xl bg-raised p-3">
                 <div className="label">Davon neu</div>
-                <div className="tnum mt-1 text-[22px] font-semibold text-rec-green">{preview.newOnes}</div>
+                <div className="tnum mt-1 text-[calc(22px*var(--dt))] font-semibold text-rec-green">{preview.newOnes}</div>
               </div>
             </div>
             {preview.act && (
-              <p className="rounded-xl bg-accent/10 px-3 py-2 text-[13px]">
+              <p className="rounded-xl bg-accent/10 px-3 py-2 text-[calc(13px*var(--dt))]">
                 Enthält ein laufendes Training „{preview.act.title}“ ({preview.act.exercises.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0)} Sätze erledigt). Es wird übernommen
                 und du kannst direkt weitermachen{s.sessions.some((x) => x.status === 'active') ? ' – da hier schon eines läuft, wird es als abgeschlossen gespeichert' : ''}.
               </p>
             )}
             {demo && (
-              <p className="rounded-xl bg-accent/10 px-3 py-2 text-[13px]" data-testid="merge-demo">
+              <p className="rounded-xl bg-accent/10 px-3 py-2 text-[calc(13px*var(--dt))]" data-testid="merge-demo">
                 Beispieldaten sind aktiv – sie werden beim Zusammenführen entfernt, damit Statistik, Rekorde und Planung nur deine echten Trainings nutzen.
               </p>
             )}
             {preview.conflicts.length > 0 && (
               <div className="flex flex-col gap-2 rounded-2xl bg-rec-yellow/10 p-3 ring-1 ring-rec-yellow/30" data-testid="merge-conflicts">
-                <div className="text-[13.5px] font-semibold">
+                <div className="text-[calc(13.5px*var(--dt))] font-semibold">
                   {preview.conflicts.length} {preview.conflicts.length === 1 ? 'Abweichung' : 'Abweichungen'} zu deinen Daten
                 </div>
-                <ul className="flex max-h-48 flex-col gap-1.5 overflow-y-auto text-[12.5px]">
+                <ul className="flex max-h-48 flex-col gap-1.5 overflow-y-auto text-[calc(12.5px*var(--dt))]">
                   {preview.conflicts.map((c, i) => (
                     <li key={i} className="rounded-xl bg-surface px-2.5 py-1.5">
                       <div className="font-medium">{c.label}</div>
@@ -654,7 +654,7 @@ function DataCard({ onReset }: { onReset: () => void }) {
                 </ul>
                 {preview.conflicts.some((c) => !c.auto) && (
                   <>
-                    <p className="text-[12px] text-muted">Bei {preview.conflicts.filter((c) => !c.auto).length} Abweichungen ist nicht erkennbar, welcher Stand neuer ist (älteres Backup). Was soll gelten?</p>
+                    <p className="text-[calc(12px*var(--dt))] text-muted">Bei {preview.conflicts.filter((c) => !c.auto).length} Abweichungen ist nicht erkennbar, welcher Stand neuer ist (älteres Backup). Was soll gelten?</p>
                     <Segmented
                       value={policy ?? ''}
                       onChange={(v) => setPolicy(v as 'incoming' | 'local')}
@@ -667,7 +667,7 @@ function DataCard({ onReset }: { onReset: () => void }) {
                 )}
               </div>
             )}
-            <p className="text-[13px] text-muted">
+            <p className="text-[calc(13px*var(--dt))] text-muted">
               <b className="text-fg">Zusammenführen</b> ergänzt Trainings, Körperdaten, Check-ins und Ernährung aus dem Backup und erkennt korrigierte Sätze und Messungen. Nichts Vorhandenes wird gelöscht, Doppelte werden erkannt; Profil und
               Einstellungen dieser App bleiben. <b className="text-fg">Alles ersetzen</b> überschreibt alle Daten hier mit dem Backup.
             </p>
@@ -720,7 +720,7 @@ function SyncCard() {
           <Cloud size={16} /> Cloud-Synchronisation (optional)
         </span>
       </SectionTitle>
-      <p className="mb-3 text-[13px] text-muted">
+      <p className="mb-3 text-[calc(13px*var(--dt))] text-muted">
         Für geräteübergreifende Daten: eigenes kostenloses Supabase-Projekt anlegen, die Tabelle per SQL erstellen und hier URL und „anon public“-Key eintragen.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -731,15 +731,15 @@ function SyncCard() {
           <Input id="sb-key" placeholder="eyJ…" value={sb.anonKey} onChange={(e) => setSb({ anonKey: e.target.value.trim() })} />
         </Field>
       </div>
-      <button className="mt-2 text-[12px] text-accent" onClick={() => setShowSql(!showSql)}>
+      <button className="mt-2 text-[calc(12px*var(--dt))] text-accent" onClick={() => setShowSql(!showSql)}>
         {showSql ? 'SQL ausblenden' : 'Benötigtes SQL anzeigen'}
       </button>
-      {showSql && <pre className="mt-2 overflow-x-auto rounded-xl bg-bg p-3 font-mono text-[11px] text-muted">{SUPABASE_SQL}</pre>}
+      {showSql && <pre className="mt-2 overflow-x-auto rounded-xl bg-bg p-3 font-mono text-[calc(11px*var(--dt))] text-muted">{SUPABASE_SQL}</pre>}
       {sb.url && sb.anonKey && (
         <div className="mt-4 flex flex-col gap-3 border-t border-line/[0.06] pt-4">
           {user ? (
             <>
-              <div className="text-[13px]">
+              <div className="text-[calc(13px*var(--dt))]">
                 Angemeldet als <span className="font-medium">{user}</span>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -763,7 +763,7 @@ function SyncCard() {
                 </Button>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[13px]">Automatisch synchronisieren</span>
+                <span className="text-[calc(13px*var(--dt))]">Automatisch synchronisieren</span>
                 <Switch id="sb-auto" checked={sb.autoSync} onChange={(v) => setSb({ autoSync: v })} label="Auto-Sync" />
               </div>
             </>
@@ -816,19 +816,19 @@ function LearningCard() {
       <div className="flex flex-col gap-4">
         <div className="rounded-xl bg-raised p-3">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-[14px] font-medium">Dein Trainingstempo</span>
-            <span className="tnum text-[17px] font-semibold">
+            <span className="text-[calc(14px*var(--dt))] font-medium">Dein Trainingstempo</span>
+            <span className="tnum text-[calc(17px*var(--dt))] font-semibold">
               {s.settings.timeSamples ? `${tf >= 1 ? '+' : '−'}${Math.round(Math.abs(tf - 1) * 100)} %` : '–'}
             </span>
           </div>
-          <p className="mt-1 text-[12.5px] text-muted">
+          <p className="mt-1 text-[calc(12.5px*var(--dt))] text-muted">
             {s.settings.timeSamples
               ? `Aus ${s.settings.timeSamples} Einheit${s.settings.timeSamples === 1 ? '' : 'en'} gelernt: Deine Sätze inkl. Pausen dauern ${tf >= 1 ? 'länger' : 'kürzer'} als geschätzt. Pläne für „60 Minuten“ passen sich daran an.`
               : 'Nach deinem ersten vollständigen Training vergleicht die App geplante und tatsächliche Dauer und passt die Zeitplanung an.'}
           </p>
           {s.settings.timeSamples > 0 && (
             <button
-              className="mt-2 text-[12px] text-accent"
+              className="mt-2 text-[calc(12px*var(--dt))] text-accent"
               onClick={() => {
                 s.mutate((d) => {
                   d.settings.timeFactor = 1;
@@ -842,13 +842,13 @@ function LearningCard() {
           )}
         </div>
         <div>
-          <div className="mb-2 text-[14px] font-medium">Volumen je Muskel</div>
+          <div className="mb-2 text-[calc(14px*var(--dt))] font-medium">Volumen je Muskel</div>
           <ul className="flex flex-col divide-y divide-line/[0.06]">
             {adj.map(({ m, a }) => (
-              <li key={m.id} className="flex items-start justify-between gap-3 py-2 text-[13px]">
+              <li key={m.id} className="flex items-start justify-between gap-3 py-2 text-[calc(13px*var(--dt))]">
                 <span className="min-w-0">
                   <span className="font-medium">{m.label}</span>
-                  <span className="block text-[12px] text-muted">{a?.reason ?? 'Noch zu wenig Daten'}</span>
+                  <span className="block text-[calc(12px*var(--dt))] text-muted">{a?.reason ?? 'Noch zu wenig Daten'}</span>
                 </span>
                 <span className={'tnum shrink-0 font-semibold ' + ((a?.factor ?? 1) > 1 ? 'text-rec-green' : (a?.factor ?? 1) < 1 ? 'text-rec-yellow' : 'text-muted')}>
                   {(a?.factor ?? 1) === 1 ? '±0 %' : `${a!.factor > 1 ? '+' : '−'}${Math.round(Math.abs(a!.factor - 1) * 100)} %`}
@@ -857,7 +857,7 @@ function LearningCard() {
             ))}
           </ul>
           <button
-            className="mt-2 text-[12px] text-accent"
+            className="mt-2 text-[calc(12px*var(--dt))] text-accent"
             onClick={() => {
               s.mutate((d) => {
                 d.volumeAdjust = {};
@@ -867,7 +867,7 @@ function LearningCard() {
           >
             Alle Anpassungen zurücksetzen
           </button>
-          <p className="mt-2 text-[11.5px] text-muted">
+          <p className="mt-2 text-[calc(11.5px*var(--dt))] text-muted">
             Wöchentliche Prüfung je Muskel anhand der Kraftentwicklung (e1RM) der letzten 4 Wochen, Muskelkater und Bereitschaft: Fortschritt → gleich lassen, Stagnation bei guter
             Erholung → +10 %, Leistungsabfall oder viel Muskelkater → −15 % (Grenzen −30 % bis +30 %). Diese Prozentwerte sind Modellregeln der App, keine Studienwerte – sie werden anhand deiner Ergebnisse überprüft und können angepasst werden.
           </p>

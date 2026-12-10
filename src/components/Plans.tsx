@@ -63,7 +63,7 @@ export function TripSheet({ open, onClose, trip, from: initialFrom }: { open: bo
           </Field>
         </div>
         <div>
-          <div className="mb-1.5 text-[12px] font-medium text-muted">Dort kann ich trainieren …</div>
+          <div className="mb-1.5 text-[calc(12px*var(--dt))] font-medium text-muted">Dort kann ich trainieren …</div>
           <div className="grid grid-cols-2 gap-2">
             {(Object.keys(TRIP_GEAR) as TripGear[]).map((k) => (
               <button
@@ -72,15 +72,15 @@ export function TripSheet({ open, onClose, trip, from: initialFrom }: { open: bo
                 data-gear={k}
                 className={cn('flex flex-col items-start gap-0.5 rounded-2xl border px-3 py-2.5 text-left transition', gear === k ? 'border-accent/60 bg-accent/15' : 'border-line/10 bg-raised')}
               >
-                <span className="text-[14px] font-semibold">
+                <span className="text-[calc(14px*var(--dt))] font-semibold">
                   {TRIP_GEAR[k].emoji} {TRIP_GEAR[k].label}
                 </span>
-                <span className="text-[11.5px] leading-snug text-muted">{TRIP_GEAR[k].hint}</span>
+                <span className="text-[calc(11.5px*var(--dt))] leading-snug text-muted">{TRIP_GEAR[k].hint}</span>
               </button>
             ))}
           </div>
         </div>
-        <p className="text-[12px] text-muted">
+        <p className="text-[calc(12px*var(--dt))] text-muted">
           Ob du an einem Tag Zeit hast, trägst du wie gewohnt im Kalender ein – die Reise legt nur fest, welche Übungen dort geplant werden. Ein einzelner Tag „ohne Gym“ geht der Reise vor.
         </p>
       </div>
@@ -104,7 +104,7 @@ export function ActivityEdit({ a, onDone }: { a: Activity; onDone?: () => void }
   };
   return (
     <div className="flex flex-col gap-2 rounded-2xl bg-bg/60 p-3" data-testid="activity-edit">
-      <div className="text-[12px] font-medium text-muted">Wie lange?</div>
+      <div className="text-[calc(12px*var(--dt))] font-medium text-muted">Wie lange?</div>
       <div className="flex flex-wrap gap-1.5">
         {[1, 2, 3, 4, 5, 6, 7].map((h) => (
           <button
@@ -113,7 +113,7 @@ export function ActivityEdit({ a, onDone }: { a: Activity; onDone?: () => void }
               setMin(h * 60);
               setCustom('');
             }}
-            className={cn('h-8 rounded-full px-3 text-[13px] font-medium', min === h * 60 && !custom ? 'bg-fg text-bg' : 'bg-raised text-muted')}
+            className={cn('h-8 rounded-full px-3 text-[calc(13px*var(--dt))] font-medium', min === h * 60 && !custom ? 'bg-fg text-bg' : 'bg-raised text-muted')}
           >
             {h} h
           </button>
@@ -124,13 +124,13 @@ export function ActivityEdit({ a, onDone }: { a: Activity; onDone?: () => void }
           aria-label="Dauer in Minuten"
           value={custom}
           onChange={(e) => setCustom(e.target.value.replace(/[^0-9]/g, ''))}
-          className="h-8 w-16 rounded-full border border-line/10 bg-raised px-2 text-center text-[13px]"
+          className="h-8 w-16 rounded-full border border-line/10 bg-raised px-2 text-center text-[calc(13px*var(--dt))]"
         />
       </div>
-      <div className="text-[12px] font-medium text-muted">Wie anstrengend?</div>
+      <div className="text-[calc(12px*var(--dt))] font-medium text-muted">Wie anstrengend?</div>
       <div className="grid grid-cols-3 gap-1.5">
         {(Object.keys(INTENSITY) as Activity['intensity'][]).map((k) => (
-          <button key={k} onClick={() => setInt(k)} className={cn('h-8 rounded-xl text-[13px] font-semibold', int === k ? 'bg-fg text-bg' : 'bg-raised text-muted')}>
+          <button key={k} onClick={() => setInt(k)} className={cn('h-8 rounded-xl text-[calc(13px*var(--dt))] font-semibold', int === k ? 'bg-fg text-bg' : 'bg-raised text-muted')}>
             {INTENSITY[k].label}
           </button>
         ))}
@@ -151,11 +151,11 @@ export function ConfirmPlanned({ className }: { className?: string }) {
   if (!list.length) return null;
   return (
     <section className={cn('card flex flex-col gap-2 p-4', className)} data-testid="confirm-planned">
-      <div className="text-[14px] font-semibold">Geplante Termine bestätigen</div>
+      <div className="text-[calc(14px*var(--dt))] font-semibold">Geplante Termine bestätigen</div>
       {list.map((a) => (
         <div key={a.id} className="flex flex-col gap-2 rounded-2xl bg-raised px-3 py-2">
         <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 text-[13px]">
+          <span className="min-w-0 flex-1 text-[calc(13px*var(--dt))]">
             <span className="text-muted">{relDayLabel(a.date).split(',')[0]}: </span>
             {activityLabel(a)} <span className="text-muted">– hat stattgefunden?</span>
           </span>
@@ -186,7 +186,7 @@ export function ConfirmPlanned({ className }: { className?: string }) {
                 setEditId(null);
                 toast('Bestätigt – mit angenommener Dauer');
               }}
-              className="text-[12px] font-medium text-muted"
+              className="text-[calc(12px*var(--dt))] font-medium text-muted"
             >
               Dauer weiß ich nicht – nur bestätigen
             </button>
@@ -219,18 +219,18 @@ export function UpcomingPlans({ hideEmpty, bare }: { hideEmpty?: boolean; bare?:
     <section className={cn('flex flex-col gap-3', !bare && 'card p-4')} data-testid="upcoming-plans">
       {!bare && (
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[15px] font-semibold">Reisen & Sporttermine</span>
+          <span className="text-[calc(15px*var(--dt))] font-semibold">Reisen & Sporttermine</span>
         </div>
       )}
-      {!trips.length && !planned.length && <p className="text-[12.5px] text-muted">Plane voraus: Unterwegs passt der Plan die Übungen an, vor einem Skitag werden die Beine geschont.</p>}
+      {!trips.length && !planned.length && <p className="text-[calc(12.5px*var(--dt))] text-muted">Plane voraus: Unterwegs passt der Plan die Übungen an, vor einem Skitag werden die Beine geschont.</p>}
       {trips.map((t) => (
         <button key={t.id} onClick={() => setTripOpen(t)} className="flex items-center gap-3 rounded-2xl bg-raised px-3 py-2.5 text-left">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sky-400/15 text-sky-500">
             <Plane size={16} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[14px] font-semibold">{t.name}</span>
-            <span className="block text-[12px] text-muted">
+            <span className="block truncate text-[calc(14px*var(--dt))] font-semibold">{t.name}</span>
+            <span className="block text-[calc(12px*var(--dt))] text-muted">
               {tripRange(t)} · {TRIP_GEAR[t.gear].emoji} {TRIP_GEAR[t.gear].label}
             </span>
           </span>
@@ -241,7 +241,7 @@ export function UpcomingPlans({ hideEmpty, bare }: { hideEmpty?: boolean; bare?:
         const when = g.length > 1 ? `${fmtShortDay(a.date)} – ${fmtShortDay(g[g.length - 1].date)}` : fmtShortDay(a.date);
         return (
           <div key={a.id} className="flex items-center gap-3 rounded-2xl border border-dashed border-line/20 px-3 py-2" data-testid="planned-activity">
-            <span className="min-w-0 flex-1 text-[13px]">
+            <span className="min-w-0 flex-1 text-[calc(13px*var(--dt))]">
               <span className="text-muted">{when}: </span>
               {activityLabel(a)}
               {g.length > 1 ? ' pro Tag' : ''} <span className="text-muted">· {INTENSITY[a.intensity].label} · vorgemerkt</span>

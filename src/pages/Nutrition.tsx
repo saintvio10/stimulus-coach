@@ -40,7 +40,7 @@ export default function NutritionPage() {
       <div className="flex flex-col gap-4">
         <PageHeader title="Ernährung" />
         <Card className="flex items-center justify-between gap-3">
-          <span className="text-[14px]">Ernährungstagebuch ist deaktiviert.</span>
+          <span className="text-[calc(14px*var(--dt))]">Ernährungstagebuch ist deaktiviert.</span>
           <Button variant="primary" onClick={() => s.mutate((d) => void (d.settings.nutritionEnabled = true))}>
             Aktivieren
           </Button>
@@ -56,7 +56,7 @@ export default function NutritionPage() {
         <Button size="icon" variant="ghost" onClick={() => setDay(addDays(day, -1))} aria-label="Vorheriger Tag">
           <ChevronLeft size={18} />
         </Button>
-        <div className="text-[15px] font-semibold">{relDayLabel(day)}</div>
+        <div className="text-[calc(15px*var(--dt))] font-semibold">{relDayLabel(day)}</div>
         <Button size="icon" variant="ghost" disabled={day >= dateKey()} onClick={() => setDay(addDays(day, 1))} aria-label="Nächster Tag">
           <ChevronRight size={18} />
         </Button>
@@ -72,18 +72,18 @@ export default function NutritionPage() {
           <Ring value={n.creatine ? 1 : 0} color="rgb(var(--rec-green))">
             <Pill size={20} className={n.creatine ? 'text-rec-green' : 'text-muted'} />
           </Ring>
-          <div className="text-[13px] font-medium">Kreatin {t.creatine} g</div>
+          <div className="text-[calc(13px*var(--dt))] font-medium">Kreatin {t.creatine} g</div>
           <Switch id="creatine" checked={n.creatine} onChange={(v) => s.setCreatine(day, v)} label="Kreatin genommen" />
         </div>
         <div className="flex flex-col items-center gap-2 text-center">
           <Ring value={sleep ? sleep / t.sleepMax : 0} color={sleep && sleep >= t.sleepMin ? 'rgb(var(--rec-green))' : 'rgb(var(--rec-yellow))'}>
-            <span className="tnum text-[14px] font-semibold">{sleep ? fmtNum(sleep) : '–'}</span>
+            <span className="tnum text-[calc(14px*var(--dt))] font-semibold">{sleep ? fmtNum(sleep) : '–'}</span>
           </Ring>
-          <div className="text-[13px] font-medium">Schlaf (h)</div>
+          <div className="text-[calc(13px*var(--dt))] font-medium">Schlaf (h)</div>
           <Input
             id="sleep-h"
             inputMode="decimal"
-            className="h-8 w-20 text-center text-[14px]"
+            className="h-8 w-20 text-center text-[calc(14px*var(--dt))]"
             placeholder={`${t.sleepMin}–${t.sleepMax}`}
             value={n.sleep ?? ''}
             onChange={(e) => s.setSleep(day, e.target.value === '' ? undefined : Number(e.target.value.replace(',', '.')))}
@@ -96,7 +96,7 @@ export default function NutritionPage() {
           <Card className={cn((advice.status === 'low' || advice.status === 'adherence') && 'border-rec-yellow/25', advice.status === 'high' && 'border-rec-orange/25', advice.status === 'ok' && 'border-rec-green/25')}>
             <SectionTitle
               action={
-                <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', s.settings.kcalAuto === false ? 'bg-raised text-muted' : 'bg-accent/15 text-accent')}>
+                <span className={cn('rounded-full px-2 py-0.5 text-[calc(11px*var(--dt))] font-medium', s.settings.kcalAuto === false ? 'bg-raised text-muted' : 'bg-accent/15 text-accent')}>
                   {s.settings.kcalAuto === false ? 'manuell' : 'automatisch'}
                 </span>
               }
@@ -114,10 +114,10 @@ export default function NutritionPage() {
                 {advice.status === 'low' ? <TrendingUp size={18} /> : advice.status === 'high' ? <TrendingDown size={18} /> : <Minus size={18} />}
               </div>
               <div>
-                <div className="text-[15px] font-semibold">{advice.title}</div>
-                <p className="mt-1 text-[13px] text-muted">{advice.text}</p>
+                <div className="text-[calc(15px*var(--dt))] font-semibold">{advice.title}</div>
+                <p className="mt-1 text-[calc(13px*var(--dt))] text-muted">{advice.text}</p>
                 {advice.status === 'unknown' && (
-                  <p className="tnum mt-2 text-[13px]">
+                  <p className="tnum mt-2 text-[calc(13px*var(--dt))]">
                     Startempfehlung aus deinem Gewicht: {fmtNum(start.rec, 0)} kcal{' '}
                     {Math.abs(start.rec - (t.kcalMin + t.kcalMax) / 2) >= 50 && (
                       <button
@@ -138,7 +138,7 @@ export default function NutritionPage() {
                   </p>
                 )}
                 {advice.delta !== 0 && (
-                  <p className="tnum mt-2 text-[13px]">
+                  <p className="tnum mt-2 text-[calc(13px*var(--dt))]">
                     Neues Ziel: {fmtNum(t.kcalMin + advice.delta, 0)}–{fmtNum(t.kcalMax + advice.delta, 0)} kcal{' '}
                     <button
                       className="ml-1 text-accent underline-offset-2 hover:underline"
@@ -157,20 +157,20 @@ export default function NutritionPage() {
           <Card className="grid grid-cols-3 gap-3">
             <div>
               <div className="label">Ø kcal 7 T</div>
-              <div className="tnum mt-1 text-[18px] font-semibold">{avgK != null ? fmtNum(avgK, 0) : '–'}</div>
-              <div className="text-[10.5px] text-muted" data-testid="avg-basis">
+              <div className="tnum mt-1 text-[calc(18px*var(--dt))] font-semibold">{avgK != null ? fmtNum(avgK, 0) : '–'}</div>
+              <div className="text-[calc(11px*var(--dt))] text-muted" data-testid="avg-basis">
                 {st7.complete ? `aus ${st7.complete} vollständig erfassten ${st7.complete === 1 ? 'Tag' : 'Tagen'}` : 'kein Tag vollständig erfasst'}
                 {st7.partial ? ` · ${st7.partial} unvollständig nicht gezählt` : ''}
               </div>
             </div>
             <div>
               <div className="label">Ø Protein</div>
-              <div className="tnum mt-1 text-[18px] font-semibold">{avgP != null ? `${fmtNum(avgP, 0)} g` : '–'}</div>
-              <div className="text-[10.5px] text-muted">{st7.proteinDays ? `aus ${st7.proteinDays} ${st7.proteinDays === 1 ? 'Tag' : 'Tagen'}` : ''}</div>
+              <div className="tnum mt-1 text-[calc(18px*var(--dt))] font-semibold">{avgP != null ? `${fmtNum(avgP, 0)} g` : '–'}</div>
+              <div className="text-[calc(11px*var(--dt))] text-muted">{st7.proteinDays ? `aus ${st7.proteinDays} ${st7.proteinDays === 1 ? 'Tag' : 'Tagen'}` : ''}</div>
             </div>
             <div>
               <div className="label">Kreatin</div>
-              <div className="tnum mt-1 text-[18px] font-semibold">{creatineDays}/7</div>
+              <div className="tnum mt-1 text-[calc(18px*var(--dt))] font-semibold">{creatineDays}/7</div>
             </div>
           </Card>
         </div>
@@ -191,7 +191,7 @@ export default function NutritionPage() {
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <p className="mt-2 text-[11px] text-muted">Grüner Bereich = Zielkorridor. Kräftige Balken = Tag vollständig erfasst, blasse = unvollständig (zählt nicht in Durchschnitte), kein Balken = nichts eingetragen.</p>
+        <p className="mt-2 text-[calc(11px*var(--dt))] text-muted">Grüner Bereich = Zielkorridor. Kräftige Balken = Tag vollständig erfasst, blasse = unvollständig (zählt nicht in Durchschnitte), kein Balken = nichts eingetragen.</p>
       </Card>
 
       <AiCostCard />
@@ -203,11 +203,11 @@ function Target({ label, value, goal, display, sub, ok }: { label: string; value
   return (
     <div className="flex flex-col items-center gap-2 text-center">
       <Ring value={value / goal} color={ok ? 'rgb(var(--rec-green))' : 'rgb(var(--accent))'}>
-        <span className="tnum text-[13px] font-semibold">{Math.round((value / goal) * 100)}%</span>
+        <span className="tnum text-[calc(13px*var(--dt))] font-semibold">{Math.round((value / goal) * 100)}%</span>
       </Ring>
       <div>
-        <div className={cn('tnum text-[14px] font-semibold', ok && 'text-rec-green')}>{display}</div>
-        <div className="text-[11px] text-muted">
+        <div className={cn('tnum text-[calc(14px*var(--dt))] font-semibold', ok && 'text-rec-green')}>{display}</div>
+        <div className="text-[calc(11px*var(--dt))] text-muted">
           {label} · {sub}
         </div>
       </div>

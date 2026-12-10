@@ -25,7 +25,7 @@ function Signals({ g, weightText }: { g: GrowthSignals; weightText: string }) {
   ];
   return (
     <div className="rounded-2xl bg-raised px-3.5 py-3" data-testid="growth-signals">
-      <dl className="flex flex-col gap-1.5 text-[12.5px]">
+      <dl className="flex flex-col gap-1.5 text-[calc(12.5px*var(--dt))]">
         {rows.map(([k, v]) => (
           <div key={k} className="flex gap-2">
             <dt className="w-[118px] shrink-0 font-medium">{k}</dt>
@@ -33,7 +33,7 @@ function Signals({ g, weightText }: { g: GrowthSignals; weightText: string }) {
           </div>
         ))}
       </dl>
-      <div className="mt-2 text-[11px] leading-relaxed text-muted">
+      <div className="mt-2 text-[calc(11px*var(--dt))] leading-relaxed text-muted">
         Kraft = bester Satz am Arbeitsgewicht, „über alle Sätze“ = Ø aller Sätze (hängt stark von Pausen ab). Beide aus vergleichbaren Einheiten der letzten 6 Wochen; steigt ≥ +1 %, sinkt ≤ −3 % pro 4 Wochen. Leistung, keine Messung von Muskelmasse.
       </div>
     </div>
@@ -62,11 +62,11 @@ export function GrowthCard() {
     <Card id="growth" className="flex flex-col gap-3">
       <SectionTitle>Aufbau oder Erhalt?</SectionTitle>
       {g.weeks < 3 && (
-        <p className="-mt-1 rounded-xl bg-raised px-3 py-2 text-[12px] text-muted">
+        <p className="-mt-1 rounded-xl bg-raised px-3 py-2 text-[calc(12px*var(--dt))] text-muted">
           Noch wenig Verlauf – die Einschätzung wird nach ~3 Wochen Training deutlich zuverlässiger (Kraftverlauf braucht 3 vergleichbare Einheiten je Übung).
         </p>
       )}
-      <div className="flex flex-col gap-1 text-[13px]">
+      <div className="flex flex-col gap-1 text-[calc(13px*var(--dt))]">
         {building.length > 0 && (
           <div>
             <span className="font-semibold text-rec-green">Aufbau: </span>
@@ -90,7 +90,7 @@ export function GrowthCard() {
       <FigureFrame>
         <MuscleFigure fills={fills} selected={open ?? undefined} onSelect={(m) => toggle(open === m ? null : m)} onEmpty={() => setOpen(null)} className="w-full" />
       </FigureFrame>
-      <div className="flex flex-wrap justify-center gap-x-3 gap-y-1.5 text-[11px] text-muted">
+      <div className="flex flex-wrap justify-center gap-x-3 gap-y-1.5 text-[calc(11px*var(--dt))] text-muted">
         {(['build', 'likely', 'maintain', 'stall', 'decline', 'low'] as GrowthStatus[]).map((st) => (
           <span key={st} className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full" style={{ background: GROWTH_COLOR[st] }} />
@@ -105,17 +105,17 @@ export function GrowthCard() {
             <li key={x.muscle} id={`growth-${x.muscle}`}>
               <button onClick={() => toggle(isOpen ? null : x.muscle)} className="flex w-full items-center gap-2.5 py-2.5 text-left" aria-expanded={isOpen}>
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: GROWTH_COLOR[x.status] }} />
-                <span className="min-w-0 flex-1 truncate text-[14px]">{MUSCLE[x.muscle].label}</span>
+                <span className="min-w-0 flex-1 truncate text-[calc(14px*var(--dt))]">{MUSCLE[x.muscle].label}</span>
                 <span className="flex shrink-0 flex-col items-end">
-                  <span className="text-[12.5px] font-medium" style={{ color: x.status === 'likely' ? 'rgb(var(--rec-green))' : GROWTH_COLOR[x.status] }}>
+                  <span className="text-[calc(12.5px*var(--dt))] font-medium" style={{ color: x.status === 'likely' ? 'rgb(var(--rec-green))' : GROWTH_COLOR[x.status] }}>
                     {GROWTH_LABEL[x.status]}
                   </span>
-                  {x.trend != null && <span className="tnum text-[10.5px] text-muted">Kraft {pctTxt(x.trend)}</span>}
+                  {x.trend != null && <span className="tnum text-[calc(11px*var(--dt))] text-muted">Kraft {pctTxt(x.trend)}</span>}
                 </span>
                 <ChevronDown size={15} className={cn('shrink-0 text-muted transition', isOpen && 'rotate-180')} />
               </button>
               {isOpen && (
-                <div className="mb-2 ml-5 flex animate-fade-up flex-col gap-1.5 rounded-xl bg-raised px-3 py-2.5 text-[12.5px] leading-relaxed">
+                <div className="mb-2 ml-5 flex animate-fade-up flex-col gap-1.5 rounded-xl bg-raised px-3 py-2.5 text-[calc(12.5px*var(--dt))] leading-relaxed">
                   <div>{x.text}</div>
                   {x.progress.length > 0 && (
                     <ul className="flex flex-col gap-0.5">
@@ -138,7 +138,7 @@ export function GrowthCard() {
           );
         })}
       </ul>
-      <p className="text-[11px] leading-relaxed text-muted">
+      <p className="text-[calc(11px*var(--dt))] leading-relaxed text-muted">
         Einschätzung, keine Messung: Muskelwachstum sieht man direkt nur per Ultraschall/MRT. Die Einordnung kombiniert Wochenvolumen (Erhalt braucht ~⅓ des Aufbauvolumens), Kraft im besten Satz aus vergleichbaren Einheiten und den Gewichtstrend – deshalb bewusst ohne Kilogramm-Prognose. Muskel antippen für Details.
       </p>
     </Card>
@@ -159,26 +159,26 @@ export function GrowthSummary({ onOpen }: { onOpen: () => void }) {
   return (
     <button onClick={onOpen} className="flex w-full flex-col gap-2 rounded-[24px] border border-line/[0.08] bg-surface p-4 text-left transition active:scale-[0.99]">
       <div className="flex items-baseline justify-between">
-        <span className="text-[17px] font-semibold">Aufbau oder Erhalt?</span>
-        <span className="text-[12px] text-muted">Details →</span>
+        <span className="text-[calc(17px*var(--dt))] font-semibold">Aufbau oder Erhalt?</span>
+        <span className="text-[calc(12px*var(--dt))] text-muted">Details →</span>
       </div>
       {rows.map((r) => {
         const ms = g.muscles.filter((x) => r.st.includes(x.status));
         if (!ms.length) return null;
         return (
-          <div key={r.label} className="flex gap-2 text-[13px]">
+          <div key={r.label} className="flex gap-2 text-[calc(13px*var(--dt))]">
             <span className={cn('w-[72px] shrink-0 font-semibold', r.color)}>{r.label}</span>
             <span className="text-fg/80">{ms.map((x) => MUSCLE[x.muscle].short).join(', ')}</span>
           </div>
         );
       })}
-      <div className="flex gap-2 text-[13px]">
+      <div className="flex gap-2 text-[calc(13px*var(--dt))]">
         <span className="w-[72px] shrink-0 font-semibold text-fg/80">Kraft</span>
         <span className="tnum text-fg/80">
           {g.signals.withTrend ? trio(g.signals.strength) : 'noch zu wenig Verlauf'} <span className="text-muted">(bester Satz · Datenbasis {QUALITY[g.signals.quality]})</span>
         </span>
       </div>
-      {g.weeks < 3 && <span className="text-[11.5px] text-muted">Noch wenig Verlauf – nach ~3 Wochen zuverlässiger.</span>}
+      {g.weeks < 3 && <span className="text-[calc(11.5px*var(--dt))] text-muted">Noch wenig Verlauf – nach ~3 Wochen zuverlässiger.</span>}
     </button>
   );
 }

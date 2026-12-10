@@ -108,7 +108,7 @@ export function StartScreen({ onClose }: { onClose: () => void }) {
         <div className="flex min-h-full flex-col gap-6 pb-6">
           <div className="flex items-center gap-2.5 pt-2">
             <Logo size={34} />
-            <span className="text-[15px] font-semibold tracking-tight">Stimulus</span>
+            <span className="text-[calc(15px*var(--dt))] font-semibold tracking-tight">Stimulus</span>
           </div>
           <div className="relative overflow-hidden rounded-[28px] bg-[rgb(var(--img-bg))] ring-1 ring-line/[0.07]">
             {exerciseImage('preacher-curl') ? (
@@ -118,26 +118,26 @@ export function StartScreen({ onClose }: { onClose: () => void }) {
             )}
           </div>
           <div>
-            <div className="mb-2 text-[22px] font-semibold tracking-tight text-accent">{hello} 👋</div>
-            <h1 className="text-[34px] font-light leading-[1.08] tracking-tight sm:text-[42px]">
+            <div className="mb-2 text-[calc(22px*var(--dt))] font-semibold tracking-tight text-accent">{hello} 👋</div>
+            <h1 className="text-[calc(34px*var(--dt))] font-light leading-[1.08] tracking-tight sm:text-[calc(42px*var(--dt))]">
               Dein Training, <span className="font-semibold">jeden Tag</span> neu <span className="font-semibold">berechnet.</span>
             </h1>
-            <p className="mt-3 max-w-md text-[15px] text-muted">
+            <p className="mt-3 max-w-md text-[calc(15px*var(--dt))] text-muted">
               Sag der App, wann du Zeit hast. Sie wählt Split, Übungen, Sätze und Gewichte anhand deiner Historie, Regeneration und Muskelprioritäten – und erklärt jede Entscheidung.
             </p>
           </div>
-          <button onClick={() => setHowto(!howto)} className="flex w-fit items-center gap-2 rounded-full border border-line/15 px-4 py-2.5 text-[13px] font-medium tracking-wide">
+          <button onClick={() => setHowto(!howto)} className="flex w-fit items-center gap-2 rounded-full border border-line/15 px-4 py-2.5 text-[calc(13px*var(--dt))] font-medium tracking-wide">
             SO FUNKTIONIERT’S <HelpCircle size={14} />
           </button>
           {howto && (
-            <ol className="flex flex-col gap-3 text-[14px]">
+            <ol className="flex flex-col gap-3 text-[calc(14px*var(--dt))]">
               {[
                 ['Verfügbarkeit', 'Markiere, wann du Zeit hast und wann nicht – oder dass du es nicht weißt.'],
                 ['Plan', 'Die App wählt Ganzkörper, A/B, PPL+ oder einen Hybrid – passend zu deinen Tagen.'],
                 ['Training', 'Gewicht, Wiederholungen und RIR eintragen; die nächste Empfehlung passt sich an.'],
               ].map(([t, d], i) => (
                 <li key={t} className="flex gap-3">
-                  <span className="tnum grid h-7 w-7 shrink-0 place-items-center rounded-full bg-raised text-[12px] font-semibold">{i + 1}</span>
+                  <span className="tnum grid h-7 w-7 shrink-0 place-items-center rounded-full bg-raised text-[calc(12px*var(--dt))] font-semibold">{i + 1}</span>
                   <span>
                     <span className="font-medium">{t}:</span> <span className="text-muted">{d}</span>
                   </span>
@@ -146,7 +146,7 @@ export function StartScreen({ onClose }: { onClose: () => void }) {
             </ol>
           )}
           <div className="mt-auto flex flex-col gap-2">
-            <Button variant="primary" size="lg" className="h-14 w-full text-[16px]" onClick={() => setStep('availability')}>
+            <Button variant="primary" size="lg" className="h-14 w-full text-[calc(16px*var(--dt))]" onClick={() => setStep('availability')}>
               Wann habe ich Zeit? <ArrowRight size={17} />
             </Button>
             <Button
@@ -170,10 +170,10 @@ export function StartScreen({ onClose }: { onClose: () => void }) {
     <Shell>
       <div className="flex flex-col gap-5 pb-4">
         <div className="pt-2">
-          <div className="text-[17px] font-medium text-accent">{hello}!</div>
-          <h1 className="mt-1 text-[30px] font-semibold leading-tight tracking-tight">Wann hast du Zeit?</h1>
+          <div className="text-[calc(17px*var(--dt))] font-medium text-accent">{hello}!</div>
+          <h1 className="mt-1 text-[calc(30px*var(--dt))] font-semibold leading-tight tracking-tight">Wann hast du Zeit?</h1>
           <div className="label mt-1">Nächste {PLAN_DAYS} Tage</div>
-          <p className="mt-1 text-[14px] text-muted">Antippen: grün = Zeit · gelb = Vielleicht (noch unsicher) · rot = Keine Zeit. Der Plan wird dafür optimiert und rollt danach automatisch weiter.</p>
+          <p className="mt-1 text-[calc(14px*var(--dt))] text-muted">Antippen: grün = Zeit · gelb = Vielleicht (noch unsicher) · rot = Keine Zeit. Der Plan wird dafür optimiert und rollt danach automatisch weiter.</p>
         </div>
 
         <ul className="flex flex-col gap-2">
@@ -219,12 +219,12 @@ export function StartScreen({ onClose }: { onClose: () => void }) {
                     )}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold">{d === today ? 'Heute' : d === addDays(today, 1) ? 'Morgen' : WEEKDAYS_LONG[weekdayOf(d)]}</span>
-                    <span className="tnum block truncate text-[12px] text-muted">
+                    <span className="block text-[calc(15px*var(--dt))] font-semibold">{d === today ? 'Heute' : d === addDays(today, 1) ? 'Morgen' : WEEKDAYS_LONG[weekdayOf(d)]}</span>
+                    <span className="tnum block truncate text-[calc(12px*var(--dt))] text-muted">
                       {fmtDate(d)} {planned ? `· ${planned.label.split(' (')[0]}` : ''}
                     </span>
                   </span>
-                  <span className={cn('text-[13.5px] font-semibold', on ? 'text-rec-green' : v === 'no' ? 'text-rec-red' : isMaybe ? 'text-rec-yellow' : 'text-muted')}>
+                  <span className={cn('text-[calc(13.5px*var(--dt))] font-semibold', on ? 'text-rec-green' : v === 'no' ? 'text-rec-red' : isMaybe ? 'text-rec-yellow' : 'text-muted')}>
                     {on ? 'Zeit' : v === 'no' ? 'Keine Zeit' : isMaybe ? 'Vielleicht' : 'offen'}
                   </span>
                 </button>
@@ -235,7 +235,7 @@ export function StartScreen({ onClose }: { onClose: () => void }) {
 
         {todayAvail && (
           <div>
-            <div className="mb-2 text-[13px] font-medium">Zeit heute</div>
+            <div className="mb-2 text-[calc(13px*var(--dt))] font-medium">Zeit heute</div>
             <div className="scroll-x flex gap-1.5">
               {auto && (
                 <Chip active={minutes === 0} onClick={() => setMinutes(0)} className="h-9">
@@ -253,35 +253,35 @@ export function StartScreen({ onClose }: { onClose: () => void }) {
 
         <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line/[0.06]">
           <label className="flex items-center justify-between gap-3">
-            <span className="text-[14px]">
+            <span className="text-[calc(14px*var(--dt))]">
               Ich weiß nicht, wann ich wieder kann
-              <span className="block text-[12px] text-muted">Heute möglichst viele Muskelgruppen abdecken</span>
+              <span className="block text-[calc(12px*var(--dt))] text-muted">Heute möglichst viele Muskelgruppen abdecken</span>
             </span>
             <Switch id="st-unc" checked={uncertain} onChange={setUncertain} label="Unsicher" />
           </label>
           <label className="flex items-center justify-between gap-3">
-            <span className="text-[14px]">Diese Woche nur 1×</span>
+            <span className="text-[calc(14px*var(--dt))]">Diese Woche nur 1×</span>
             <Switch id="st-once" checked={onlyOnce} onChange={setOnlyOnce} label="Nur einmal" />
           </label>
         </div>
 
         <div className="rounded-2xl bg-raised p-4">
-          <div className="flex items-center gap-2 text-[13px] font-medium">
+          <div className="flex items-center gap-2 text-[calc(13px*var(--dt))] font-medium">
             <CalendarCheck2 size={15} className="text-accent" /> Vorschau: {preview.sessions.length ? preview.strategy.label : 'kein Training'}
           </div>
-          <p className="mt-1 text-[12.5px] text-muted">
+          <p className="mt-1 text-[calc(12.5px*var(--dt))] text-muted">
             {preview.sessions.length
               ? preview.sessions.map((p) => `${p.date === today ? 'Heute' : WEEKDAYS_LONG[weekdayOf(p.date)].slice(0, 2)}: ${p.label.split(' (')[0]}${p.tentative ? ' (vorläufig)' : ''}`).join(' · ')
               : 'Tippe mindestens einen Tag an, an dem du Zeit hast.'}
           </p>
-          {yesCount > 0 && <p className="mt-1 text-[12px] text-muted">{yesCount} {yesCount === 1 ? 'Tag' : 'Tage'} mit Zeit.</p>}
+          {yesCount > 0 && <p className="mt-1 text-[calc(12px*var(--dt))] text-muted">{yesCount} {yesCount === 1 ? 'Tag' : 'Tage'} mit Zeit.</p>}
         </div>
 
         <div className="sticky bottom-0 -mx-4 flex gap-2 bg-gradient-to-t from-bg via-bg to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-6">
           <Button variant="ghost" size="lg" className="h-14" onClick={later}>
             Später
           </Button>
-          <Button variant="primary" size="lg" className="h-14 flex-1 text-[16px]" onClick={save}>
+          <Button variant="primary" size="lg" className="h-14 flex-1 text-[calc(16px*var(--dt))]" onClick={save}>
             {draft[today] === 'no' ? 'Plan erstellen' : 'Zum heutigen Plan'} <ArrowRight size={17} />
           </Button>
         </div>

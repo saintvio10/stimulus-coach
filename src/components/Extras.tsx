@@ -79,17 +79,17 @@ export function ActivitySheet({ open, onClose, date: initialDate }: { open: bool
                 setIntensity(k === 'walk' ? 'light' : 'medium');
               }}
               className={cn(
-                'flex flex-col items-center gap-1 rounded-2xl border py-3 text-[12.5px] font-medium transition',
+                'flex flex-col items-center gap-1 rounded-2xl border py-3 text-[calc(12.5px*var(--dt))] font-medium transition',
                 type === k ? 'border-accent/60 bg-accent/15 text-fg' : 'border-line/10 bg-raised text-muted',
               )}
             >
-              <span className="text-[22px]">{ACTIVITY_TYPES[k].emoji}</span>
+              <span className="text-[calc(22px*var(--dt))]">{ACTIVITY_TYPES[k].emoji}</span>
               {ACTIVITY_TYPES[k].label}
             </button>
           ))}
         </div>
         <div>
-          <div className="mb-1.5 text-[12px] font-medium text-muted">Wann?</div>
+          <div className="mb-1.5 text-[calc(12px*var(--dt))] font-medium text-muted">Wann?</div>
           <div className="flex flex-wrap gap-1.5">
             {days.map((d) => (
               <Chip key={d} active={date === d} onClick={() => setDate(d)} className="h-8">
@@ -101,10 +101,10 @@ export function ActivitySheet({ open, onClose, date: initialDate }: { open: bool
               aria-label="Anderes Datum"
               value={date}
               onChange={(e) => e.target.value && setDate(e.target.value)}
-              className="h-8 rounded-full border border-line/10 bg-raised px-3 text-[13px] text-fg"
+              className="h-8 rounded-full border border-line/10 bg-raised px-3 text-[calc(13px*var(--dt))] text-fg"
             />
           </div>
-          <label className="mt-2 flex items-center gap-2 text-[12.5px] text-muted">
+          <label className="mt-2 flex items-center gap-2 text-[calc(12.5px*var(--dt))] text-muted">
             Bis (mehrere Tage)
             <input
               type="date"
@@ -112,12 +112,12 @@ export function ActivitySheet({ open, onClose, date: initialDate }: { open: bool
               min={date}
               value={until}
               onChange={(e) => setUntil(e.target.value)}
-              className="h-8 rounded-full border border-line/10 bg-raised px-3 text-[13px] text-fg"
+              className="h-8 rounded-full border border-line/10 bg-raised px-3 text-[calc(13px*var(--dt))] text-fg"
             />
             {nDays > 1 && <span className="font-medium text-fg">{nDays} Tage</span>}
           </label>
           {date > dateKey() && (
-            <p className="mt-2 rounded-xl bg-accent/10 px-3 py-2 text-[12px]" data-testid="act-planned-note">
+            <p className="mt-2 rounded-xl bg-accent/10 px-3 py-2 text-[calc(12px*var(--dt))]" data-testid="act-planned-note">
               Vorgemerkt: An diesem Tag plant die App kein Studio-Training und schont die betroffenen Muskeln schon 1–2 Tage vorher. Zählt nicht als absolviert – danach fragt die App kurz, ob er
               stattgefunden hat. Dauer noch unklar? Einfach leer lassen (die App nimmt ~{Math.round((TYPICAL_MINUTES[type] ?? 60) / 60)} h an).
             </p>
@@ -146,25 +146,25 @@ export function ActivitySheet({ open, onClose, date: initialDate }: { open: bool
           ))}
         </div>
         <div>
-          <div className="mb-1.5 text-[12px] font-medium text-muted">Intensität</div>
+          <div className="mb-1.5 text-[calc(12px*var(--dt))] font-medium text-muted">Intensität</div>
           <div className="grid grid-cols-3 gap-1.5">
             {(Object.keys(INTENSITY) as Activity['intensity'][]).map((k) => (
               <button
                 key={k}
                 onClick={() => setIntensity(k)}
-                className={cn('h-10 rounded-xl text-[13.5px] font-semibold', intensity === k ? 'bg-fg text-bg' : 'bg-raised text-muted')}
+                className={cn('h-10 rounded-xl text-[calc(13.5px*var(--dt))] font-semibold', intensity === k ? 'bg-fg text-bg' : 'bg-raised text-muted')}
               >
                 {INTENSITY[k].label}
               </button>
             ))}
           </div>
         </div>
-        <div className="rounded-2xl bg-raised p-3 text-[13px]">
+        <div className="rounded-2xl bg-raised p-3 text-[calc(13px*var(--dt))]">
           <div className="mb-1.5 font-semibold">Belastet dadurch (Schätzung)</div>
           {effect.length ? (
             <div className="flex flex-wrap gap-1.5">
               {effect.map(([m, v]) => (
-                <span key={m} className="rounded-full bg-[rgb(var(--hl)/0.15)] px-2 py-0.5 text-[12px] font-medium text-[rgb(var(--hl))]">
+                <span key={m} className="rounded-full bg-[rgb(var(--hl)/0.15)] px-2 py-0.5 text-[calc(12px*var(--dt))] font-medium text-[rgb(var(--hl))]">
                   {MUSCLE[m as keyof typeof MUSCLE].short} {v! >= 2 ? '●●●' : v! >= 1 ? '●●' : '●'}
                 </span>
               ))}
@@ -172,7 +172,7 @@ export function ActivitySheet({ open, onClose, date: initialDate }: { open: bool
           ) : (
             <span className="text-muted">Kaum Muskelbelastung – zählt kaum für die Regeneration.</span>
           )}
-          <p className="mt-2 text-[12px] text-muted">
+          <p className="mt-2 text-[calc(12px*var(--dt))] text-muted">
             ~{Math.round(activityMinutes(draft))} min. Aktivitäten zählen nicht als Hypertrophie-Sätze, aber als Ermüdung: Die Muskelkarte zeigt sie, und der Planer legt belastete
             Muskeln nicht direkt auf den Folgetag. Lange oder intensive Aktivitäten zählen bei der Ruhetag-Regel wie ein Trainingstag.
           </p>
@@ -207,11 +207,11 @@ export function WeightSlider({ onSaved, compact }: { onSaved?: () => void; compa
     <div className="flex flex-col gap-3">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <div className="tnum text-[40px] font-bold leading-none tracking-tight">
+          <div className="tnum text-[calc(40px*var(--dt))] font-bold leading-none tracking-tight">
             {fmtNum(v)}
-            <span className="ml-1 text-[18px] font-semibold text-muted">kg</span>
+            <span className="ml-1 text-[calc(18px*var(--dt))] font-semibold text-muted">kg</span>
           </div>
-          <div className="mt-1 text-[12.5px] text-muted">
+          <div className="mt-1 text-[calc(12.5px*var(--dt))] text-muted">
             {diff != null && lastBefore ? (
               <>
                 <span className={cn('font-semibold', Math.abs(diff) < 0.05 ? 'text-fg' : diff > 0 ? 'text-rec-green' : 'text-accent')}>
@@ -230,7 +230,7 @@ export function WeightSlider({ onSaved, compact }: { onSaved?: () => void; compa
             <button
               key={d}
               onClick={() => setV(clamp1(v + d))}
-              className="grid h-11 w-11 place-items-center rounded-full bg-raised text-[20px] font-semibold active:scale-95"
+              className="grid h-11 w-11 place-items-center rounded-full bg-raised text-[calc(20px*var(--dt))] font-semibold active:scale-95"
               aria-label={d > 0 ? 'plus 0,1 kg' : 'minus 0,1 kg'}
             >
               {d > 0 ? '+' : '−'}
@@ -256,7 +256,7 @@ export function WeightSlider({ onSaved, compact }: { onSaved?: () => void; compa
         className="weight-range w-full"
         style={{ ['--p' as string]: `${((v - min) / (max - min)) * 100}%` }}
       />
-      <div className="tnum -mt-1 flex justify-between text-[11px] text-muted">
+      <div className="tnum -mt-1 flex justify-between text-[calc(11px*var(--dt))] text-muted">
         <span>{fmtNum(min)}</span>
         <span>{fmtNum(base)}</span>
         <span>{fmtNum(max)}</span>
@@ -277,10 +277,10 @@ export function WeightSheet({ open, onClose }: { open: boolean; onClose: () => v
     <Sheet open={open} onClose={onClose} title="Körpergewicht">
       <div className="flex flex-col gap-4">
         <WeightSlider onSaved={onClose} />
-        <p className="text-[12px] text-muted">Am besten morgens nach dem Aufstehen wiegen – wann immer es passt, nicht zwingend täglich. Entscheidend ist der Durchschnitt.</p>
+        <p className="text-[calc(12px*var(--dt))] text-muted">Am besten morgens nach dem Aufstehen wiegen – wann immer es passt, nicht zwingend täglich. Entscheidend ist der Durchschnitt.</p>
         <WeightChart series={series} />
         {trend && (
-          <div className="tnum rounded-xl bg-raised px-3 py-2 text-[13px]">
+          <div className="tnum rounded-xl bg-raised px-3 py-2 text-[calc(13px*var(--dt))]">
             Trend (21 Tage): <span className="font-semibold">{trend.perWeek >= 0 ? '+' : ''}{fmtNum(trend.perWeek, 2)} kg/Woche</span>{' '}
             <span className="text-muted">({fmtNum(trend.pctPerWeek, 2)} %)</span>
           </div>
@@ -303,7 +303,7 @@ export function useWeightSeries(days: number) {
 }
 
 export function WeightChart({ series, height = 200 }: { series: { label: string; weight: number; avg: number }[]; height?: number }) {
-  if (series.length < 2) return <p className="py-6 text-center text-[13px] text-muted">Ab zwei Einträgen erscheint hier deine Verlaufskurve.</p>;
+  if (series.length < 2) return <p className="py-6 text-center text-[calc(13px*var(--dt))] text-muted">Ab zwei Einträgen erscheint hier deine Verlaufskurve.</p>;
   return (
     <div style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
@@ -352,23 +352,23 @@ export function WeightCard() {
   return (
     <div className="card flex flex-col gap-3.5 p-4">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-[14px] font-semibold">
+        <div className="flex items-center gap-2 text-[calc(14px*var(--dt))] font-semibold">
           <Scale size={16} className="text-muted" /> Körpergewicht
         </div>
-        <button onClick={() => setSheet(true)} className="text-[12.5px] text-muted hover:text-fg">
+        <button onClick={() => setSheet(true)} className="text-[calc(12.5px*var(--dt))] text-muted hover:text-fg">
           Alle Einträge →
         </button>
       </div>
       {todayW && !edit ? (
         <div className="flex items-end justify-between gap-3">
           <div>
-            <div className="tnum text-[40px] font-semibold leading-none tracking-tight">
+            <div className="tnum text-[calc(40px*var(--dt))] font-semibold leading-none tracking-tight">
               {fmtNum(todayW)}
-              <span className="ml-1 text-[18px] font-medium text-muted">kg</span>
+              <span className="ml-1 text-[calc(18px*var(--dt))] font-medium text-muted">kg</span>
             </div>
-            <div className="mt-1 text-[12px] text-muted">heute gewogen</div>
+            <div className="mt-1 text-[calc(12px*var(--dt))] text-muted">heute gewogen</div>
           </div>
-          <button onClick={() => setEdit(true)} className="h-9 rounded-full bg-raised px-3.5 text-[12.5px] font-medium">
+          <button onClick={() => setEdit(true)} className="h-9 rounded-full bg-raised px-3.5 text-[calc(12.5px*var(--dt))] font-medium">
             Ändern
           </button>
         </div>
@@ -377,27 +377,27 @@ export function WeightCard() {
       )}
       <div className="tnum grid grid-cols-3 gap-2">
         <div className="rounded-2xl bg-raised px-2.5 py-2">
-          <div className="text-[10.5px] font-medium uppercase tracking-wider text-muted">Ø 7 Tage</div>
-          <div className="text-[16px] font-semibold">{avg7 != null ? `${fmtNum(avg7, 1)} kg` : '–'}</div>
+          <div className="text-[calc(11px*var(--dt))] font-medium uppercase tracking-wider text-muted">Ø 7 Tage</div>
+          <div className="text-[calc(16px*var(--dt))] font-semibold">{avg7 != null ? `${fmtNum(avg7, 1)} kg` : '–'}</div>
         </div>
         <div className="rounded-2xl bg-raised px-2.5 py-2">
-          <div className="text-[10.5px] font-medium uppercase tracking-wider text-muted">pro Woche</div>
-          <div className="text-[16px] font-semibold">{trend ? `${sign(trend.perWeek, 2)} kg` : '–'}</div>
+          <div className="text-[calc(11px*var(--dt))] font-medium uppercase tracking-wider text-muted">pro Woche</div>
+          <div className="text-[calc(16px*var(--dt))] font-semibold">{trend ? `${sign(trend.perWeek, 2)} kg` : '–'}</div>
         </div>
         <div className="rounded-2xl bg-raised px-2.5 py-2">
-          <div className="text-[10.5px] font-medium uppercase tracking-wider text-muted">4 Wochen</div>
-          <div className="text-[16px] font-semibold">{delta4 != null ? `${sign(delta4)} kg` : '–'}</div>
+          <div className="text-[calc(11px*var(--dt))] font-medium uppercase tracking-wider text-muted">4 Wochen</div>
+          <div className="text-[calc(16px*var(--dt))] font-semibold">{delta4 != null ? `${sign(delta4)} kg` : '–'}</div>
         </div>
       </div>
       <WeightChart series={series} height={150} />
       <div className={cn('rounded-2xl px-3 py-2.5', toneCls)}>
-        <div className="text-[13.5px] font-semibold">
+        <div className="text-[calc(13.5px*var(--dt))] font-semibold">
           {assess.title}
           {pct != null && <span className="tnum font-normal opacity-80"> · {sign(pct, 2)} %/Woche</span>}
         </div>
-        <div className="mt-0.5 text-[12px] leading-snug text-fg/75">{assess.text}</div>
+        <div className="mt-0.5 text-[calc(12px*var(--dt))] leading-snug text-fg/75">{assess.text}</div>
       </div>
-      <p className="text-[11px] text-muted">Die Waage zeigt Muskeln, Fett und Wasser zusammen – aussagekräftig ist der Trend über Wochen, zusammen mit steigender Kraft.</p>
+      <p className="text-[calc(11px*var(--dt))] text-muted">Die Waage zeigt Muskeln, Fett und Wasser zusammen – aussagekräftig ist der Trend über Wochen, zusammen mit steigender Kraft.</p>
       <WeightSheet open={sheet} onClose={() => setSheet(false)} />
     </div>
   );
@@ -422,10 +422,10 @@ export function AddMenu() {
       }}
       className="flex w-full items-center gap-3 rounded-2xl bg-raised px-3.5 py-3 text-left active:scale-[0.99]"
     >
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-bg text-[18px]">{icon}</span>
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-bg text-[calc(18px*var(--dt))]">{icon}</span>
       <span className="min-w-0">
-        <span className="block text-[14.5px] font-semibold">{title}</span>
-        <span className="block truncate text-[12px] text-muted">{sub}</span>
+        <span className="block text-[calc(14.5px*var(--dt))] font-semibold">{title}</span>
+        <span className="block truncate text-[calc(12px*var(--dt))] text-muted">{sub}</span>
       </span>
     </button>
   );
@@ -446,7 +446,7 @@ export function AddMenu() {
               <div className="label mb-1.5">Letzte Aktivitäten</div>
               <ul className="flex flex-col gap-1">
                 {recent.map((a) => (
-                  <li key={a.id} className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2 text-[12.5px]">
+                  <li key={a.id} className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2 text-[calc(12.5px*var(--dt))]">
                     <span className="min-w-0 flex-1 truncate">
                       <span className="text-muted">{relDayLabel(a.date).split(',')[0]}: </span>
                       {activityLabel(a)} <span className="text-muted">· {INTENSITY[a.intensity].label}{a.planned ? ' · geplant' : ''}</span>

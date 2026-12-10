@@ -14,8 +14,8 @@ export function Insight({ title, text, tone = 'accent', testId }: { title: React
     >
       <Sparkles size={17} className={cn('mt-0.5 shrink-0', tone === 'green' ? 'text-rec-green' : tone === 'yellow' ? 'text-rec-yellow' : 'text-accent')} />
       <div className="min-w-0">
-        <div className="text-[15px] font-semibold leading-snug">{title}</div>
-        {text && <div className="mt-0.5 text-[12.5px] leading-relaxed text-muted">{text}</div>}
+        <div className="text-[calc(15px*var(--dt))] font-semibold leading-snug">{title}</div>
+        {text && <div className="mt-0.5 text-[calc(12.5px*var(--dt))] leading-relaxed text-muted">{text}</div>}
       </div>
     </div>
   );

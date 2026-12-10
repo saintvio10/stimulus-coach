@@ -24,7 +24,7 @@ export const axisProps = {
 export function ChartTooltip({ active, payload, label, unit = '' }: { active?: boolean; payload?: { name: string; value: number; color: string }[]; label?: string; unit?: string }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border border-line/10 bg-raised px-3 py-2 text-[12px] shadow-xl">
+    <div className="rounded-xl border border-line/10 bg-raised px-3 py-2 text-[calc(12px*var(--dt))] shadow-xl">
       <div className="mb-1 text-muted">{label}</div>
       {payload.map((p) => (
         <div key={p.name} className="tnum flex items-center gap-2">
@@ -107,7 +107,7 @@ export default function ProgressPage() {
         <SectionTitle
           action={
             used.length > 0 && (
-              <Select id="pr-ex" className="h-9 max-w-[220px] text-[13px]" value={ex?.id ?? ''} onChange={(e) => setExId(e.target.value)}>
+              <Select id="pr-ex" className="h-9 max-w-[220px] text-[calc(13px*var(--dt))]" value={ex?.id ?? ''} onChange={(e) => setExId(e.target.value)}>
                 {used.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.name}
@@ -207,7 +207,7 @@ export default function ProgressPage() {
         <Card>
           <SectionTitle>Körpergewicht</SectionTitle>
           <WeightChart series={weightSeries} height={220} />
-          <p className="mt-2 text-[11.5px] text-muted">Punkte = einzelne Messungen · Linie = Ø 7 Tage</p>
+          <p className="mt-2 text-[calc(11.5px*var(--dt))] text-muted">Punkte = einzelne Messungen · Linie = Ø 7 Tage</p>
         </Card>
         <Card>
           <SectionTitle>Umfänge (cm)</SectionTitle>
@@ -273,7 +273,7 @@ export default function ProgressPage() {
           </div>
         </form>
         {s.body.length > 0 && (
-          <ul className="mt-4 flex max-h-56 flex-col divide-y divide-line/[0.06] overflow-y-auto text-[13px]">
+          <ul className="mt-4 flex max-h-56 flex-col divide-y divide-line/[0.06] overflow-y-auto text-[calc(13px*var(--dt))]">
             {[...s.body].reverse().map((b) => (
               <li key={b.id} className="flex items-center justify-between gap-2 py-1.5">
                 <span className="text-muted">{fmtShortDay(b.date)}</span>
@@ -293,9 +293,9 @@ export default function ProgressPage() {
         <SectionTitle>Persönliche Rekorde</SectionTitle>
         {prs.length ? (
           <div className="overflow-x-auto">
-            <table className="tnum w-full min-w-[480px] text-[13px]">
+            <table className="tnum w-full min-w-[480px] text-[calc(13px*var(--dt))]">
               <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wider text-muted">
+                <tr className="text-left text-[calc(11px*var(--dt))] uppercase tracking-wider text-muted">
                   <th className="py-2 font-medium">Übung</th>
                   <th className="py-2 font-medium">Bestes e1RM</th>
                   <th className="py-2 font-medium">Höchstgewicht</th>
@@ -321,7 +321,7 @@ export default function ProgressPage() {
         ) : (
           <Empty title="Noch keine Rekorde" />
         )}
-        <p className="mt-3 text-[11px] text-muted">e1RM = geschätztes Ein-Wiederholungs-Maximum aus den geschafften Wiederholungen (Epley-Formel, ohne Reserve-Zuschlag) – dieselbe Rechnung wie bei Rekorden und Vergleichen. Nur eine Schätzung, kein getestetes Maximum.</p>
+        <p className="mt-3 text-[calc(11px*var(--dt))] text-muted">e1RM = geschätztes Ein-Wiederholungs-Maximum aus den geschafften Wiederholungen (Epley-Formel, ohne Reserve-Zuschlag) – dieselbe Rechnung wie bei Rekorden und Vergleichen. Nur eine Schätzung, kein getestetes Maximum.</p>
       </Card>
     </div>
   );
@@ -330,7 +330,7 @@ export default function ProgressPage() {
 function ChartBox({ title, children }: { title?: string; children: React.ReactElement }) {
   return (
     <div>
-      {title && <div className="mb-2 text-[12px] text-muted">{title}</div>}
+      {title && <div className="mb-2 text-[calc(12px*var(--dt))] text-muted">{title}</div>}
       <div className="h-56">
         <ResponsiveContainer width="100%" height="100%">
           {children}

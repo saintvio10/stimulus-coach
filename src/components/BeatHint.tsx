@@ -13,7 +13,7 @@ export function BeatHint({ info, reps, dark, className }: { info: BeatInfo; reps
   const beat = need != null && reps != null && reps >= need;
   const isPr = pr != null && reps != null && reps >= pr;
   const strong = dark ? 'text-fg' : 'text-fg';
-  const muted = beat ? 'text-rec-green/75' : dark ? 'text-fg/55' : 'text-muted';
+  const muted = beat ? 'text-rec-green/75' : dark ? 'text-fg/65' : 'text-muted';
   const extra = beat
     ? null
     : pr === 1
@@ -26,7 +26,7 @@ export function BeatHint({ info, reps, dark, className }: { info: BeatInfo; reps
   return (
     <div
       className={cn(
-        'flex items-start gap-2 rounded-xl px-2.5 py-1.5 text-[12.5px] leading-snug transition-colors',
+        'flex items-start gap-2 rounded-xl px-2.5 py-1.5 text-[calc(12.5px*var(--dt))] leading-snug transition-colors',
         beat ? 'bg-rec-green/12 text-rec-green' : dark ? 'bg-fg/[0.06]' : 'bg-fg/[0.04]',
         className,
       )}

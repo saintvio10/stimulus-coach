@@ -11,12 +11,12 @@ import { BodyMap, targetFills } from './BodyMap';
 function Goal({ icon, label, value, sub }: { icon: ReactNode; label: string; value: string; sub?: string }) {
   return (
     <div className="min-w-0 rounded-2xl bg-raised px-3 py-2.5">
-      <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
+      <div className="flex items-center gap-1.5 text-[calc(11px*var(--dt))] font-medium uppercase tracking-wider text-muted">
         {icon}
         {label}
       </div>
-      <div className="tnum mt-0.5 truncate text-[17px] font-semibold">{value}</div>
-      {sub && <div className="truncate text-[11px] text-muted">{sub}</div>}
+      <div className="tnum mt-0.5 truncate text-[calc(17px*var(--dt))] font-semibold">{value}</div>
+      {sub && <div className="truncate text-[calc(11px*var(--dt))] text-muted">{sub}</div>}
     </div>
   );
 }
@@ -61,7 +61,7 @@ export function ExerciseInfoSheet({ ex, plan, onClose, top }: { ex: Exercise; pl
             <Goal icon={<Dumbbell size={12} />} label="Gewicht" value={weightTxt} sub={hint || undefined} />
             <Goal icon={<Clock size={12} />} label="Satzpause" value={`${fmtClock(rest)} min`} sub={rest >= 150 ? 'schwere Grundübung' : rest <= 90 ? 'kleiner Muskel' : undefined} />
           </div>
-          <div className="mt-2 flex items-center gap-2 rounded-2xl bg-raised px-3 py-2.5 text-[13px]">
+          <div className="mt-2 flex items-center gap-2 rounded-2xl bg-raised px-3 py-2.5 text-[calc(13px*var(--dt))]">
             <Target size={14} className="shrink-0 text-accent" />
             <span>
               Jeden Satz mit <b>{plan?.targetRir ?? ex.targetRir} Wdh. Reserve</b> beenden (RIR {plan?.targetRir ?? ex.targetRir}) – also kurz vor dem Punkt, an dem keine saubere Wiederholung mehr geht.
@@ -73,8 +73,8 @@ export function ExerciseInfoSheet({ ex, plan, onClose, top }: { ex: Exercise; pl
           <div className="label mb-2">So geht’s richtig</div>
           <ol className="flex flex-col gap-2">
             {ex.cues.map((c, i) => (
-              <li key={c} className="flex gap-3 text-[14px] leading-snug">
-                <span className="tnum grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/15 text-[12px] font-semibold text-accent">{i + 1}</span>
+              <li key={c} className="flex gap-3 text-[calc(14px*var(--dt))] leading-snug">
+                <span className="tnum grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/15 text-[calc(12px*var(--dt))] font-semibold text-accent">{i + 1}</span>
                 <span className="pt-0.5">{c}</span>
               </li>
             ))}
@@ -82,13 +82,13 @@ export function ExerciseInfoSheet({ ex, plan, onClose, top }: { ex: Exercise; pl
         </div>
 
         {(plan?.why || ex.benefit) && (
-          <div className={cn('rounded-2xl bg-fg/[0.05] px-3.5 py-3 text-[13px] leading-relaxed text-fg/85')}>
+          <div className={cn('rounded-2xl bg-fg/[0.05] px-3.5 py-3 text-[calc(13px*var(--dt))] leading-relaxed text-fg/85')}>
             <div className="mb-0.5 font-semibold">{plan?.why ? 'Warum heute?' : 'Wofür?'}</div>
             {plan?.why ?? ex.benefit}
           </div>
         )}
         {plan?.advice.text && (
-          <div className="rounded-2xl bg-fg/[0.05] px-3.5 py-3 text-[13px] leading-relaxed text-fg/85">
+          <div className="rounded-2xl bg-fg/[0.05] px-3.5 py-3 text-[calc(13px*var(--dt))] leading-relaxed text-fg/85">
             <div className="mb-0.5 font-semibold">Gewicht & Steigerung</div>
             {plan.advice.text}
             {plan.advice.increaseRule && <div className="mt-1 text-muted">{plan.advice.increaseRule}</div>}

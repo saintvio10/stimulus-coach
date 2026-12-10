@@ -34,8 +34,8 @@ export function RecoveryBars({ states, sortByNeed = false }: { states: Record<Mu
           return (
             <li key={m.id} className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between gap-3">
-                <span className="truncate text-[13px]">{m.label}</span>
-                <span className="tnum text-right text-[12px] text-muted">{recoveryInfo(st).short}</span>
+                <span className="truncate text-[calc(13px*var(--dt))]">{m.label}</span>
+                <span className="tnum text-right text-[calc(12px*var(--dt))] text-muted">{recoveryInfo(st).short}</span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-raised">
                 <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max(4, pct)}%`, background: recoveryBarColor(pct) }} />
@@ -44,7 +44,7 @@ export function RecoveryBars({ states, sortByNeed = false }: { states: Record<Mu
           );
         })}
       </ul>
-      <p className="mt-3 text-[11px] text-muted">Balken = geschätzte Erholung (rot frisch belastet → grün erholt) aus Satzvolumen, Abstand zum Versagen, Zeit und Muskelkater – keine Messung.</p>
+      <p className="mt-3 text-[calc(11px*var(--dt))] text-muted">Balken = geschätzte Erholung (rot frisch belastet → grün erholt) aus Satzvolumen, Abstand zum Versagen, Zeit und Muskelkater – keine Messung.</p>
     </>
   );
 }

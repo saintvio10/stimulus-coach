@@ -11,6 +11,7 @@ export default {
         fg: 'rgb(var(--fg) / <alpha-value>)',
         muted: 'rgb(var(--muted) / <alpha-value>)',
         accent: 'rgb(var(--accent) / <alpha-value>)',
+        'on-accent': 'rgb(var(--on-accent) / <alpha-value>)',
         gold: 'rgb(var(--gold) / <alpha-value>)',
         rest: 'rgb(var(--rest) / <alpha-value>)',
         'rest-strong': 'rgb(var(--rest-strong) / <alpha-value>)',
@@ -23,7 +24,7 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['"Geist Variable"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', 'system-ui', '"Segoe UI"', 'Roboto', '"Helvetica Neue"', 'sans-serif'],
         mono: ['"Geist Mono Variable"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       borderRadius: { xl2: '1.25rem' },

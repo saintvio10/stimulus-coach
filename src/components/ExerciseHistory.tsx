@@ -43,7 +43,7 @@ export function ExerciseHistory({ ex, sessions, excludeSessionId }: { ex: Exerci
   const list = rows.slice(0, 6);
   return (
     <div className="rounded-2xl bg-raised">
-      <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between px-3.5 py-2.5 text-[13px] font-medium" aria-expanded={open}>
+      <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between px-3.5 py-2.5 text-[calc(13px*var(--dt))] font-medium" aria-expanded={open}>
         Verlauf ({rows.length} {rows.length === 1 ? 'Einheit' : 'Einheiten'})
         <ChevronDown size={16} className={cn('text-muted transition', open && 'rotate-180')} />
       </button>
@@ -59,7 +59,7 @@ export function ExerciseHistory({ ex, sessions, excludeSessionId }: { ex: Exerci
             // stärker als beim letzten Mal (gewertete Einheiten) → grün
             const up = !!prev && !r.excluded && !prev.excluded && r.e1 > prev.e1 * 1.005;
             return (
-              <div key={r.date + i} className={cn('flex flex-col gap-1 text-[12.5px]', r.excluded && 'opacity-50')}>
+              <div key={r.date + i} className={cn('flex flex-col gap-1 text-[calc(12.5px*var(--dt))]', r.excluded && 'opacity-50')}>
                 <div className="flex items-center gap-2">
                   <span className="w-16 shrink-0 text-muted">{fmtShortDay(r.date)}</span>
                   <span className="tnum min-w-0 flex-1 truncate">{r.sets.map((x) => `${fmtNum(x.w)}×${x.r}`).join(' · ')}</span>
@@ -69,9 +69,9 @@ export function ExerciseHistory({ ex, sessions, excludeSessionId }: { ex: Exerci
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-bg">
                     <span className={cn('block h-full rounded-full', up ? 'bg-rec-green' : 'bg-accent')} style={{ width: `${(r.e1 / max) * 100}%` }} />
                   </span>
-                  <span className={cn('tnum w-16 shrink-0 text-right text-[11.5px]', up ? 'font-semibold text-rec-green' : 'text-muted')}>e1RM {fmtNum(r.e1, 1)}</span>
+                  <span className={cn('tnum w-16 shrink-0 text-right text-[calc(11.5px*var(--dt))]', up ? 'font-semibold text-rec-green' : 'text-muted')}>e1RM {fmtNum(r.e1, 1)}</span>
                 </div>
-                {notes.length > 0 && <div className="pl-[4.5rem] text-[11px] text-muted">eingeschränkt vergleichbar: {notes.join(', ')}</div>}
+                {notes.length > 0 && <div className="pl-[4.5rem] text-[calc(11px*var(--dt))] text-muted">eingeschränkt vergleichbar: {notes.join(', ')}</div>}
               </div>
             );
           })}
@@ -80,7 +80,7 @@ export function ExerciseHistory({ ex, sessions, excludeSessionId }: { ex: Exerci
               <SideBalance ex={ex} sessions={sessions} compact />
             </div>
           )}
-          <p className="text-[11px] text-muted">e1RM = geschätzte Maximalkraft aus Gewicht und geschafften Wdh. (bei einseitigen Übungen die schwächere Seite) – macht Einheiten mit unterschiedlichen Gewichten vergleichbar. Stagnation erkennt die App erst über mindestens 3 Einheiten, nie aus einer einzelnen schwächeren.</p>
+          <p className="text-[calc(11px*var(--dt))] text-muted">e1RM = geschätzte Maximalkraft aus Gewicht und geschafften Wdh. (bei einseitigen Übungen die schwächere Seite) – macht Einheiten mit unterschiedlichen Gewichten vergleichbar. Stagnation erkennt die App erst über mindestens 3 Einheiten, nie aus einer einzelnen schwächeren.</p>
         </div>
       )}
     </div>

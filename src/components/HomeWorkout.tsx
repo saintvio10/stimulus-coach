@@ -26,7 +26,7 @@ function Count({ value, onChange, label }: { value: number; onChange: (n: number
   return (
     <div className="grid grid-cols-3 gap-1 rounded-full bg-bg p-1" role="group" aria-label={label}>
       {[0, 1, 2].map((n) => (
-        <button key={n} onClick={() => onChange(n)} aria-pressed={value === n} className={cn('h-8 rounded-full px-2.5 text-[12.5px] font-semibold transition', value === n ? 'bg-fg text-bg' : 'text-fg/70')}>
+        <button key={n} onClick={() => onChange(n)} aria-pressed={value === n} className={cn('h-8 rounded-full px-2.5 text-[calc(12.5px*var(--dt))] font-semibold transition', value === n ? 'bg-fg text-bg' : 'text-fg/70')}>
           {n === 0 ? 'keine' : n}
         </button>
       ))}
@@ -44,18 +44,18 @@ export function HomeEquipment() {
   return (
     <div className="flex flex-col gap-2 rounded-2xl bg-raised p-3">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[13px] font-medium">Hanteln</span>
+        <span className="text-[calc(13px*var(--dt))] font-medium">Hanteln</span>
         <Count label="Anzahl Hanteln" value={nd} onChange={(n) => set({ homeDumbbellCount: n })} />
       </div>
       {nd > 0 && (
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[12.5px] text-muted">Gewicht {nd === 2 ? 'je Hantel' : 'der Hantel'}</span>
+          <span className="text-[calc(12.5px*var(--dt))] text-muted">Gewicht {nd === 2 ? 'je Hantel' : 'der Hantel'}</span>
           <div className="flex items-center gap-2">
-            <button className="grid h-8 w-8 place-items-center rounded-full bg-bg text-[16px]" aria-label="Hantel leichter" onClick={() => set({ homeDumbbell: Math.max(0.5, (st.homeDumbbell ?? 7.5) - 0.5) })}>
+            <button className="grid h-8 w-8 place-items-center rounded-full bg-bg text-[calc(16px*var(--dt))]" aria-label="Hantel leichter" onClick={() => set({ homeDumbbell: Math.max(0.5, (st.homeDumbbell ?? 7.5) - 0.5) })}>
               −
             </button>
-            <span className="tnum w-14 text-center text-[15px] font-semibold">{fmtNum(st.homeDumbbell ?? 7.5)} kg</span>
-            <button className="grid h-8 w-8 place-items-center rounded-full bg-bg text-[16px]" aria-label="Hantel schwerer" onClick={() => set({ homeDumbbell: (st.homeDumbbell ?? 7.5) + 0.5 })}>
+            <span className="tnum w-14 text-center text-[calc(15px*var(--dt))] font-semibold">{fmtNum(st.homeDumbbell ?? 7.5)} kg</span>
+            <button className="grid h-8 w-8 place-items-center rounded-full bg-bg text-[calc(16px*var(--dt))]" aria-label="Hantel schwerer" onClick={() => set({ homeDumbbell: (st.homeDumbbell ?? 7.5) + 0.5 })}>
               +
             </button>
           </div>
@@ -63,12 +63,12 @@ export function HomeEquipment() {
       )}
       <div className="my-0.5 h-px bg-line/[0.07]" />
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[13px] font-medium">Wasserflaschen</span>
+        <span className="text-[calc(13px*var(--dt))] font-medium">Wasserflaschen</span>
         <Count label="Anzahl Wasserflaschen" value={nb} onChange={(n) => set({ homeBottleCount: n })} />
       </div>
       {nb > 0 && (
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[12.5px] text-muted">Größe {nb === 2 ? 'je Flasche' : ''}</span>
+          <span className="text-[calc(12.5px*var(--dt))] text-muted">Größe {nb === 2 ? 'je Flasche' : ''}</span>
           <div className="flex gap-1">
             {[0.5, 1, 1.5, 2].map((l) => (
               <Chip key={l} active={(st.homeBottle ?? 1) === l} onClick={() => set({ homeBottle: l })} className="h-8 px-2.5">
@@ -78,7 +78,7 @@ export function HomeEquipment() {
           </div>
         </div>
       )}
-      <p className="text-[11px] text-muted">1 l Wasser ≈ 1 kg. Übungen, für die deine Ausrüstung nicht reicht (z. B. Seitheben mit 2 Gewichten bei nur einer Flasche), plant der Coach nicht ein.</p>
+      <p className="text-[calc(11px*var(--dt))] text-muted">1 l Wasser ≈ 1 kg. Übungen, für die deine Ausrüstung nicht reicht (z. B. Seitheben mit 2 Gewichten bei nur einer Flasche), plant der Coach nicht ein.</p>
     </div>
   );
 }
@@ -98,7 +98,7 @@ export function HomeFocusPicker({ value, onChange }: { value: HomeFocusValue | u
         {HOME_PRESETS.map((p) => {
           const on = p.groups.length === groups.length && p.groups.every((x) => groups.includes(x));
           return (
-            <button key={p.label} onClick={() => onChange(p.groups)} className={cn('h-7 rounded-full px-2.5 text-[12px] font-medium transition', on ? 'bg-fg text-bg' : 'bg-fg/[0.07] text-fg/70')}>
+            <button key={p.label} onClick={() => onChange(p.groups)} className={cn('h-7 rounded-full px-2.5 text-[calc(12px*var(--dt))] font-medium transition', on ? 'bg-fg text-bg' : 'bg-fg/[0.07] text-fg/70')}>
               {p.label}
             </button>
           );
@@ -112,7 +112,7 @@ export function HomeFocusPicker({ value, onChange }: { value: HomeFocusValue | u
           </Chip>
         ))}
       </div>
-      <div className="text-[11.5px] text-muted">{all ? 'Ganzkörper – der Coach wählt nach Erholung und Wochenbedarf.' : `Nur ${focusLabel(groups)} – antippen zum An-/Abwählen.`}</div>
+      <div className="text-[calc(11.5px*var(--dt))] text-muted">{all ? 'Ganzkörper – der Coach wählt nach Erholung und Wochenbedarf.' : `Nur ${focusLabel(groups)} – antippen zum An-/Abwählen.`}</div>
     </div>
   );
 }
@@ -123,7 +123,7 @@ export function FocusStatusList({ plan, groups }: { plan: PlannedSession; groups
   return (
     <ul className="flex flex-col gap-1.5">
       {st.map((x) => (
-        <li key={x.group} className={cn('flex gap-2 rounded-xl px-3 py-2 text-[12.5px] leading-snug', x.tone === 'warn' ? 'bg-rec-yellow/[0.09] text-fg' : x.tone === 'ok' ? 'bg-rec-green/[0.08] text-fg' : 'bg-raised text-muted')}>
+        <li key={x.group} className={cn('flex gap-2 rounded-xl px-3 py-2 text-[calc(12.5px*var(--dt))] leading-snug', x.tone === 'warn' ? 'bg-rec-yellow/[0.09] text-fg' : x.tone === 'ok' ? 'bg-rec-green/[0.08] text-fg' : 'bg-raised text-muted')}>
           <span className={cn('mt-0.5 shrink-0', x.tone === 'warn' ? 'text-rec-yellow' : x.tone === 'ok' ? 'text-rec-green' : 'text-muted')}>{x.tone === 'warn' ? <AlertTriangle size={14} /> : x.tone === 'ok' ? <Check size={14} /> : <Minus size={14} />}</span>
           <span>
             <b>{HOME_GROUPS[x.group].label}:</b> {x.text}
@@ -180,7 +180,7 @@ export function HomeWorkoutSheet({ open, onClose }: { open: boolean; onClose: ()
       }
     >
       <div className="flex flex-col gap-4">
-        <p className="text-[13px] text-muted">
+        <p className="text-[calc(13px*var(--dt))] text-muted">
           Der Coach plant wie im Studio nach Erholung und Wochenvolumen – nur mit Übungen, die überall gehen. Liegestütze & Co. bis nah ans Versagen (1–2 Wdh. Reserve) bauen genauso Muskeln auf; die
           Sätze zählen ganz normal fürs Wochenvolumen.
         </p>
@@ -198,8 +198,8 @@ export function HomeWorkoutSheet({ open, onClose }: { open: boolean; onClose: ()
                 onClick={() => setMode(v)}
                 className={cn('rounded-2xl border p-3 text-left transition', mode === v ? 'border-accent/60 bg-accent/12' : 'border-line/10 bg-raised')}
               >
-                <div className="text-[14px] font-semibold">{t}</div>
-                <div className="mt-0.5 text-[11.5px] text-muted">{sub}</div>
+                <div className="text-[calc(14px*var(--dt))] font-semibold">{t}</div>
+                <div className="mt-0.5 text-[calc(11.5px*var(--dt))] text-muted">{sub}</div>
               </button>
             ))}
           </div>
@@ -220,7 +220,7 @@ export function HomeWorkoutSheet({ open, onClose }: { open: boolean; onClose: ()
         {plan ? (
           <SessionPreview s={plan} />
         ) : (
-          <div className="flex flex-col gap-2 rounded-2xl bg-rec-yellow/[0.08] px-3.5 py-3 text-[13px]">
+          <div className="flex flex-col gap-2 rounded-2xl bg-rec-yellow/[0.08] px-3.5 py-3 text-[calc(13px*var(--dt))]">
             <div className="font-semibold">{all ? 'Gerade kein sinnvolles Training möglich' : `Für ${focusLabel(groups)} ist heute nichts sinnvoll`}</div>
             <div className="text-muted">
               {all ? 'Deine Muskeln brauchen noch Erholung oder haben ihr Wochenziel schon erreicht.' : 'Diese Muskeln sind noch ermüdet oder haben diese Woche schon genug Sätze – mehr würde kaum zusätzlichen Reiz bringen.'}
@@ -240,11 +240,11 @@ export function HomeWorkoutSheet({ open, onClose }: { open: boolean; onClose: ()
           </div>
         )}
         {plan && res?.next && (
-          <p className="rounded-xl bg-raised px-3 py-2 text-[12px] text-muted">
+          <p className="rounded-xl bg-raised px-3 py-2 text-[calc(12px*var(--dt))] text-muted">
             Danach: <span className="text-fg">{relDayLabel(res.next.date).split(',')[0]} · {res.next.label}</span> – rechnet dieses Training schon ein (z. B. weniger Sätze für heute trainierte Muskeln).
           </p>
         )}
-        <p className="text-[11.5px] text-muted">
+        <p className="text-[calc(11.5px*var(--dt))] text-muted">
           Gewichtsauswahl unterwegs: nur was du oben eingetragen hast (Flaschen, Hantel). Bei Körpergewicht-Übungen ist das Zusatzgewicht (leer = ohne). Tage ohne Gym kannst du auch vorab markieren:
           in der Tagesleiste zweimal antippen (🏠) – dann plant der Coach diese Tage automatisch so und der Studio-Plan läuft danach weiter.
         </p>
@@ -259,7 +259,7 @@ export function HomeWorkoutButton({ className, label = 'Ohne Gym trainieren' }: 
     <>
       <button
         onClick={() => setOpen(true)}
-        className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border border-line/10 px-3.5 text-[12.5px] font-medium text-muted hover:text-fg', className)}
+        className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border border-line/10 px-3.5 text-[calc(12.5px*var(--dt))] font-medium text-muted hover:text-fg', className)}
       >
         <House size={13} /> {label}
       </button>

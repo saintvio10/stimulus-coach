@@ -1,7 +1,7 @@
 import { useLocalizeFoodImages } from './lib/foodImages';
 import { SLIDE, useScrollHide, useScrollHideListener } from './lib/scrollHide';
 import { StickyBar } from './components/StickyBar';
-import { CalendarDays, Dumbbell, Gauge, LayoutGrid, LineChart, UserRound, Utensils } from 'lucide-react';
+import { Dumbbell, Gauge, LayoutGrid, LineChart, UserRound, Utensils } from 'lucide-react';
 import { useStore } from './lib/store';
 import { useCompletion, useFocusNav, useRouter, useSearch, useToast, type Route } from './lib/hooks';
 import { cn } from './lib/utils';
@@ -36,12 +36,20 @@ import { SetPopup } from './components/SetPopup';
  * Navigation in 5 Bereichen. Analyse und Profil fassen mehrere Seiten zusammen (Reiter oben);
  * die einzelnen Routen bleiben erhalten (Links wie „zur Muskelanalyse“ funktionieren weiter).
  */
-type GroupId = 'heute' | 'training' | 'essen' | 'kalender' | 'analyse' | 'profil';
+type GroupId = 'heute' | 'training' | 'essen' | 'analyse' | 'profil';
 const GROUPS: { id: GroupId; label: string; icon: typeof Gauge; routes: { id: Route; label: string }[] }[] = [
-  { id: 'heute', label: 'Heute', icon: LayoutGrid, routes: [{ id: 'uebersicht', label: 'Heute' }] },
+  // fünf Tabs (tab-bars.md › Best practices: wenige Tabs, kein „Mehr“-Tab) – der Kalender gehört zur Tagesplanung
+  {
+    id: 'heute',
+    label: 'Heute',
+    icon: LayoutGrid,
+    routes: [
+      { id: 'uebersicht', label: 'Heute' },
+      { id: 'kalender', label: 'Kalender' },
+    ],
+  },
   { id: 'training', label: 'Training', icon: Dumbbell, routes: [{ id: 'training', label: 'Training' }] },
   { id: 'essen', label: 'Essen', icon: Utensils, routes: [{ id: 'ernaehrung', label: 'Ernährung' }] },
-  { id: 'kalender', label: 'Kalender', icon: CalendarDays, routes: [{ id: 'kalender', label: 'Kalender' }] },
   {
     id: 'analyse',
     label: 'Analyse',
@@ -135,7 +143,8 @@ export default function App() {
     if (focusNav) useFocusNav.getState().close?.();
     const last = lastRoutes()[g.id];
     const ok = last && g.routes.some((r) => r.id === last) && (last !== 'ernaehrung' || nutritionEnabled);
-    go(g.id === group.id ? g.routes[0].id : ok ? last! : g.routes[0].id);
+    // „Heute“ öffnet immer die Tagesübersicht; andere Bereiche dort, wo man zuletzt war
+    go(g.id === group.id || g.id === 'heute' ? g.routes[0].id : ok ? last! : g.routes[0].id);
   };
   const Page = {
     uebersicht: Dashboard,
@@ -159,8 +168,8 @@ export default function App() {
         <div className="mb-8 flex items-center gap-2.5 px-2">
           <Logo />
           <div>
-            <div className="text-[15px] font-semibold tracking-tight">Stimulus</div>
-            <div className="text-[11px] text-muted">Adaptiver Hypertrophie-Coach</div>
+            <div className="text-[calc(15px*var(--dt))] font-semibold tracking-tight">Stimulus</div>
+            <div className="text-[calc(11px*var(--dt))] text-muted">Adaptiver Hypertrophie-Coach</div>
           </div>
         </div>
         <nav className="flex flex-col gap-0.5">
@@ -169,7 +178,7 @@ export default function App() {
               key={g.id}
               onClick={() => openGroup(g)}
               className={cn(
-                'flex h-10 items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition',
+                'flex h-10 items-center gap-3 rounded-xl px-3 text-[calc(14px*var(--dt))] font-medium transition',
                 group.id === g.id ? 'bg-raised text-fg' : 'text-muted hover:bg-surface hover:text-fg',
               )}
             >
@@ -183,16 +192,18 @@ export default function App() {
 
       <div className="lg:pl-64">
       <main className="safe-t mx-auto max-w-5xl pb-[calc(96px+env(safe-area-inset-bottom,0px))] pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))] pt-4 sm:pt-6 lg:px-10 lg:pb-16">
-        {subRoutes.length > 1 && (
+        {/* auf der Tagesübersicht keine Reiterleiste (Kalender über das Kalender-Symbol); im Kalender zurück zu „Heute“ */}
+        {subRoutes.length > 1 && route !== 'uebersicht' && (
           <StickyBar className="mb-3 py-1.5" testId="subtabs-bar">
-          <div className="scroll-x -mx-4 flex gap-1.5 px-4 sm:mx-0 sm:px-0" role="tablist" aria-label={group.label} data-testid="subtabs">
+          {/* py/-my: Platz für die unsichtbare 44-pt-Tippfläche, die sonst vom Scroll-Container abgeschnitten würde */}
+          <div className="scroll-x -mx-4 -my-1 flex gap-1.5 px-4 py-1 sm:mx-0 sm:px-0" role="tablist" aria-label={group.label} data-testid="subtabs">
             {subRoutes.map((r) => (
               <button
                 key={r.id}
                 role="tab"
                 aria-selected={route === r.id}
                 onClick={() => go(r.id)}
-                className={cn('h-9 shrink-0 rounded-full px-4 text-[13.5px] font-medium transition', route === r.id ? 'bg-fg text-bg' : 'bg-raised text-muted hover:text-fg')}
+                className={cn('h-9 shrink-0 rounded-full px-4 text-[calc(13.5px*var(--dt))] font-medium transition', route === r.id ? 'bg-fg text-bg' : 'bg-raised text-muted hover:text-fg')}
               >
                 {r.label}
               </button>
@@ -237,7 +248,8 @@ export default function App() {
           barsHidden && !focusNav && 'translate-y-[calc(100%+16px)] scale-95 opacity-0',
         )}
       >
-        <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-line/10 bg-surface/80 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+        {/* Tab-Leiste wie in iOS: Symbol + einwortige Beschriftung (tab-bars.md › Include tab labels), schwebende Kapsel */}
+        <div className="pointer-events-auto flex w-full max-w-[360px] items-stretch rounded-full border border-line/10 bg-surface/80 p-1 shadow-[0_12px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl">
           {GROUPS.map((g) => {
             const on = group.id === g.id;
             return (
@@ -247,12 +259,13 @@ export default function App() {
                 aria-label={g.label}
                 aria-current={on ? 'page' : undefined}
                 className={cn(
-                  'relative grid h-12 w-12 place-items-center rounded-full transition active:scale-95',
-                  on ? 'bg-fg text-bg shadow-lg' : 'bg-raised/70 text-muted hover:text-fg',
+                  'relative flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full transition active:scale-95',
+                  on ? 'bg-fg/[0.12] text-fg' : 'text-muted hover:text-fg',
                 )}
               >
-                <g.icon size={20} strokeWidth={on ? 2.1 : 1.8} />
-                {g.id === 'training' && active && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-rec-green ring-2 ring-surface" />}
+                <g.icon size={22} strokeWidth={on ? 2.2 : 1.8} />
+                <span className={cn('text-[calc(11px*var(--dt))] leading-none', on ? 'font-semibold' : 'font-medium')}>{g.label}</span>
+                {g.id === 'training' && active && <span className="absolute right-[calc(50%-17px)] top-2 h-2 w-2 rounded-full bg-rec-green ring-2 ring-surface" />}
               </button>
             );
           })}

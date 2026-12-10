@@ -267,7 +267,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
               value={progress}
               height={30}
               onDark
-              label={<span className="text-[12px]">{timing.label}</span>}
+              label={<span className="text-[calc(12px*var(--dt))]">{timing.label}</span>}
             />
           </div>
         </div>
@@ -281,7 +281,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
           </div>
           <div className="absolute bottom-3 left-3 right-28 flex flex-wrap gap-1">
             {muscles.map(([m, c]) => (
-              <span key={m} className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium backdrop-blur', (c ?? 0) >= 0.75 ? 'bg-[rgb(var(--hl)/0.25)] text-[rgb(var(--hl))]' : 'bg-fg/10 text-fg/70')}>
+              <span key={m} className={cn('rounded-full px-2 py-0.5 text-[calc(11px*var(--dt))] font-medium backdrop-blur', (c ?? 0) >= 0.75 ? 'bg-[rgb(var(--hl)/0.25)] text-[rgb(var(--hl))]' : 'bg-fg/10 text-fg/70')}>
                 {MUSCLE[m as keyof typeof MUSCLE].short}
               </span>
             ))}
@@ -291,23 +291,23 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
         <div>
           {awaiting ? (
             <div className="flex items-baseline gap-3">
-              <div className="tnum text-[44px] font-bold leading-none tracking-tight text-fg/35">00:00</div>
-              <button onClick={startSet} className="text-[12px] font-semibold uppercase tracking-[0.12em] text-rec-green">
+              <div className="tnum text-[calc(44px*var(--dt))] font-bold leading-none tracking-tight text-fg/60">00:00</div>
+              <button onClick={startSet} className="text-[calc(12px*var(--dt))] font-semibold uppercase tracking-[0.12em] text-rec-green">
                 {restEndedAt ? `Pause vorbei · +${Math.floor(over / 60)}:${String(Math.floor(over % 60)).padStart(2, '0')}` : 'Bereit'} · Starten
               </button>
             </div>
           ) : resting && timer ? (
             <div ref={restSwipe.ref} className="flex items-center gap-4" style={{ touchAction: 'pan-y', transform: restSwipe.dragX ? `translateX(${restSwipe.dragX}px)` : undefined }} data-testid="focus-rest">
               <RestRing frac={restLeft / Math.max(1, timer.total)} left={restLeft} size={104} stroke={8}>
-                <span className="tnum text-[26px] font-bold leading-none tracking-tight">
+                <span className="tnum text-[calc(26px*var(--dt))] font-bold leading-none tracking-tight">
                   {mm}:{ss}
                 </span>
               </RestRing>
               <div className="min-w-0 flex-1">
-                <div className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">{paused ? 'Pause angehalten' : 'Satzpause'}</div>
-                <div className="mt-1 text-[12px] text-fg/45">← −15 s · wischen · +15 s →</div>
+                <div className="text-[calc(12px*var(--dt))] font-semibold uppercase tracking-[0.12em] text-accent">{paused ? 'Pause angehalten' : 'Satzpause'}</div>
+                <div className="mt-1 text-[calc(12px*var(--dt))] text-fg/60">← −15 s · wischen · +15 s →</div>
                 {restSwipe.sum !== 0 && (
-                  <div className={cn('mt-1 animate-fade-up text-[15px] font-bold', restSwipe.sum > 0 ? 'text-[rgb(var(--accent))]' : 'text-rec-orange')} data-testid="focus-rest-delta">
+                  <div className={cn('mt-1 animate-fade-up text-[calc(15px*var(--dt))] font-bold', restSwipe.sum > 0 ? 'text-[rgb(var(--accent))]' : 'text-rec-orange')} data-testid="focus-rest-delta">
                     {restSwipe.sum > 0 ? '+' : '−'}
                     {Math.abs(restSwipe.sum)} s
                   </div>
@@ -319,10 +319,10 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
             </div>
           ) : (
             <div className="flex items-baseline gap-3">
-              <div className="tnum text-[44px] font-bold leading-none tracking-tight">
+              <div className="tnum text-[calc(44px*var(--dt))] font-bold leading-none tracking-tight">
                 {mm}:{ss}
               </div>
-              <span className={cn('text-[12px] font-semibold uppercase tracking-[0.12em]', resting ? 'text-accent' : 'text-fg/45')}>
+              <span className={cn('text-[calc(12px*var(--dt))] font-semibold uppercase tracking-[0.12em]', resting ? 'text-accent' : 'text-fg/60')}>
                 {resting ? (paused ? 'Pause angehalten' : 'Satzpause') : paused ? 'angehalten' : 'Satzzeit'}
               </span>
               <button onClick={togglePause} className="ml-auto grid h-10 w-10 shrink-0 place-items-center self-center rounded-full bg-fg/10" aria-label={paused ? 'Fortsetzen' : 'Anhalten'}>
@@ -331,14 +331,14 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
             </div>
           )}
           <button onClick={() => setInfoOpen(true)} className="mt-2 flex w-full items-start gap-2 text-left" aria-label={`Ausführung: ${ex.name}`} data-testid="focus-howto">
-            <span className="min-w-0 flex-1 text-[22px] font-semibold leading-tight">{ex.name}</span>
-            <span className="mt-0.5 flex shrink-0 items-center gap-1 rounded-full bg-fg/10 px-2.5 py-1 text-[12px] font-semibold text-fg/80">
+            <span className="min-w-0 flex-1 text-[calc(22px*var(--dt))] font-semibold leading-tight">{ex.name}</span>
+            <span className="mt-0.5 flex shrink-0 items-center gap-1 rounded-full bg-fg/10 px-2.5 py-1 text-[calc(12px*var(--dt))] font-semibold text-fg/80">
               <BookOpen size={13} /> Ausführung
             </span>
           </button>
           {infoOpen && <ExerciseInfoSheet ex={ex} onClose={() => setInfoOpen(false)} top />}
           <div className="mt-1 flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-fg/45">
+            <span className="flex items-center gap-1.5 text-[calc(12px*var(--dt))] font-semibold uppercase tracking-[0.12em] text-fg/60">
               <button disabled={idx === 0} onClick={() => setIdx(idx - 1)} className="grid h-7 w-7 place-items-center rounded-full bg-fg/10 text-fg disabled:opacity-25" aria-label="Vorherige Übung">
                 <SkipBack size={12} fill="currentColor" />
               </button>
@@ -349,7 +349,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
               <span className="ml-1">· {cur ? `Satz ${setIndex + 1}/${se.sets.length}` : 'fertig'}</span>
             </span>
             {cur && (
-              <button onClick={() => setBusy(true)} className="shrink-0 rounded-full bg-fg/10 px-3 py-1 text-[12px] font-medium text-fg/80">
+              <button onClick={() => setBusy(true)} className="shrink-0 rounded-full bg-fg/10 px-3 py-1 text-[calc(12px*var(--dt))] font-medium text-fg/80">
                 Gerät besetzt
               </button>
             )}
@@ -370,18 +370,18 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
             if (st?.done) s.updateSet(session.id, se.uid, st.id, { done: false });
           }}
         />
-        {advice?.increaseRule && <div className="-mt-2 px-1 text-[12px] text-fg/45">Erhöhen: {advice.increaseRule}</div>}
+        {advice?.increaseRule && <div className="-mt-2 px-1 text-[calc(12px*var(--dt))] text-fg/60">Erhöhen: {advice.increaseRule}</div>}
         {(se.adviceType ?? advice?.type) === 'increase' && lastW != null && rec != null && rec > lastW && !se.decision && setIndex === 0 && (
           <div className="flex flex-col gap-2.5 rounded-[20px] border border-rec-green/30 bg-rec-green/10 p-3.5">
-            <div className="tnum text-[15px] font-semibold">
+            <div className="tnum text-[calc(15px*var(--dt))] font-semibold">
               ↑ Zeit für mehr Gewicht: {fmtNum(lastW)} → {fmtNum(rec)} kg
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <button className="h-10 rounded-full bg-fg text-[13.5px] font-semibold text-bg" onClick={() => s.patchExercise(session.id, se.uid, { decision: 'accepted' })}>
+              <button className="h-10 rounded-full bg-fg text-[calc(13.5px*var(--dt))] font-semibold text-bg" onClick={() => s.patchExercise(session.id, se.uid, { decision: 'accepted' })}>
                 Übernehmen
               </button>
               <button
-                className="h-10 rounded-full bg-fg/10 text-[13.5px] font-semibold"
+                className="h-10 rounded-full bg-fg/10 text-[calc(13.5px*var(--dt))] font-semibold"
                 onClick={() => {
                   if (cur) s.setWeightFrom(session.id, se.uid, cur.id, lastW);
                   setW(lastW);
@@ -409,13 +409,13 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
                       s.mutate((d) => void (d.exercises.find((x) => x.id === ex.id)!.linkSides = !linked));
                       if (!linked) setRepsR(reps);
                     }}
-                    className={cn('absolute left-1/2 top-1/2 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full ring-4 ring-bg', linked ? 'bg-accent text-white' : 'bg-fg/15 text-fg/70')}
+                    className={cn('absolute left-1/2 top-1/2 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full ring-4 ring-bg', linked ? 'bg-accent text-on-accent' : 'bg-fg/15 text-fg/70')}
                     aria-label={linked ? 'Links/Rechts getrennt eintragen' : 'Links/Rechts verknüpfen'}
                   >
                     {linked ? <Link2 size={15} /> : <Unlink2 size={15} />}
                   </button>
                 </div>
-                <p className="-mt-1 text-center text-[11.5px] text-fg/45">
+                <p className="-mt-1 text-center text-[calc(11.5px*var(--dt))] text-fg/60">
                   {linked ? 'Verknüpft: beide Seiten gleich – 🔗 tippen, um sie einzeln einzustellen.' : 'Getrennt: Seiten einzeln. Für die Progression zählt der schwächere Arm.'}
                 </p>
               </>
@@ -433,24 +433,24 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
               const shown = rirAll ? [0, 1, 2, 3, 4] : [...new Set([...near, ...(fail ? [] : [rir])])].sort((a, b) => a - b);
               return (
                 <div className="flex items-center gap-2" data-testid="rir-picker">
-                  <span className="w-10 text-[11px] font-semibold uppercase tracking-wider text-fg/45">RIR</span>
+                  <span className="w-10 text-[calc(11px*var(--dt))] font-semibold uppercase tracking-wider text-fg/60">RIR</span>
                   <div className="flex flex-1 gap-1">
                     {shown.map((r) => (
                       <button
                         key={r}
                         onClick={() => setRir(r)}
                         aria-pressed={!fail && rir === r}
-                        className={cn('h-9 flex-1 rounded-xl text-[14px] font-semibold', !fail && rir === r ? 'bg-fg text-bg' : 'bg-fg/[0.07] text-fg/70', r === se.targetRir && !(rir === r && !fail) && 'ring-1 ring-fg/25')}
+                        className={cn('h-9 flex-1 rounded-xl text-[calc(14px*var(--dt))] font-semibold', !fail && rir === r ? 'bg-fg text-bg' : 'bg-fg/[0.07] text-fg/70', r === se.targetRir && !(rir === r && !fail) && 'ring-1 ring-fg/25')}
                       >
                         {r}
-                        {r === se.targetRir && <span className="ml-0.5 text-[9px] font-medium opacity-60">Ziel</span>}
+                        {r === se.targetRir && <span className="ml-0.5 text-[calc(11px*var(--dt))] font-medium opacity-80">Ziel</span>}
                       </button>
                     ))}
-                    <button onClick={setMv} aria-pressed={fail} aria-label="Muskelversagen" className={cn('h-9 flex-1 rounded-xl text-[13px] font-semibold', fail ? 'bg-rec-red/25 text-rec-red ring-1 ring-rec-red/50' : 'bg-fg/[0.07] text-fg/70')}>
+                    <button onClick={setMv} aria-pressed={fail} aria-label="Muskelversagen" className={cn('h-9 flex-1 rounded-xl text-[calc(13px*var(--dt))] font-semibold', fail ? 'bg-rec-red/25 text-rec-red ring-1 ring-rec-red/50' : 'bg-fg/[0.07] text-fg/70')}>
                       MV
                     </button>
                     {!rirAll && (
-                      <button onClick={() => setRirAll(true)} aria-label="Alle RIR-Werte zeigen" className="h-9 w-9 rounded-xl bg-fg/[0.07] text-[14px] font-semibold text-fg/60">
+                      <button onClick={() => setRirAll(true)} aria-label="Alle RIR-Werte zeigen" className="h-9 w-9 rounded-xl bg-fg/[0.07] text-[calc(14px*var(--dt))] font-semibold text-fg/60">
                         …
                       </button>
                     )}
@@ -459,11 +459,11 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
               );
             })()}
             <LiveAdjustBanner sessionId={session.id} se={se} ex={ex} dark onApplied={(nw) => setW(nw)} />
-            {noWeight && <p className="text-center text-[13px] font-medium text-rec-red">Bitte zuerst ein Gewicht einstellen (mit + oder −).</p>}
-            <button onClick={completeSet} className="flex h-14 items-center justify-center gap-2 rounded-full bg-fg text-[16px] font-semibold text-bg active:scale-[0.98]">
+            {noWeight && <p className="text-center text-[calc(13px*var(--dt))] font-medium text-rec-red">Bitte zuerst ein Gewicht einstellen (mit + oder −).</p>}
+            <button onClick={completeSet} className="flex h-14 items-center justify-center gap-2 rounded-full bg-fg text-[calc(16px*var(--dt))] font-semibold text-bg active:scale-[0.98]">
               <Check size={18} /> Satz {setIndex + 1} erledigt
             </button>
-            <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] font-medium text-fg/60">
+            <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-[calc(13px*var(--dt))] font-medium text-fg/60">
               <button onClick={() => s.addSet(session.id, se.uid)}>+ Satz</button>
               {se.sets.length > 1 && (
                 <button
@@ -489,17 +489,17 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            <div className="rounded-[24px] bg-rec-green/10 p-4 text-[14px] text-rec-green">
+            <div className="rounded-[24px] bg-rec-green/10 p-4 text-[calc(14px*var(--dt))] text-rec-green">
               Übung abgeschlossen.{idx < list.length - 1 ? ' Weiter zur nächsten Übung.' : ' Letzte Übung – beende das Training in der Übersicht.'}
             </div>
-            <button onClick={() => s.addSet(session.id, se.uid)} className="h-12 rounded-full bg-fg/[0.08] text-[14px] font-semibold text-fg active:scale-[0.99]" data-testid="focus-add-set">
+            <button onClick={() => s.addSet(session.id, se.uid)} className="h-12 rounded-full bg-fg/[0.08] text-[calc(14px*var(--dt))] font-semibold text-fg active:scale-[0.99]" data-testid="focus-add-set">
               + Noch ein Satz – es geht noch
             </button>
             {(() => {
               const v = exerciseVerdict(ex, se, session, s.sessions, { settings: s.settings, checkIns: s.checkIns });
               return v ? (
-                <div className="rounded-[24px] bg-fg/[0.06] p-4 text-[13.5px]">
-                  <div className="text-[15px] font-semibold">{v.title}</div>
+                <div className="rounded-[24px] bg-fg/[0.06] p-4 text-[calc(13.5px*var(--dt))]">
+                  <div className="text-[calc(15px*var(--dt))] font-semibold">{v.title}</div>
                   <ul className="mt-1.5 flex flex-col gap-1 text-fg/75">
                     {v.points.map((pt) => (
                       <li key={pt}>· {pt}</li>
@@ -531,20 +531,20 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
                 aria-label="Satz starten"
               >
                 <Play size={44} fill="currentColor" />
-                <span className="text-[18px] font-bold">{restEndedAt ? 'Los!' : 'Satz starten'}</span>
-                <span className="text-[12.5px] font-semibold opacity-70">
+                <span className="text-[calc(18px*var(--dt))] font-bold">{restEndedAt ? 'Los!' : 'Satz starten'}</span>
+                <span className="text-[calc(12.5px*var(--dt))] font-semibold opacity-70">
                   {ex.name.length > 18 ? `Satz ${setIndex + 1}/${se.sets.length}` : `${ex.name.split(' ')[0]} · ${setIndex + 1}/${se.sets.length}`}
                 </span>
               </button>
             </div>
             {restEndedAt ? (
-              <div className="tnum rounded-full bg-fg/10 px-3.5 py-1.5 text-[14px] font-semibold text-fg/85">
+              <div className="tnum rounded-full bg-fg/10 px-3.5 py-1.5 text-[calc(14px*var(--dt))] font-semibold text-fg/85">
                 Pause vorbei · +{Math.floor(over / 60)}:{String(Math.floor(over % 60)).padStart(2, '0')}
               </div>
             ) : (
-              <div className="max-w-[260px] text-center text-[13px] text-fg/60">{ex.name}</div>
+              <div className="max-w-[260px] text-center text-[calc(13px*var(--dt))] text-fg/60">{ex.name}</div>
             )}
-            <span className="text-[12px] text-fg/40">Daneben tippen zum Ausblenden</span>
+            <span className="text-[calc(12px*var(--dt))] text-fg/60">Daneben tippen zum Ausblenden</span>
           </div>
         )}
 
@@ -575,9 +575,9 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
               <SwipeDown onClose={() => close()} className="w-full max-w-lg">
               <div className="w-full animate-sheet-up rounded-[28px] bg-surface p-5 ring-1 ring-line/10">
                 <div className="mx-auto -mt-2 mb-2 h-[5px] w-9 rounded-full bg-line/25" aria-hidden />
-                <div className="text-[12px] font-semibold uppercase tracking-[0.12em] text-rec-green">Übung geschafft</div>
-                <div className="mt-1 text-[20px] font-semibold leading-tight">{fex.name}</div>
-                <div className="tnum mt-1 text-[13px] text-fg/55">
+                <div className="text-[calc(12px*var(--dt))] font-semibold uppercase tracking-[0.12em] text-rec-green">Übung geschafft</div>
+                <div className="mt-1 text-[calc(20px*var(--dt))] font-semibold leading-tight">{fex.name}</div>
+                <div className="tnum mt-1 text-[calc(13px*var(--dt))] text-fg/65">
                   {doneS.map((x, k) => {
                     const r = x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0;
                     return (
@@ -591,8 +591,8 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
                 </div>
                 {v && (
                   <>
-                    <div className={cn('mt-4 text-[18px] font-bold', toneCls[v.tone])}>{v.title}</div>
-                    <ul className="mt-2 flex flex-col gap-1.5 text-[13.5px] text-fg/80">
+                    <div className={cn('mt-4 text-[calc(18px*var(--dt))] font-bold', toneCls[v.tone])}>{v.title}</div>
+                    <ul className="mt-2 flex flex-col gap-1.5 text-[calc(13.5px*var(--dt))] text-fg/80">
                       {v.points.map((pt) => (
                         <li key={pt} className="flex gap-2">
                           <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-fg/40" />
@@ -600,7 +600,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
                         </li>
                       ))}
                     </ul>
-                    <div className="mt-3 rounded-2xl bg-fg/[0.06] px-3.5 py-3 text-[14px] font-semibold">{v.next}</div>
+                    <div className="mt-3 rounded-2xl bg-fg/[0.06] px-3.5 py-3 text-[calc(14px*var(--dt))] font-semibold">{v.next}</div>
                   </>
                 )}
                 <button
@@ -611,18 +611,18 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
                     const pos = list.findIndex((x) => x.uid === fse.uid);
                     if (pos >= 0) setIdx(pos);
                   }}
-                  className="mt-4 h-11 w-full rounded-full bg-fg/[0.08] text-[14px] font-semibold text-fg active:scale-[0.99]"
+                  className="mt-4 h-11 w-full rounded-full bg-fg/[0.08] text-[calc(14px*var(--dt))] font-semibold text-fg active:scale-[0.99]"
                 >
                   + Noch ein Satz – es geht noch
                 </button>
-                <button onClick={() => close()} className="mt-2 h-12 w-full rounded-full bg-fg text-[15px] font-semibold text-bg active:scale-[0.99]">
+                <button onClick={() => close()} className="mt-2 h-12 w-full rounded-full bg-fg text-[calc(15px*var(--dt))] font-semibold text-bg active:scale-[0.99]">
                   {(() => {
                     const nxt = nextExerciseAfter(session, fse.uid);
                     const nex = nxt && s.exercises.find((x) => x.id === nxt.exerciseId);
                     return nex ? `Weiter: ${nex.name}` : 'Fertig';
                   })()}
                 </button>
-                <div className="mt-3 flex items-center justify-center gap-2 text-[12px] text-fg/45">
+                <div className="mt-3 flex items-center justify-center gap-2 text-[calc(12px*var(--dt))] text-fg/60">
                   Gefühlt anders?
                   {(['easy', 'hard'] as const).map((fv) => (
                     <button key={fv} onClick={() => close(fv)} className={cn('rounded-full px-2.5 py-1 font-medium', fse.feedback === fv ? 'bg-fg text-bg' : 'bg-fg/10 text-fg/70')}>
@@ -675,7 +675,7 @@ function Stepper({
   };
   return (
     <div className={cn('rounded-2xl bg-fg/[0.05] p-2 transition-shadow', scrub.active && 'ring-2 ring-[rgb(var(--accent))] shadow-[0_0_18px_rgb(var(--accent)/0.35)]')}>
-      <div className="truncate px-1 text-[11px] font-semibold uppercase tracking-wider text-fg/45">
+      <div className="truncate px-1 text-[calc(11px*var(--dt))] font-semibold uppercase tracking-wider text-fg/60">
         {label}
         {hint && <span className="ml-1 normal-case tracking-normal text-fg/60">{hint}</span>}
       </div>
@@ -694,7 +694,7 @@ function Stepper({
               aria-label={`${label} eingeben`}
               placeholder="kg"
               size={5}
-              className="tnum w-full min-w-0 rounded-lg bg-fg/10 px-1 py-1.5 text-center text-[17px] font-semibold text-fg placeholder:text-fg/40 focus:outline-none focus:ring-2 focus:ring-[rgb(var(--hl))]"
+              className="tnum w-full min-w-0 rounded-lg bg-fg/10 px-1 py-1.5 text-center text-[calc(17px*var(--dt))] font-semibold text-fg placeholder:text-fg/60 focus:outline-none focus:ring-2 focus:ring-[rgb(var(--hl))]"
               value={draft}
               onFocus={(e) => e.target.select()}
               onChange={(e) => setDraft(e.target.value.replace(/[^0-9.,]/g, ''))}
@@ -709,13 +709,13 @@ function Stepper({
           <button
             type="button"
             onClick={() => setDraft(edit.value == null ? '' : String(edit.value).replace('.', ','))}
-            className="tnum min-w-0 flex-1 whitespace-nowrap rounded-lg py-1 text-[17px] font-semibold underline decoration-white/25 decoration-dotted underline-offset-4"
+            className="tnum min-w-0 flex-1 whitespace-nowrap rounded-lg py-1 text-[calc(17px*var(--dt))] font-semibold underline decoration-white/25 decoration-dotted underline-offset-4"
             aria-label={`${label}: ${value} – antippen zum Eintippen`}
           >
             {value}
           </button>
         ) : (
-          <span className="tnum whitespace-nowrap text-[17px] font-semibold">{value}</span>
+          <span className="tnum whitespace-nowrap text-[calc(17px*var(--dt))] font-semibold">{value}</span>
         )}
         <RepeatButton onStep={onPlus} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-fg/10 active:scale-95" label={`${label} erhöhen`}>
           <Plus size={16} />
@@ -735,7 +735,7 @@ function Stepper({
                 edit.onSet(c);
                 setDraft(null);
               }}
-              className={cn('tnum h-9 shrink-0 animate-fade-up rounded-full px-3 text-[13.5px] font-semibold', c === edit.value ? 'bg-fg text-bg' : 'bg-fg/10 text-fg')}
+              className={cn('tnum h-9 shrink-0 animate-fade-up rounded-full px-3 text-[calc(13.5px*var(--dt))] font-semibold', c === edit.value ? 'bg-fg text-bg' : 'bg-fg/10 text-fg')}
             >
               {fmtNum(c)}
             </button>

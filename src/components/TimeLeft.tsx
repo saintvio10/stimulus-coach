@@ -27,7 +27,7 @@ export function TimeLeftButton({ session, onAdded }: { session: Session; onAdded
   if (!openSets && !onAdded) return null;
   return (
     <>
-      <button onClick={() => setOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line/10 px-3 text-[12.5px] font-medium text-muted hover:text-fg">
+      <button onClick={() => setOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line/10 px-3 text-[calc(12.5px*var(--dt))] font-medium text-muted hover:text-fg">
         <Hourglass size={13} /> Zeit anpassen: weniger oder mehr
       </button>
       <Sheet
@@ -61,7 +61,7 @@ export function TimeLeftButton({ session, onAdded }: { session: Session; onAdded
                 ['more', 'Mehr Zeit'],
               ] as const
             ).map(([m, l]) => (
-              <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={cn('h-9 rounded-full text-[13px] font-medium', mode === m ? 'bg-fg text-bg' : 'text-muted')}>
+              <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={cn('h-9 rounded-full text-[calc(13px*var(--dt))] font-medium', mode === m ? 'bg-fg text-bg' : 'text-muted')}>
                 {l}
               </button>
             ))}
@@ -77,7 +77,7 @@ export function TimeLeftButton({ session, onAdded }: { session: Session; onAdded
             />
           ) : (
           <>
-          {!openSets && <p className="text-[13px] text-muted">Alle Sätze sind erledigt – mit „Mehr Zeit“ kannst du passende Übungen ergänzen.</p>}
+          {!openSets && <p className="text-[calc(13px*var(--dt))] text-muted">Alle Sätze sind erledigt – mit „Mehr Zeit“ kannst du passende Übungen ergänzen.</p>}
           {openSets > 0 && (
             <div className="flex flex-wrap items-center gap-1.5" data-testid="time-options">
               {(allTimes || !smart.length ? [10, 15, 20, 30, 45, 60] : smart).map((m) => (
@@ -86,21 +86,21 @@ export function TimeLeftButton({ session, onAdded }: { session: Session; onAdded
                 </Chip>
               ))}
               {!allTimes && smart.length > 0 && (
-                <button onClick={() => setAllTimes(true)} className="h-9 px-2 text-[12.5px] font-medium text-muted">
+                <button onClick={() => setAllTimes(true)} className="h-9 px-2 text-[calc(12.5px*var(--dt))] font-medium text-muted">
                   andere …
                 </button>
               )}
-              {restMin > 0 && <span className="w-full text-[11.5px] text-muted">Geplant sind noch ~{fmtMin(restMin)}.</span>}
+              {restMin > 0 && <span className="w-full text-[calc(11.5px*var(--dt))] text-muted">Geplant sind noch ~{fmtMin(restMin)}.</span>}
             </div>
           )}
           {trim && (
             <>
-              <p className="text-[13px] text-muted">
+              <p className="text-[calc(13px*var(--dt))] text-muted">
                 Vorschau für {fmtMin(min)}: ~{fmtMin(trim.estMin)} mit Pausen, Gerätewechseln und – bei einseitigen Übungen – beiden Seiten. Zuerst bleibt je eine Übung für Grundbewegungen, die sonst diese Woche ganz
                 ausfallen würden (letzte 7 Tage + nächster sicherer Termin); danach zählt, was nach deinen Prioritäten, dem offenen Wochenvolumen und dem heute schon Erledigten am meisten bringt.
               </p>
               {trim.warnings.length > 0 && (
-                <div className="flex flex-col gap-1.5 rounded-xl bg-rec-orange/10 px-3 py-2.5 text-[12.5px]">
+                <div className="flex flex-col gap-1.5 rounded-xl bg-rec-orange/10 px-3 py-2.5 text-[calc(12.5px*var(--dt))]">
                   <div className="font-medium">Versorgungslücke</div>
                   {trim.warnings.map((w) => (
                     <div key={w} className="text-muted">
@@ -111,18 +111,18 @@ export function TimeLeftButton({ session, onAdded }: { session: Session; onAdded
               )}
               <ul className="flex flex-col gap-1.5">
                 {trim.items.map((i) => (
-                  <li key={i.uid} className={cn('rounded-xl px-3 py-2.5 text-[13px]', i.keep === i.open ? 'bg-raised' : i.keep === 0 ? 'bg-rec-orange/10' : 'bg-accent/10')}>
+                  <li key={i.uid} className={cn('rounded-xl px-3 py-2.5 text-[calc(13px*var(--dt))]', i.keep === i.open ? 'bg-raised' : i.keep === 0 ? 'bg-rec-orange/10' : 'bg-accent/10')}>
                     <div className="flex items-center justify-between gap-2">
                       <span className="min-w-0 truncate font-medium">{i.name}</span>
-                      <span className="tnum shrink-0 text-[12.5px]">
+                      <span className="tnum shrink-0 text-[calc(12.5px*var(--dt))]">
                         {i.keep === i.open ? `${i.open} ${i.open === 1 ? 'Satz' : 'Sätze'}` : i.keep === 0 ? `entfällt (${i.open})` : `${i.open} → ${i.keep} Sätze`}
                       </span>
                     </div>
-                    {i.note && <div className="mt-0.5 text-[12px] text-muted">{i.note}</div>}
+                    {i.note && <div className="mt-0.5 text-[calc(12px*var(--dt))] text-muted">{i.note}</div>}
                   </li>
                 ))}
               </ul>
-              <p className="text-[11.5px] text-muted">Wegfallende Sätze werden als „ausgelassen“ dokumentiert (Rückgängig an der Übung möglich). Die nächsten Trainings werden anhand der tatsächlich erledigten Belastung neu berechnet; komplett entfallene Übungen werden bevorzugt nachgeholt.</p>
+              <p className="text-[calc(11.5px*var(--dt))] text-muted">Wegfallende Sätze werden als „ausgelassen“ dokumentiert (Rückgängig an der Übung möglich). Die nächsten Trainings werden anhand der tatsächlich erledigten Belastung neu berechnet; komplett entfallene Übungen werden bevorzugt nachgeholt.</p>
             </>
           )}
           </>

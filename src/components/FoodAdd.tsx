@@ -57,9 +57,9 @@ export function PortionPicker({ food, day, source, onDone, meal }: { food: NewFo
         </button>
         <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void onImg(e.target.files?.[0])} />
         <div className="min-w-0 flex-1">
-        <div className="text-[16px] font-semibold leading-tight">{food.name}</div>
-        {food.brand && <div className="text-[12.5px] text-muted">{food.brand}</div>}
-        <div className="tnum mt-1.5 text-[12px] text-muted">
+        <div className="text-[calc(16px*var(--dt))] font-semibold leading-tight">{food.name}</div>
+        {food.brand && <div className="text-[calc(12.5px*var(--dt))] text-muted">{food.brand}</div>}
+        <div className="tnum mt-1.5 text-[calc(12px*var(--dt))] text-muted">
           je 100 g: {food.kcal100} kcal · {fmtNum(food.protein100)} g Eiweiß
           {food.carbs100 != null && ` · ${fmtNum(food.carbs100)} g KH`}
           {food.fat100 != null && ` · ${fmtNum(food.fat100)} g Fett`}
@@ -67,7 +67,7 @@ export function PortionPicker({ food, day, source, onDone, meal }: { food: NewFo
         </div>
       </div>
       <div>
-        <div className="mb-1.5 text-[12px] font-medium text-muted">Wie viel?</div>
+        <div className="mb-1.5 text-[calc(12px*var(--dt))] font-medium text-muted">Wie viel?</div>
         <div className="flex flex-wrap gap-1.5">
           {chips.map((c) => (
             <button
@@ -76,7 +76,7 @@ export function PortionPicker({ food, day, source, onDone, meal }: { food: NewFo
                 setGrams(c);
                 setCustom('');
               }}
-              className={cn('h-9 rounded-full px-3.5 text-[13px] font-medium', grams === c && !custom ? 'bg-fg text-bg' : 'bg-raised text-muted')}
+              className={cn('h-9 rounded-full px-3.5 text-[calc(13px*var(--dt))] font-medium', grams === c && !custom ? 'bg-fg text-bg' : 'bg-raised text-muted')}
             >
               {c === food.servingG ? `1 Portion (${fmtG(c)})` : fmtG(c)}
             </button>
@@ -87,15 +87,15 @@ export function PortionPicker({ food, day, source, onDone, meal }: { food: NewFo
             aria-label="Menge in Gramm"
             value={custom}
             onChange={(e) => setCustom(e.target.value.replace(/[^0-9.,]/g, ''))}
-            className="h-9 w-20 rounded-full border border-line/10 bg-raised px-2 text-center text-[13px]"
+            className="h-9 w-20 rounded-full border border-line/10 bg-raised px-2 text-center text-[calc(13px*var(--dt))]"
           />
         </div>
       </div>
       <div className="sheet-cta flex flex-col gap-2">
       <div className="tnum flex items-baseline justify-between rounded-2xl bg-accent/10 px-3.5 py-3">
-        <span className="text-[13px] text-muted">{fmtG(g)}</span>
-        <span className="text-[17px] font-semibold">
-          {p.kcal} kcal <span className="text-[13px] font-normal text-muted">· {fmtNum(p.protein)} g Eiweiß</span>
+        <span className="text-[calc(13px*var(--dt))] text-muted">{fmtG(g)}</span>
+        <span className="text-[calc(17px*var(--dt))] font-semibold">
+          {p.kcal} kcal <span className="text-[calc(13px*var(--dt))] font-normal text-muted">· {fmtNum(p.protein)} g Eiweiß</span>
         </span>
       </div>
       <Button
@@ -121,8 +121,8 @@ function ManualFood({ barcode, onPick }: { barcode?: string; onPick: (f: NewFood
   const n = (v: string) => Number(v.replace(',', '.'));
   return (
     <div className="flex flex-col gap-2 rounded-2xl bg-raised p-3.5" data-testid="manual-food">
-      <div className="text-[13px] font-semibold">Selbst anlegen{barcode ? ` (Barcode ${barcode})` : ''}</div>
-      <p className="text-[11.5px] text-muted">Werte von der Verpackung je 100 g – danach erkennt die App den Barcode beim nächsten Mal.</p>
+      <div className="text-[calc(13px*var(--dt))] font-semibold">Selbst anlegen{barcode ? ` (Barcode ${barcode})` : ''}</div>
+      <p className="text-[calc(11.5px*var(--dt))] text-muted">Werte von der Verpackung je 100 g – danach erkennt die App den Barcode beim nächsten Mal.</p>
       <Input id="mf-name" placeholder="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
       <div className="grid grid-cols-3 gap-2">
         <Field label="kcal/100 g">
@@ -252,20 +252,20 @@ export function BarcodeSheet({ open, onClose, day, meal }: { open: boolean; onCl
             <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-black">
               <video ref={video} className="h-full w-full object-cover" playsInline muted />
               <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-xl border-2 border-white/70" />
-              {camErr && <div className="absolute inset-0 grid place-items-center p-4 text-center text-[13px] text-white/85">{camErr}</div>}
+              {camErr && <div className="absolute inset-0 grid place-items-center p-4 text-center text-[calc(13px*var(--dt))] text-white/85">{camErr}</div>}
             </div>
-            <p className="text-[12px] text-muted">Barcode in den Rahmen halten. Werte kommen aus Open Food Facts (frei) und werden in „Meine Lebensmittel“ gespeichert.</p>
+            <p className="text-[calc(12px*var(--dt))] text-muted">Barcode in den Rahmen halten. Werte kommen aus Open Food Facts (frei) und werden in „Meine Lebensmittel“ gespeichert.</p>
           </>
         )}
         {state === 'loading' && (
-          <div className="flex items-center gap-2 rounded-2xl bg-raised p-4 text-[13px]">
+          <div className="flex items-center gap-2 rounded-2xl bg-raised p-4 text-[calc(13px*var(--dt))]">
             <Loader2 size={16} className="animate-spin" /> Suche {code} …
           </div>
         )}
         {state === 'found' && found && <PortionPicker food={found} day={day} source="barcode" onDone={close} meal={meal} />}
         {(state === 'unknown' || state === 'error') && (
           <>
-            <p className="rounded-xl bg-rec-yellow/10 px-3 py-2 text-[13px]">
+            <p className="rounded-xl bg-rec-yellow/10 px-3 py-2 text-[calc(13px*var(--dt))]">
               {state === 'unknown' ? `Barcode ${code} ist in Open Food Facts nicht bekannt.` : 'Keine Verbindung zu Open Food Facts.'}
             </p>
             <ManualFood
@@ -292,7 +292,7 @@ export function BarcodeSheet({ open, onClose, day, meal }: { open: boolean; onCl
           </form>
         )}
         {state !== 'scan' && (
-          <button onClick={reset} className="text-[13px] font-medium text-muted">
+          <button onClick={reset} className="text-[calc(13px*var(--dt))] font-medium text-muted">
             Neu scannen
           </button>
         )}
@@ -332,11 +332,11 @@ export function FoodSearchSheet({ open, onClose, day, meal }: { open: boolean; o
     <li key={key} className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2">
       <FoodThumb src={f.image} size={36} />
       <button className="min-w-0 flex-1 text-left" onClick={() => setPick({ food: f, source })}>
-        <span className="block truncate text-[13.5px] font-medium">
+        <span className="block truncate text-[calc(13.5px*var(--dt))] font-medium">
           {f.name}
           {f.brand ? <span className="text-muted"> · {f.brand}</span> : null}
         </span>
-        <span className="tnum block text-[11.5px] text-muted">
+        <span className="tnum block text-[calc(11.5px*var(--dt))] text-muted">
           {f.kcal100} kcal · {fmtNum(f.protein100)} g Eiweiß je 100 g{f.servingG ? ` · Portion ${fmtG(f.servingG)}` : ''}
         </span>
       </button>
@@ -382,17 +382,17 @@ export function FoodSearchSheet({ open, onClose, day, meal }: { open: boolean; o
             <div data-testid="off-results">
               <div className="label mb-1.5 flex items-center gap-1.5">Open Food Facts (Markenprodukte)</div>
               {!res || stale ? (
-                <p className="text-[12.5px] text-muted">{busy ? 'Suche läuft …' : 'Enter oder Lupe tippen, um online nach Markenprodukten zu suchen.'}</p>
+                <p className="text-[calc(12.5px*var(--dt))] text-muted">{busy ? 'Suche läuft …' : 'Enter oder Lupe tippen, um online nach Markenprodukten zu suchen.'}</p>
               ) : res.status === 'ok' ? (
                 <>
                   <ul className="flex flex-col gap-1">{res.items.map((f, i) => row(f, (f.barcode ?? '') + i, 'barcode'))}</ul>
-                  <p className="mt-1 text-[11px] text-muted">
+                  <p className="mt-1 text-[calc(11px*var(--dt))] text-muted">
                     {res.items.length} von {res.total} Treffern{res.withoutKcal ? ` · ${res.withoutKcal} ohne Kalorienangabe ausgeblendet` : ''}
                     {res.cached ? ' · aus dem Zwischenspeicher' : ''}
                   </p>
                 </>
               ) : (
-                <p className="rounded-xl bg-raised px-3 py-2 text-[12.5px]" data-testid="off-status" data-status={res.status}>
+                <p className="rounded-xl bg-raised px-3 py-2 text-[calc(12.5px*var(--dt))]" data-testid="off-status" data-status={res.status}>
                   {res.status === 'empty'
                     ? res.withoutKcal
                       ? `${res.withoutKcal} Produkte gefunden, aber keins mit Kalorienangabe – Barcode scannen oder von Hand eintragen.`
@@ -408,7 +408,7 @@ export function FoodSearchSheet({ open, onClose, day, meal }: { open: boolean; o
               )}
             </div>
           )}
-          {q.trim().length < 2 && <p className="text-[12.5px] text-muted">Eigene und Grundnahrungsmittel erscheinen beim Tippen. Markenprodukte: Begriff eingeben und Enter drücken – oder Barcode scannen.</p>}
+          {q.trim().length < 2 && <p className="text-[calc(12.5px*var(--dt))] text-muted">Eigene und Grundnahrungsmittel erscheinen beim Tippen. Markenprodukte: Begriff eingeben und Enter drücken – oder Barcode scannen.</p>}
         </div>
       )}
     </Sheet>
@@ -426,12 +426,12 @@ export function AiKeySetup({ onSaved }: { onSaved?: () => void }) {
   return (
     <div className="flex flex-col gap-2" data-testid="ai-key">
       {has && cur ? (
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-raised px-3 py-2.5 text-[13px]">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-raised px-3 py-2.5 text-[calc(13px*var(--dt))]">
           <span className="flex items-center gap-2">
             <KeyRound size={15} className="text-rec-green" /> Schlüssel hinterlegt (…{cur.slice(-4)})
           </span>
           <button
-            className="text-[12.5px] font-medium text-muted hover:text-fg"
+            className="text-[calc(12.5px*var(--dt))] font-medium text-muted hover:text-fg"
             onClick={() => {
               setAiKey(null);
               setHas(false);
@@ -460,7 +460,7 @@ export function AiKeySetup({ onSaved }: { onSaved?: () => void }) {
               Speichern
             </Button>
           </form>
-          <p className="text-[11.5px] leading-snug text-muted">
+          <p className="text-[calc(11.5px*var(--dt))] leading-snug text-muted">
             Schlüssel unter console.anthropic.com → „API Keys“ anlegen. Er bleibt nur auf diesem Gerät: nicht im Backup, nicht im Sync. Jede Foto-Auswertung kostet einen kleinen Betrag auf deinem
             Anthropic-Konto.
           </p>
@@ -591,7 +591,7 @@ export function PhotoSheet({ open, onClose, day, meal, mode = 'photo', initialTe
       <div className="flex flex-col gap-3" data-testid="photo-sheet">
         {!hasKey ? (
           <>
-            <p className="text-[13px]">Für die {isText ? 'Schätzung aus der Beschreibung' : 'Foto-Erkennung'} brauchst du einmalig einen eigenen Anthropic-API-Schlüssel.</p>
+            <p className="text-[calc(13px*var(--dt))]">Für die {isText ? 'Schätzung aus der Beschreibung' : 'Foto-Erkennung'} brauchst du einmalig einen eigenen Anthropic-API-Schlüssel.</p>
             <AiKeySetup onSaved={() => setHasKey(true)} />
           </>
         ) : (
@@ -623,7 +623,7 @@ export function PhotoSheet({ open, onClose, day, meal, mode = 'photo', initialTe
                     }
                   }}
                   placeholder="z. B. Schokocroissant · 2 Scheiben Vollkornbrot mit Butter und Gouda · großer Döner"
-                  className="w-full resize-none rounded-2xl border border-line/10 bg-raised px-3.5 py-3 text-[15px] outline-none focus:ring-2 focus:ring-accent/50"
+                  className="w-full resize-none rounded-2xl border border-line/10 bg-raised px-3.5 py-3 text-[calc(15px*var(--dt))] outline-none focus:ring-2 focus:ring-accent/50"
                   data-testid="food-desc"
                 />
                 {!rows && (
@@ -668,10 +668,10 @@ export function PhotoSheet({ open, onClose, day, meal, mode = 'photo', initialTe
                 </div>
               </div>
             )}
-            {err && <p className="rounded-xl bg-rec-red/10 px-3 py-2 text-[13px] text-rec-red">{err}</p>}
+            {err && <p className="rounded-xl bg-rec-red/10 px-3 py-2 text-[calc(13px*var(--dt))] text-rec-red">{err}</p>}
             {rows && (
               <>
-                {rows.length === 0 && <p className="text-[13px] text-muted">{note || 'Kein Essen erkannt.'}</p>}
+                {rows.length === 0 && <p className="text-[calc(13px*var(--dt))] text-muted">{note || 'Kein Essen erkannt.'}</p>}
                 <ul className="flex flex-col gap-1.5" data-testid="photo-items">
                   {rows.map((r, i) => {
                     const v = scaled(r);
@@ -683,9 +683,9 @@ export function PhotoSheet({ open, onClose, day, meal, mode = 'photo', initialTe
                             aria-label="Name"
                             value={r.name}
                             onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))}
-                            className="w-full bg-transparent text-[13.5px] font-medium outline-none"
+                            className="w-full bg-transparent text-[calc(13.5px*var(--dt))] font-medium outline-none"
                           />
-                          <div className="tnum text-[11.5px] text-muted">
+                          <div className="tnum text-[calc(11.5px*var(--dt))] text-muted">
                             {v.kcal} kcal · {fmtNum(v.protein)} g Eiweiß{r.confidence !== 'hoch' ? ` · Sicherheit ${r.confidence}` : ''}
                           </div>
                         </div>
@@ -694,39 +694,39 @@ export function PhotoSheet({ open, onClose, day, meal, mode = 'photo', initialTe
                           inputMode="numeric"
                           value={r.g}
                           onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, g: Number(e.target.value.replace(/\D/g, '')) || 0 } : x)))}
-                          className="tnum h-8 w-16 rounded-lg border border-line/10 bg-bg text-center text-[13px]"
+                          className="tnum h-8 w-16 rounded-lg border border-line/10 bg-bg text-center text-[calc(13px*var(--dt))]"
                         />
-                        <span className="text-[12px] text-muted">g</span>
+                        <span className="text-[calc(12px*var(--dt))] text-muted">g</span>
                       </li>
                     );
                   })}
                 </ul>
-                {note && rows.length > 0 && <p className="text-[11.5px] text-muted">{note}</p>}
+                {note && rows.length > 0 && <p className="text-[calc(11.5px*var(--dt))] text-muted">{note}</p>}
                 {rows.filter((r) => r.on).length >= 2 && (
                   <div className="rounded-2xl bg-raised p-3" data-testid="dish-box">
-                    <label className="flex items-center gap-2 text-[13px] font-medium">
+                    <label className="flex items-center gap-2 text-[calc(13px*var(--dt))] font-medium">
                       <input type="checkbox" checked={asDish} onChange={(e) => setAsDish(e.target.checked)} />
                       Als ein Gericht speichern
                     </label>
                     {asDish ? (
                       <>
                         <Input id="dish-name" className="mt-2" aria-label="Name des Gerichts" value={dish} onChange={(e) => setDish(e.target.value)} placeholder="Name des Gerichts" />
-                        <p className="mt-1 text-[11px] text-muted">Ein Eintrag mit der Summe – erscheint so unter „Häufig gegessen“. Die Bestandteile bleiben im Rezept erhalten.</p>
+                        <p className="mt-1 text-[calc(11px*var(--dt))] text-muted">Ein Eintrag mit der Summe – erscheint so unter „Häufig gegessen“. Die Bestandteile bleiben im Rezept erhalten.</p>
                       </>
                     ) : (
-                      <p className="mt-1 text-[11px] text-muted">Jeder Bestandteil wird einzeln eingetragen.</p>
+                      <p className="mt-1 text-[calc(11px*var(--dt))] text-muted">Jeder Bestandteil wird einzeln eingetragen.</p>
                     )}
                   </div>
                 )}
                 {rows.length > 0 && (
                   <>
                     <div className="tnum flex items-baseline justify-between rounded-2xl bg-accent/10 px-3.5 py-3">
-                      <span className="text-[13px] text-muted">Summe</span>
-                      <span className="text-[17px] font-semibold">
-                        {Math.round(total.kcal)} kcal <span className="text-[13px] font-normal text-muted">· {fmtNum(total.protein)} g Eiweiß</span>
+                      <span className="text-[calc(13px*var(--dt))] text-muted">Summe</span>
+                      <span className="text-[calc(17px*var(--dt))] font-semibold">
+                        {Math.round(total.kcal)} kcal <span className="text-[calc(13px*var(--dt))] font-normal text-muted">· {fmtNum(total.protein)} g Eiweiß</span>
                       </span>
                     </div>
-                    <p className="text-[11.5px] text-muted">
+                    <p className="text-[calc(11.5px*var(--dt))] text-muted">
                       {isText
                         ? 'Schätzung aus typischen Portionen – wenn du die Menge genauer weißt, Gramm anpassen.'
                         : 'Schätzung – Mengen und Namen kannst du anpassen. Fotos liegen oft 20–30 % daneben, vor allem bei Öl und Soßen.'}
@@ -739,7 +739,7 @@ export function PhotoSheet({ open, onClose, day, meal, mode = 'photo', initialTe
                   </>
                 )}
                 {cost != null && (
-                  <p className="tnum text-center text-[11.5px] text-muted" data-testid="photo-cost">
+                  <p className="tnum text-center text-[calc(11.5px*var(--dt))] text-muted" data-testid="photo-cost">
                     Kosten dieser Schätzung: ca. {fmtUsd(cost)}
                   </p>
                 )}
@@ -748,7 +748,7 @@ export function PhotoSheet({ open, onClose, day, meal, mode = 'photo', initialTe
                     reset();
                     if (isText) setTimeout(() => document.getElementById('food-desc')?.focus(), 50);
                   }}
-                  className="text-[13px] font-medium text-muted"
+                  className="text-[calc(13px*var(--dt))] font-medium text-muted"
                 >
                   {isText ? 'Neu beschreiben' : 'Neues Foto'}
                 </button>
@@ -803,8 +803,8 @@ export function AiCostCard() {
   return (
     <Card data-testid="ai-cost">
       <div className="mb-3 flex items-baseline justify-between gap-2">
-        <h3 className="text-[15px] font-semibold tracking-tight">KI-Kosten</h3>
-        <span className="text-[11px] text-muted">{u.total.n ? `Ø ${fmtUsd(u.avg)} pro Foto` : 'noch keine Fotos'}</span>
+        <h3 className="text-[calc(15px*var(--dt))] font-semibold tracking-tight">KI-Kosten</h3>
+        <span className="text-[calc(11px*var(--dt))] text-muted">{u.total.n ? `Ø ${fmtUsd(u.avg)} pro Foto` : 'noch keine Fotos'}</span>
       </div>
       <div className="grid grid-cols-3 gap-3">
         {[
@@ -816,8 +816,8 @@ export function AiCostCard() {
           return (
             <div key={l as string}>
               <div className="label">{l as string}</div>
-              <div className="tnum mt-1 text-[18px] font-semibold">{fmtUsd(x.usd)}</div>
-              <div className="text-[11px] text-muted">{photos(x.n)}</div>
+              <div className="tnum mt-1 text-[calc(18px*var(--dt))] font-semibold">{fmtUsd(x.usd)}</div>
+              <div className="text-[calc(11px*var(--dt))] text-muted">{photos(x.n)}</div>
             </div>
           );
         })}
@@ -834,7 +834,7 @@ export function AiCostCard() {
           ))}
         </div>
       )}
-      <p className="mt-3 text-[11px] leading-relaxed text-muted">
+      <p className="mt-3 text-[calc(11px*var(--dt))] leading-relaxed text-muted">
         Berechnet aus den Token-Zahlen jeder Antwort und den Listenpreisen (US-Dollar), nur Fotos von diesem Gerät. Verbindlich ist die Abrechnung unter{' '}
         <a href="https://console.anthropic.com/usage" target="_blank" rel="noreferrer" className="underline">
           console.anthropic.com → Usage

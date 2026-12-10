@@ -47,7 +47,7 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
                   go(p.id);
                   onClose();
                 }}
-                className="flex w-full items-center justify-between rounded-xl px-2 py-2.5 text-left text-[14px] hover:bg-raised"
+                className="flex w-full items-center justify-between rounded-xl px-2 py-2.5 text-left text-[calc(14px*var(--dt))] hover:bg-raised"
               >
                 {p.label} <ArrowRight size={15} className="text-muted" />
               </button>
@@ -59,10 +59,10 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
           <button key={e.id} onClick={() => setDetail(e)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-raised">
             <ExerciseIcon id={e.id} pattern={e.pattern} muscles={e.muscles} size={44} />
             <div className="min-w-0">
-              <div className="truncate text-[14px] font-medium">
+              <div className="truncate text-[calc(14px*var(--dt))] font-medium">
                 {e.name} {e.locked && <Badge tone="orange">gesperrt</Badge>}
               </div>
-              <div className="truncate text-[12px] text-muted">
+              <div className="truncate text-[calc(12px*var(--dt))] text-muted">
                 {Object.keys(e.muscles)
                   .map((m) => MUSCLE[m as MuscleId].short)
                   .join(', ')}
@@ -70,7 +70,7 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
             </div>
           </button>
         ))}
-        {!ex.length && <p className="py-6 text-center text-[13px] text-muted">Nichts gefunden.</p>}
+        {!ex.length && <p className="py-6 text-center text-[calc(13px*var(--dt))] text-muted">Nichts gefunden.</p>}
       </Sheet>
       {detail && (
         <ExerciseDetail
@@ -114,7 +114,7 @@ export function ExerciseDetail({ ex, onClose, onNavigate }: { ex: Exercise; onCl
               </Badge>
             ))}
         </div>
-        <div className="grid grid-cols-2 gap-2 text-[13px] sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 text-[calc(13px*var(--dt))] sm:grid-cols-4">
           <Tile l="Wdh.-Bereich" v={`${ex.repMin}–${ex.repMax}`} />
           <Tile l="Ziel-RIR" v={String(ex.targetRir)} />
           <Tile l="Satzpause" v={fmtClock(ex.restSec)} />
@@ -124,7 +124,7 @@ export function ExerciseDetail({ ex, onClose, onNavigate }: { ex: Exercise; onCl
           <Tile l="Bestes e1RM" v={pr ? `${fmtNum(pr.e1rm.value, 1)} kg` : '–'} />
           <Tile l="Höchstgewicht" v={pr ? `${fmtNum(pr.weight.value)} kg × ${pr.weight.reps}` : '–'} />
         </div>
-        <ul className="flex list-disc flex-col gap-1 pl-5 text-[13.5px]">
+        <ul className="flex list-disc flex-col gap-1 pl-5 text-[calc(13.5px*var(--dt))]">
           {ex.cues.map((c) => (
             <li key={c}>{c}</li>
           ))}
@@ -153,7 +153,7 @@ export function ExerciseDetail({ ex, onClose, onNavigate }: { ex: Exercise; onCl
             In Übungen bearbeiten
           </Button>
           <a
-            className="inline-flex h-10 items-center gap-1.5 px-2 text-[14px] text-accent"
+            className="inline-flex h-10 items-center gap-1.5 px-2 text-[calc(14px*var(--dt))] text-accent"
             href={`https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' Ausführung')}`}
             target="_blank"
             rel="noreferrer"
@@ -169,7 +169,7 @@ export function ExerciseDetail({ ex, onClose, onNavigate }: { ex: Exercise; onCl
 function Tile({ l, v }: { l: string; v: string }) {
   return (
     <div className="min-w-0 rounded-xl bg-raised px-3 py-2">
-      <div className="truncate text-[11px] text-muted">{l}</div>
+      <div className="truncate text-[calc(11px*var(--dt))] text-muted">{l}</div>
       <div className="tnum truncate font-semibold">{v}</div>
     </div>
   );

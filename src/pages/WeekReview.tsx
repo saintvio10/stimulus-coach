@@ -43,12 +43,12 @@ function Delta({ cur, prev, unit = '', pct }: { cur: number; prev: number; unit?
 function Tile({ icon, label, value, sub, good }: { icon: ReactNode; label: string; value: ReactNode; sub?: ReactNode; /** Wert ist wirklich gut → leicht grün */ good?: boolean }) {
   return (
     <Card className="p-4 sm:p-4">
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+      <div className="flex items-center gap-1.5 text-[calc(11px*var(--dt))] font-semibold uppercase tracking-wider text-muted">
         {icon}
         {label}
       </div>
-      <div className={cn('tnum mt-1.5 text-[24px] font-semibold leading-none tracking-tight', good && 'text-rec-green')}>{value}</div>
-      {sub && <div className="mt-1.5 text-[11.5px]">{sub}</div>}
+      <div className={cn('tnum mt-1.5 text-[calc(24px*var(--dt))] font-semibold leading-none tracking-tight', good && 'text-rec-green')}>{value}</div>
+      {sub && <div className="mt-1.5 text-[calc(11.5px*var(--dt))]">{sub}</div>}
     </Card>
   );
 }
@@ -80,9 +80,9 @@ export default function WeekReviewPage() {
         </button>
         <div className="text-center">
           <div className="label">Wochenrückblick · KW {isoWeek(start)}</div>
-          <div className="text-[15px] font-semibold">
+          <div className="text-[calc(15px*var(--dt))] font-semibold">
             {rangeTxt(start, r.end)}
-            {!r.complete && <span className="ml-1.5 text-[12px] font-medium text-muted">(läuft noch)</span>}
+            {!r.complete && <span className="ml-1.5 text-[calc(12px*var(--dt))] font-medium text-muted">(läuft noch)</span>}
           </div>
         </div>
         <button aria-label="Nächste Woche" disabled={start >= thisWeek} onClick={() => setStart(addDays(start, 7))} className="grid h-10 w-10 place-items-center rounded-full bg-raised disabled:opacity-30">
@@ -99,21 +99,21 @@ export default function WeekReviewPage() {
               <circle cx="50" cy="50" r="44" fill="none" stroke="rgb(var(--rec-green))" strokeWidth="8" strokeLinecap="round" strokeDasharray={ring} strokeDashoffset={ring * (1 - (appeared ? r.score : 0) / 100)} className="transition-[stroke-dashoffset] duration-1000 ease-out" />
             </svg>
             <div className="text-center">
-              <div className={cn('tnum text-[30px] font-bold leading-none', r.score >= 80 && 'text-rec-green')}>
+              <div className={cn('tnum text-[calc(30px*var(--dt))] font-bold leading-none', r.score >= 80 && 'text-rec-green')}>
                 <CountUp value={r.score} ms={1000} />
               </div>
-              <div className="mt-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted">Score</div>
+              <div className="mt-0.5 text-[calc(11px*var(--dt))] font-semibold uppercase tracking-wider text-muted">Score</div>
             </div>
           </div>
           <div className="min-w-0">
-            <h1 className="text-[24px] font-bold leading-tight tracking-tight">{r.headline}</h1>
-            <p className="mt-1 text-[13px] text-muted">
+            <h1 className="text-[calc(24px*var(--dt))] font-bold leading-tight tracking-tight">{r.headline}</h1>
+            <p className="mt-1 text-[calc(13px*var(--dt))] text-muted">
               {reached}/{r.muscles.length} Muskeln im Wochenziel · {r.sessions} {r.sessions === 1 ? 'Einheit' : 'Einheiten'}
               {r.streak >= 2 && <> · {r.streak} Wochen in Folge 🔥</>}
             </p>
           </div>
         </div>
-        <p className="mt-3 text-[11px] text-muted" data-testid="week-target-basis">
+        <p className="mt-3 text-[calc(11px*var(--dt))] text-muted" data-testid="week-target-basis">
           Score: 60 % Volumen-Zielerreichung je Muskel, 25 % Einheiten, 15 % Intensität (Nähe zum Versagen). Kalenderwoche Mo–So · erreicht ab 90 % ·{' '}
           {wt.source === 'live'
             ? `Ziele aktuell, ausgelegt auf ${fmtNum(wt.spw)} Einheit${wt.spw === 1 ? '' : 'en'} pro 7 Tage (ändern sich mit deiner Verfügbarkeit, solange die Woche läuft).`
@@ -125,7 +125,7 @@ export default function WeekReviewPage() {
 
       {r.sessions === 0 ? (
         <Card>
-          <p className="text-[14px]">In dieser Woche wurde kein Training gespeichert.</p>
+          <p className="text-[calc(14px*var(--dt))]">In dieser Woche wurde kein Training gespeichert.</p>
         </Card>
       ) : (
         <>
@@ -143,7 +143,7 @@ export default function WeekReviewPage() {
                   <Trophy size={15} className="text-gold" /> Highlights
                 </span>
               </SectionTitle>
-              <ul className="flex flex-col gap-2 text-[13.5px]">
+              <ul className="flex flex-col gap-2 text-[calc(13.5px*var(--dt))]">
                 {r.prs.slice(0, 5).map((p) => (
                   <li key={p} className="flex gap-2">
                     <Trophy size={14} className="mt-0.5 shrink-0 text-gold" /> {p}
@@ -163,13 +163,13 @@ export default function WeekReviewPage() {
 
           <Card>
             <SectionTitle>Volumen je Muskel</SectionTitle>
-            <p className="-mt-1 mb-3 text-[12px] text-muted">Sätze diese Woche · Strich = Wochenziel · grau = Vorwoche</p>
+            <p className="-mt-1 mb-3 text-[calc(12px*var(--dt))] text-muted">Sätze diese Woche · Strich = Wochenziel · grau = Vorwoche</p>
             <ul className="flex flex-col gap-2.5">
               {r.muscles.map((m) => {
                 const max = Math.max(m.target * 1.25, m.sets, m.prev, 1);
                 const ok = m.sets >= m.target * 0.9;
                 return (
-                  <li key={m.muscle} className="flex items-center gap-3 text-[13px]">
+                  <li key={m.muscle} className="flex items-center gap-3 text-[calc(13px*var(--dt))]">
                     <span className="w-[92px] shrink-0 truncate">
                       {ok ? '✓ ' : ''}
                       {MUSCLE[m.muscle].short}
@@ -226,7 +226,7 @@ export default function WeekReviewPage() {
             <Target size={15} className="text-accent" /> Fokus für die nächste Woche
           </span>
         </SectionTitle>
-        <ul className="flex flex-col gap-2 text-[13.5px]">
+        <ul className="flex flex-col gap-2 text-[calc(13.5px*var(--dt))]">
           {r.focus.map((f) => (
             <li key={f} className="flex gap-2">
               <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" /> {f}
@@ -257,12 +257,12 @@ export function WeekReviewCard({ onOpen }: { onOpen: () => void }) {
           <circle cx="24" cy="24" r="20" fill="none" stroke="rgb(var(--line) / 0.1)" strokeWidth="5" />
           <circle cx="24" cy="24" r="20" fill="none" stroke="rgb(var(--rec-green))" strokeWidth="5" strokeLinecap="round" strokeDasharray={ring} strokeDashoffset={ring * (1 - r.score / 100)} />
         </svg>
-        <span className="tnum text-[15px] font-bold">{r.score}</span>
+        <span className="tnum text-[calc(15px*var(--dt))] font-bold">{r.score}</span>
       </div>
       <div className="min-w-0 flex-1">
         <div className="label">Wochenrückblick · KW {isoWeek(start)}</div>
-        <div className="text-[16px] font-semibold">{r.headline}</div>
-        <div className="truncate text-[12.5px] text-muted">
+        <div className="text-[calc(16px*var(--dt))] font-semibold">{r.headline}</div>
+        <div className="truncate text-[calc(12.5px*var(--dt))] text-muted">
           {r.sessions} {r.sessions === 1 ? "Einheit" : "Einheiten"} · {r.sets} Sätze · {r.muscles.filter((m) => m.sets >= m.target * 0.9).length}/{r.muscles.length} Muskeln im Ziel
         </div>
       </div>

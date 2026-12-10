@@ -86,8 +86,8 @@ export function QuestCard({ bare }: { bare?: boolean } = {}) {
           {all ? <Check size={16} strokeWidth={3} /> : <Target size={15} />}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[14px] font-medium">Wochen-Aufgaben</span>
-          <span className={cn('block text-[12px]', fresh.length ? 'text-rec-green' : 'text-muted')}>
+          <span className="block text-[calc(14px*var(--dt))] font-medium">Wochen-Aufgaben</span>
+          <span className={cn('block text-[calc(12px*var(--dt))]', fresh.length ? 'text-rec-green' : 'text-muted')}>
             {fresh.length ? `Neu geschafft: ${quests.filter((q) => fresh.includes(q.id)).map((q) => q.title).join(', ')}` : all ? 'Woche gemeistert 🎉' : `${done} von ${quests.length} erledigt · ${daysLeft === 1 ? 'letzter Tag' : `noch ${daysLeft} Tage`}`}
           </span>
         </span>
@@ -117,15 +117,15 @@ function QuestRow({ q, fresh }: { q: Quest; fresh: boolean }) {
         {q.done ? <Check size={16} strokeWidth={3} /> : <Icon size={15} />}
       </span>
       <div className="min-w-0 flex-1">
-        <div className={cn('text-[13.5px] font-medium', q.done && 'text-rec-green')}>{q.title}</div>
-        <div className="truncate text-[11.5px] text-muted">{q.hint}</div>
+        <div className={cn('text-[calc(13.5px*var(--dt))] font-medium', q.done && 'text-rec-green')}>{q.title}</div>
+        <div className="truncate text-[calc(11.5px*var(--dt))] text-muted">{q.hint}</div>
         {!q.done && (
           <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-bg">
             <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${(q.progress / q.target) * 100}%` }} />
           </div>
         )}
       </div>
-      <span className="tnum shrink-0 text-[12px] text-muted">
+      <span className="tnum shrink-0 text-[calc(12px*var(--dt))] text-muted">
         {q.progress}/{q.target}
       </span>
     </li>

@@ -47,7 +47,7 @@ export default function CalendarPage() {
         onClick={() => setDay(d)}
         aria-label={`${relDayLabel(d)}: ${running ? 'Training läuft' : LOOK_LABEL[look]}${planned && !running ? ' · Training geplant' : ''}${trip ? ` · Reise ${trip.name}` : ''}${act ? ` · ${act.planned ? 'geplant: ' : ''}${ACTIVITY_TYPES[act.type as keyof typeof ACTIVITY_TYPES]?.label ?? act.type}` : ''}`}
         className={cn(
-          'relative flex aspect-square flex-col items-center justify-center gap-0.5 rounded-xl border text-[14px] font-medium transition active:scale-95',
+          'relative flex aspect-square flex-col items-center justify-center gap-0.5 rounded-xl border text-[calc(14px*var(--dt))] font-medium transition active:scale-95',
           look === 'done'
             ? 'border-rec-green/50 bg-rec-green/[0.16] text-fg'
             : look === 'yes'
@@ -61,15 +61,15 @@ export default function CalendarPage() {
                     : look === 'rest'
                       ? 'border-rest-strong/45 bg-[linear-gradient(180deg,rgb(var(--rest-strong)/0.18),rgb(var(--rest-strong)/0.04))] text-fg'
                       : look === 'past'
-                        ? 'border-transparent text-muted/45'
+                        ? 'border-transparent text-muted'
                         : 'border-line/[0.06] bg-surface text-muted',
           d === today && 'ring-2 ring-fg/30',
         )}
       >
-        {firstOfMonth && <span className="absolute left-1 top-0.5 text-[8.5px] font-semibold uppercase text-accent">{MONTHS[parseKey(d).getMonth()].slice(0, 3)}</span>}
-        {trip && <span className="absolute right-0.5 top-0 text-[9px] leading-none" title={`Reise: ${trip.name}`} aria-hidden>✈︎</span>}
+        {firstOfMonth && <span className="absolute left-1 top-0.5 text-[calc(11px*var(--dt))] font-semibold uppercase text-accent">{MONTHS[parseKey(d).getMonth()].slice(0, 3)}</span>}
+        {trip && <span className="absolute right-0.5 top-0 text-[calc(11px*var(--dt))] leading-none" title={`Reise: ${trip.name}`} aria-hidden>✈︎</span>}
         {act && (
-          <span className={cn('absolute bottom-0 right-0.5 text-[10px] leading-none', act.planned && 'opacity-70')} aria-hidden>
+          <span className={cn('absolute bottom-0 right-0.5 text-[calc(11px*var(--dt))] leading-none', act.planned && 'opacity-70')} aria-hidden>
             {ACTIVITY_TYPES[act.type as keyof typeof ACTIVITY_TYPES]?.emoji ?? '✨'}
           </span>
         )}
@@ -80,7 +80,7 @@ export default function CalendarPage() {
           ) : planned ? (
             <span className={cn('h-1.5 w-1.5 rounded-full', planned.tentative ? 'border border-accent' : 'bg-accent')} />
           ) : look === 'rest' ? (
-            <span className="text-[8px] leading-none text-rest">☾</span>
+            <span className="text-[calc(11px*var(--dt))] leading-none text-rest">☾</span>
           ) : null}
         </span>
       </button>
@@ -91,12 +91,12 @@ export default function CalendarPage() {
     <div className="flex flex-col gap-4">
       <PageHeader title="Kalender" sub="Verfügbarkeit & Plan" />
       <Card className="flex flex-col gap-4">
-        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-muted">
+        <div className="grid grid-cols-7 gap-1 text-center text-[calc(11px*var(--dt))] font-medium text-muted">
           {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((w) => (
             <div key={w}>{w}</div>
           ))}
         </div>
-        <button onClick={() => setPast(past + 4)} className="-mt-1 self-center rounded-full bg-raised px-3.5 py-1.5 text-[12.5px] font-medium text-muted hover:text-fg">
+        <button onClick={() => setPast(past + 4)} className="-mt-1 self-center rounded-full bg-raised px-3.5 py-1.5 text-[calc(12.5px*var(--dt))] font-medium text-muted hover:text-fg">
           ↑ Frühere Wochen
         </button>
         <div className="flex flex-col gap-1">
@@ -106,7 +106,7 @@ export default function CalendarPage() {
             return (
               <div key={w} className="flex flex-col gap-1">
                 {(w === weeks[0] || monthStart) && (
-                  <div className="px-0.5 pt-1 text-[13px] font-semibold">
+                  <div className="px-0.5 pt-1 text-[calc(13px*var(--dt))] font-semibold">
                     {MONTHS[parseKey(monthStart ?? w).getMonth()]} {parseKey(monthStart ?? w).getFullYear()}
                   </div>
                 )}
@@ -115,10 +115,10 @@ export default function CalendarPage() {
             );
           })}
         </div>
-        <button onClick={() => setAhead(ahead + 4)} className="self-center rounded-full bg-raised px-3.5 py-1.5 text-[12.5px] font-medium text-muted hover:text-fg">
+        <button onClick={() => setAhead(ahead + 4)} className="self-center rounded-full bg-raised px-3.5 py-1.5 text-[calc(12.5px*var(--dt))] font-medium text-muted hover:text-fg">
           Weitere Wochen ↓
         </button>
-        <div className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-muted">
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-[calc(11px*var(--dt))] text-muted">
           <Legend className="border border-rec-green/60 bg-rec-green/20">Zeit</Legend>
           <Legend className="border border-sky-400/60 bg-sky-400/20">Ohne Gym</Legend>
           <Legend className="border border-rec-yellow/60 bg-rec-yellow/20">Vielleicht</Legend>
@@ -134,11 +134,11 @@ export default function CalendarPage() {
 
       <Card>
         <SectionTitle>Plan der nächsten Tage</SectionTitle>
-        <div className="mb-3 rounded-xl bg-raised px-3 py-2.5 text-[13px]">
+        <div className="mb-3 rounded-xl bg-raised px-3 py-2.5 text-[calc(13px*var(--dt))]">
           <span className="font-medium">{plan.strategy.label}:</span> <span className="text-muted">{plan.strategy.reason}</span>
         </div>
         {plan.notes.map((n) => (
-          <p key={n} className="mb-2 text-[12px] text-muted">
+          <p key={n} className="mb-2 text-[calc(12px*var(--dt))] text-muted">
             {n}
           </p>
         ))}
@@ -147,8 +147,8 @@ export default function CalendarPage() {
             <li key={p.date}>
               <button className="flex w-full items-center justify-between gap-3 py-3 text-left" onClick={() => setDay(p.date)}>
                 <div>
-                  <div className="text-[14px] font-medium">{p.label}</div>
-                  <div className="text-[12px] text-muted">
+                  <div className="text-[calc(14px*var(--dt))] font-medium">{p.label}</div>
+                  <div className="text-[calc(12px*var(--dt))] text-muted">
                     {relDayLabel(p.date)} · ca. {p.estMinutes} min{p.tentative ? ' · vorläufig' : ''}
                   </div>
                 </div>
@@ -157,7 +157,7 @@ export default function CalendarPage() {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[12px] text-muted">
+        <p className="mt-2 text-[calc(12px*var(--dt))] text-muted">
           Verpasste Tage werden nicht „nachgeholt“, sondern der Plan wird aus deiner tatsächlichen Historie rollierend neu berechnet.
         </p>
       </Card>
@@ -222,8 +222,8 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
             </div>
             <div className="mt-3 flex items-center justify-between rounded-xl bg-raised px-3 py-2.5">
               <div>
-                <div className="text-[13.5px] font-medium">🏠 Ohne Gym (unterwegs)</div>
-                <div className="text-[11.5px] text-muted">Plan nur mit Körpergewicht, Hantel & Flaschen</div>
+                <div className="text-[calc(13.5px*var(--dt))] font-medium">🏠 Ohne Gym (unterwegs)</div>
+                <div className="text-[calc(11.5px*var(--dt))] text-muted">Plan nur mit Körpergewicht, Hantel & Flaschen</div>
               </div>
               <Switch
                 id="cal-away"
@@ -252,12 +252,12 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
           <div key={x.id} className="rounded-2xl bg-raised p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-[15px] font-semibold">{x.title}</div>
-                <div className="tnum text-[12px] text-muted">
+                <div className="text-[calc(15px*var(--dt))] font-semibold">{x.title}</div>
+                <div className="tnum text-[calc(12px*var(--dt))] text-muted">
                   {x.endedAt ? `${Math.round((x.endedAt - x.startedAt) / 60000)} min · ` : ''}
                   {sessionSets(x)} Sätze · {fmtNum(sessionVolume(x) / 1000, 1)} t{x.demo ? ' · Beispiel' : ''}
                 </div>
-                <button className="mt-1 text-[12.5px] font-semibold text-accent" onClick={() => useCompletion.getState().open(x.id)}>
+                <button className="mt-1 text-[calc(12.5px*var(--dt))] font-semibold text-accent" onClick={() => useCompletion.getState().open(x.id)}>
                   Zusammenfassung ansehen →
                 </button>
               </div>
@@ -265,7 +265,7 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
                 <Trash2 size={15} />
               </Button>
             </div>
-            <ul className="mt-3 flex flex-col gap-1.5 text-[13px]">
+            <ul className="mt-3 flex flex-col gap-1.5 text-[calc(13px*var(--dt))]">
               {x.exercises.map((e) => (
                 <li key={e.uid} className="flex items-center justify-between gap-3">
                   <span className="flex min-w-0 items-center gap-2">
@@ -276,10 +276,10 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
                 </li>
               ))}
             </ul>
-            {x.prs && x.prs.length > 0 && <div className="mt-2 text-[12px] text-gold">{x.prs.join(' · ')}</div>}
+            {x.prs && x.prs.length > 0 && <div className="mt-2 text-[calc(12px*var(--dt))] text-gold">{x.prs.join(' · ')}</div>}
           </div>
         ))}
-        {!planned && !sessions.length && <p className="text-[13px] text-muted">Kein Training an diesem Tag.</p>}
+        {!planned && !sessions.length && <p className="text-[calc(13px*var(--dt))] text-muted">Kein Training an diesem Tag.</p>}
         {day < today && (
           <Button variant="secondary" size="sm" className="self-start" onClick={() => setBackfill(true)} data-testid="backfill-open">
             <Plus size={14} /> Training nachtragen
@@ -290,13 +290,13 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
           <div className="label mb-2">{day > today ? 'Sporttermine (geplant)' : 'Aktivitäten'}</div>
           {acts.map((a) => (
             <div key={a.id} className="mb-1.5">
-            <div className={cn('flex items-center gap-2 rounded-xl px-3 py-2 text-[13px]', a.planned ? 'border border-dashed border-line/20' : 'bg-raised')}>
+            <div className={cn('flex items-center gap-2 rounded-xl px-3 py-2 text-[calc(13px*var(--dt))]', a.planned ? 'border border-dashed border-line/20' : 'bg-raised')}>
               <button className="flex-1 text-left" onClick={() => setEditAct(editAct === a.id ? null : a.id)} aria-label="Dauer und Intensität bearbeiten">
                 {activityLabel(a)} <span className="text-muted">· {INTENSITY[a.intensity].label}{a.planned ? ' · geplant' : ''}</span>
-                <span className="block text-[11px] text-accent">{editAct === a.id ? 'Schließen' : 'Dauer ändern'}</span>
+                <span className="block text-[calc(11px*var(--dt))] text-accent">{editAct === a.id ? 'Schließen' : 'Dauer ändern'}</span>
               </button>
               {a.planned && day <= today && (
-                <button onClick={() => s.confirmActivity(a.id, true)} className="rounded-full bg-rec-green/15 px-2.5 py-1 text-[12px] font-semibold text-rec-green">
+                <button onClick={() => s.confirmActivity(a.id, true)} className="rounded-full bg-rec-green/15 px-2.5 py-1 text-[calc(12px*var(--dt))] font-semibold text-rec-green">
                   Fand statt
                 </button>
               )}
@@ -318,8 +318,8 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
         <div>
           <div className="label mb-2">Reise</div>
           {tripHere ? (
-            <button onClick={() => setTripEdit(true)} className="flex w-full items-center gap-3 rounded-xl bg-raised px-3 py-2.5 text-left text-[13px]" data-testid="day-trip">
-              <span className="text-[18px]">✈︎</span>
+            <button onClick={() => setTripEdit(true)} className="flex w-full items-center gap-3 rounded-xl bg-raised px-3 py-2.5 text-left text-[calc(13px*var(--dt))]" data-testid="day-trip">
+              <span className="text-[calc(18px*var(--dt))]">✈︎</span>
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{tripHere.name}</span>
                 <span className="block text-muted">

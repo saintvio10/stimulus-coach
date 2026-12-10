@@ -27,11 +27,11 @@ export function BusySheet({ open, onClose, session, se, onOther, onDone }: { ope
   return (
     <Sheet open={open} onClose={onClose} title={`${cur.name}: Gerät besetzt`}>
       <div className="flex flex-col gap-3">
-        <p className="text-[13px] text-muted">Nur für heute – {cur.name} bleibt in deinem Plan und kommt beim nächsten Mal wieder.</p>
+        <p className="text-[calc(13px*var(--dt))] text-muted">Nur für heute – {cur.name} bleibt in deinem Plan und kommt beim nächsten Mal wieder.</p>
         {others.length > 0 && (
           <>
             <div className="label px-1">Erst eine andere Übung aus deinem Plan</div>
-            <p className="-mt-1.5 px-1 text-[12px] text-muted">Danach kommt {cur.name} direkt wieder dran – nicht erst am Ende.</p>
+            <p className="-mt-1.5 px-1 text-[calc(12px*var(--dt))] text-muted">Danach kommt {cur.name} direkt wieder dran – nicht erst am Ende.</p>
             {(showAll ? others : others.slice(0, 3)).map((o) => {
               const oex = s.exercises.find((e) => e.id === o.exerciseId);
               if (!oex) return null;
@@ -52,8 +52,8 @@ export function BusySheet({ open, onClose, session, se, onOther, onDone }: { ope
                 >
                   <ExerciseIcon id={oex.id} pattern={oex.pattern} muscles={oex.muscles} size={38} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-semibold">{oex.name}</span>
-                    <span className="tnum block text-[12px] text-muted">
+                    <span className="block truncate text-[calc(14px*var(--dt))] font-semibold">{oex.name}</span>
+                    <span className="tnum block text-[calc(12px*var(--dt))] text-muted">
                       {d > 0 ? `${d} von ${o.sets.length} Sätzen erledigt` : `${o.sets.length} Sätze`}
                     </span>
                   </span>
@@ -62,7 +62,7 @@ export function BusySheet({ open, onClose, session, se, onOther, onDone }: { ope
               );
             })}
             {others.length > 3 && !showAll && (
-              <button onClick={() => setShowAll(true)} className="-mt-1 h-9 text-[13px] font-medium text-accent">
+              <button onClick={() => setShowAll(true)} className="-mt-1 h-9 text-[calc(13px*var(--dt))] font-medium text-accent">
                 Alle {others.length} offenen Übungen zeigen
               </button>
             )}
@@ -85,14 +85,14 @@ export function BusySheet({ open, onClose, session, se, onOther, onDone }: { ope
             >
               <ExerciseIcon id={a.ex.id} pattern={a.ex.pattern} muscles={a.ex.muscles} size={44} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-semibold">{a.ex.name}</span>
-                <span className="block text-[12px] leading-snug text-muted">{a.why}</span>
+                <span className="block truncate text-[calc(14px*var(--dt))] font-semibold">{a.ex.name}</span>
+                <span className="block text-[calc(12px*var(--dt))] leading-snug text-muted">{a.why}</span>
               </span>
-              {a.known && adv.weight != null && <span className="tnum shrink-0 text-[12.5px] text-muted">{fmtNum(adv.weight)} kg</span>}
+              {a.known && adv.weight != null && <span className="tnum shrink-0 text-[calc(12.5px*var(--dt))] text-muted">{fmtNum(adv.weight)} kg</span>}
             </button>
           );
         })}
-        {!alts.length && <p className="rounded-xl bg-raised px-3 py-2.5 text-[13px] text-muted">Keine gleichwertige Alternative gefunden (gesperrt, pausiert, heute schon im Plan oder belastet ein Gelenk mit Beschwerden).</p>}
+        {!alts.length && <p className="rounded-xl bg-raised px-3 py-2.5 text-[calc(13px*var(--dt))] text-muted">Keine gleichwertige Alternative gefunden (gesperrt, pausiert, heute schon im Plan oder belastet ein Gelenk mit Beschwerden).</p>}
         {others.length > 0 && (
           <button
             onClick={() => {
@@ -101,7 +101,7 @@ export function BusySheet({ open, onClose, session, se, onOther, onDone }: { ope
               onClose();
               onDone?.();
             }}
-            className="flex h-10 items-center justify-center gap-2 rounded-full text-[13px] font-medium text-muted hover:text-fg"
+            className="flex h-10 items-center justify-center gap-2 rounded-full text-[calc(13px*var(--dt))] font-medium text-muted hover:text-fg"
           >
             <Clock size={15} /> {cur.name} ganz ans Ende verschieben
           </button>
@@ -112,7 +112,7 @@ export function BusySheet({ open, onClose, session, se, onOther, onDone }: { ope
             onClose();
             onOther();
           }}
-          className="flex h-11 items-center justify-center gap-2 rounded-full text-[13.5px] font-medium text-muted hover:text-fg"
+          className="flex h-11 items-center justify-center gap-2 rounded-full text-[calc(13.5px*var(--dt))] font-medium text-muted hover:text-fg"
         >
           <Search size={15} /> Andere Übung wählen
         </button>
