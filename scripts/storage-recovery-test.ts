@@ -92,5 +92,23 @@ useStore.getState().finishSession('late', []);
 const late = useStore.getState().sessions.find((x) => x.id === 'late')!;
 ok(late.status === 'done' && late.endedAt === Date.parse('2026-12-09T17:25:00'), `nachträglich gespeichert mit Ende ${new Date(late.endedAt!).toLocaleTimeString('de-DE')} statt „jetzt“`);
 
+// Training nachtragen: Vorlage = früheres Training, Datum = vergangener Tag, Dauer geschätzt, keine „heute“-Zeitstempel
+{
+  const tpl = sess('tpl', '2026-12-08', 'done', true);
+  useStore.getState().replaceAll({ ...defaultData(), sessions: [tpl] });
+  const id = useStore.getState().backfillSession('2026-12-09', { session: tpl })!;
+  let b = useStore.getState().sessions.find((x) => x.id === id)!;
+  ok(b.status === 'active' && b.backfill === true && b.date === '2026-12-09' && new Date(b.startedAt).getHours() === 17, 'nachgetragenes Training am 9.12. um die Uhrzeit der Vorlage');
+  ok(b.exercises.length === 1 && b.exercises[0].sets.length === 3 && b.exercises[0].sets.every((x) => !x.done && x.weight === 60 && x.reps === 8), 'Übungen und Werte der Vorlage übernommen, nichts vorab abgehakt');
+  for (const x of b.exercises[0].sets) useStore.getState().updateSet(id, b.exercises[0].uid, x.id, { done: true });
+  b = useStore.getState().sessions.find((x) => x.id === id)!;
+  ok(b.exercises[0].sets.every((x) => x.done && x.doneAt == null), 'abgehakt ohne Zeitstempel von heute');
+  useStore.getState().finishSession(id, []);
+  b = useStore.getState().sessions.find((x) => x.id === id)!;
+  ok(b.status === 'done' && b.date === '2026-12-09' && b.endedAt! - b.startedAt === 20 * 60_000, `gespeichert für den 9.12., Dauer geschätzt (${(b.endedAt! - b.startedAt) / 60000} min)`);
+  useStore.getState().startSession(null, 'Läuft');
+  ok(useStore.getState().backfillSession('2026-12-07', {}) === null, 'nicht nachtragen, während ein anderes Training läuft');
+}
+
 console.log(fails ? `${fails} FEHLER` : 'Alle Prüfungen bestanden');
 if (fails) (globalThis as { process?: { exit: (n: number) => void } }).process?.exit(1);

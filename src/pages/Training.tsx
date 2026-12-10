@@ -59,7 +59,7 @@ import { HomeWorkoutButton } from '../components/HomeWorkout';
 import { DayHero } from '../components/Home';
 import { BodyMap, targetFills } from '../components/BodyMap';
 import { MUSCLE, MUSCLES } from '../lib/muscles';
-import { cn, dateKey, fmtClock, fmtNum, fmtShortDay, nextWeight, prevWeight, fmtMin, addDays, loadHint } from '../lib/utils';
+import { cn, dateKey, fmtClock, fmtNum, fmtShortDay, nextWeight, prevWeight, fmtMin, addDays, loadHint, fmtDate, weekdayOf, WEEKDAYS_LONG } from '../lib/utils';
 import { unlockAudio } from '../components/RestTimer';
 import { withUndo } from '../lib/undo';
 import { useLaunch } from '../lib/launch';
@@ -176,7 +176,13 @@ function Workout({ session }: { session: Session }) {
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="truncate text-[17px] font-semibold">{session.title}</div>
-            <div className="tnum text-[12px] text-muted">{fmtClock((now - session.startedAt) / 1000)} trainiert</div>
+            <div className="tnum text-[12px] text-muted">
+              {session.backfill ? (
+                <span className="font-medium text-accent" data-testid="backfill-label">Nachtragen für {WEEKDAYS_LONG[weekdayOf(session.date)]}, {fmtDate(session.date)}</span>
+              ) : (
+                `${fmtClock((now - session.startedAt) / 1000)} trainiert`
+              )}
+            </div>
           </div>
           <div className="flex shrink-0 gap-2">
             <Button
@@ -468,8 +474,10 @@ function ExerciseCard({
       ...(uni ? { repsL: repL ?? advice.repTarget, repsR: repR ?? advice.repTarget, sides: ex.linkSides === false ? ('split' as const) : ('linked' as const) } : {}),
     });
     const isLast = idx === se.sets.length - 1;
-    // Supersatz: kurzer Wechsel zur Partnerübung, sonst volle Pause
-    if (partner && partner.sets.some((x) => !x.done)) {
+    // Supersatz: kurzer Wechsel zur Partnerübung, sonst volle Pause – beim Nachtragen keine Pausen
+    if (session.backfill) {
+      /* nachgetragenes Training: kein Pausen-Timer */
+    } else if (partner && partner.sets.some((x) => !x.done)) {
       s.startTimer(20, `Wechsel: ${s.exercises.find((e) => e.id === partner.exerciseId)?.name ?? 'Partnerübung'}`);
     } else {
       if (isLast) {

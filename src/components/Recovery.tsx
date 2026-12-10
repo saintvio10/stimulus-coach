@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { History, RotateCcw, Trash2 } from 'lucide-react';
+import { ChevronRight, History, RotateCcw, Trash2 } from 'lucide-react';
 import { listSnapshots, restoreSnapshot, useStore } from '../lib/store';
 import { useCompletion, useRouter, useToast } from '../lib/hooks';
 import { detectPRs } from '../engine/stats';
 import { dateKey, fmtDate, relDayLabel, WEEKDAYS_LONG, weekdayOf } from '../lib/utils';
-import { Button, Card, SectionTitle } from './ui';
-import type { Session } from '../lib/types';
+import { Button, Card, SectionTitle, Sheet } from './ui';
+import type { AppData, Session } from '../lib/types';
+import { planToday, type PlannedSession } from '../engine/planner';
 
 const doneSets = (s: Session) => s.exercises.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0);
 
@@ -147,5 +148,64 @@ export function RecoveryCard() {
         </div>
       </div>
     </Card>
+  );
+}
+
+/**
+ * Training für einen vergangenen Tag nachtragen (z. B. weil es nicht gespeichert wurde): Vorlage wählen – ein früheres
+ * Training mit denselben Übungen und Werten, der heutige Plan oder leer –, dann wie gewohnt abhaken und speichern.
+ */
+export function BackfillSheet({ day, open, onClose }: { day: string; open: boolean; onClose: () => void }) {
+  const s = useStore();
+  const go = useRouter((r) => r.go);
+  const toast = useToast((t) => t.show);
+  const recent = s.sessions
+    .filter((x) => x.status === 'done' && !x.demo && x.date !== day && x.exercises.some((e) => e.sets.some((y) => y.done)))
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .slice(0, 6);
+  const plan = open ? planToday(s as unknown as AppData) : null;
+  const start = (from: { session?: Session; plan?: PlannedSession | null }) => {
+    const id = s.backfillSession(day, from);
+    if (!id) return toast('Erst das laufende Training beenden');
+    onClose();
+    go('training');
+    toast(`Nachtragen für ${WEEKDAYS_LONG[weekdayOf(day)]}, ${fmtDate(day)} – Sätze anpassen, abhaken, dann „Beenden“`);
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title={`Training nachtragen · ${WEEKDAYS_LONG[weekdayOf(day)]}, ${fmtDate(day)}`}>
+      <div className="flex flex-col gap-4" data-testid="backfill-sheet">
+        <p className="text-[13px] text-muted">Vorlage wählen – Übungen und Werte werden übernommen und lassen sich anpassen. Danach Sätze abhaken und „Beenden“ → „Speichern“. Das Training zählt für diesen Tag.</p>
+        {recent.length > 0 && (
+          <div>
+            <div className="label mb-1.5">Wie ein früheres Training</div>
+            <ul className="flex flex-col gap-1.5">
+              {recent.map((x) => (
+                <li key={x.id}>
+                  <button onClick={() => start({ session: x })} className="flex w-full items-center gap-3 rounded-2xl bg-raised px-3.5 py-3 text-left active:scale-[0.99]">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[14.5px] font-medium">{x.title}</div>
+                      <div className="tnum text-[12px] text-muted">
+                        {WEEKDAYS_LONG[weekdayOf(x.date)]}, {fmtDate(x.date)} · {x.exercises.filter((e) => !e.skipped).length} Übungen · {doneSets(x)} Sätze
+                      </div>
+                    </div>
+                    <ChevronRight size={16} className="shrink-0 text-muted" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          {plan && (
+            <Button variant="secondary" onClick={() => start({ plan })}>
+              Heutiger Plan
+            </Button>
+          )}
+          <Button variant="ghost" onClick={() => start({})}>
+            Leer starten
+          </Button>
+        </div>
+      </div>
+    </Sheet>
   );
 }

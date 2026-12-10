@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { exerciseImage } from '../data/exerciseImages';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Dumbbell, Info, Layers, Moon, Play, Search, SlidersHorizontal, TrendingUp, Trophy, House } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Dumbbell, Info, Layers, Moon, Play, Plus, Search, SlidersHorizontal, TrendingUp, Trophy, House } from 'lucide-react';
 import { quick, useStore } from '../lib/store';
 import { haptic } from '../lib/gestures';
 import { useCompletion, useNow, useRouter, useSearch, useToast } from '../lib/hooks';
@@ -32,6 +32,7 @@ import { sessionSets } from '../engine/stats';
 import { recPct, recoveryBarColor } from './RecoveryBars';
 import { recoveryInfo } from '../engine/fatigue';
 import { useAppeared } from '../lib/motion';
+import { BackfillSheet } from './Recovery';
 import { currentExercise } from '../engine/current';
 
 function greeting() {
@@ -404,6 +405,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
 }
 
 export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; day: string; onNext: (d: string) => void; /** gleiche Höhe für alle Tageskarten (beim Wischen) */ minH?: number; /** Übungsliste aufgeklappt starten (Trainingstab) */ expandAll?: boolean }) {
+  const [backfillDay, setBackfillDay] = useState<string | null>(null);
   const s = useStore();
   const data = s as unknown as AppData;
   const go = useRouter((r) => r.go);
@@ -652,7 +654,13 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                   Heute trotzdem trainieren
                 </Button>
               )}
+              {day < today && (
+                <Button variant="secondary" onClick={() => setBackfillDay(day)} data-testid="backfill-home">
+                  <Plus size={15} /> Training nachtragen
+                </Button>
+              )}
             </div>
+            {backfillDay && <BackfillSheet day={backfillDay} open onClose={() => setBackfillDay(null)} />}
             {day >= today && <RestDayFill next={nextPlanned ?? null} onNext={onNext} />}
           </>
         )}

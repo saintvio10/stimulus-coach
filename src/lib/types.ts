@@ -182,6 +182,8 @@ export interface SessionExercise {
 export interface Session {
   id: string;
   date: string; // YYYY-MM-DD
+  /** nachträglich für einen vergangenen Tag eingetragen (keine Pausen-Timer, Dauer geschätzt) */
+  backfill?: boolean;
   startedAt: number;
   endedAt?: number;
   status: 'active' | 'done';

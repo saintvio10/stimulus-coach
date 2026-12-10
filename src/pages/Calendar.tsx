@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Trash2 } from 'lucide-react';
+import { ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useCompletion, usePlan, useToast } from '../lib/hooks';
 import { Badge, Button, Card, PageHeader, SectionTitle, Sheet, Switch } from '../components/ui';
@@ -12,6 +12,7 @@ import { ActivitySheet } from '../components/Extras';
 import { ActivityEdit, ConfirmPlanned, TripSheet, UpcomingPlans } from '../components/Plans';
 import { TRIP_GEAR, tripOn, tripRange } from '../engine/trips';
 import { withUndo } from '../lib/undo';
+import { BackfillSheet } from '../components/Recovery';
 import { ACTIVITY_TYPES, INTENSITY, activityLabel } from '../engine/activities';
 
 export default function CalendarPage() {
@@ -184,6 +185,7 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
   const [act, setAct] = useState(false);
   const [tripEdit, setTripEdit] = useState(false);
   const [editAct, setEditAct] = useState<string | null>(null);
+  const [backfill, setBackfill] = useState(false);
   if (!day) return null;
   const tripHere = tripOn(s, day);
   const acts = (s.activities ?? []).filter((a) => a.date === day);
@@ -278,6 +280,12 @@ function DaySheet({ day, onClose }: { day: string | null; onClose: () => void })
           </div>
         ))}
         {!planned && !sessions.length && <p className="text-[13px] text-muted">Kein Training an diesem Tag.</p>}
+        {day < today && (
+          <Button variant="secondary" size="sm" className="self-start" onClick={() => setBackfill(true)} data-testid="backfill-open">
+            <Plus size={14} /> Training nachtragen
+          </Button>
+        )}
+        <BackfillSheet day={day} open={backfill} onClose={() => setBackfill(false)} />
         <div>
           <div className="label mb-2">{day > today ? 'Sporttermine (geplant)' : 'Aktivitäten'}</div>
           {acts.map((a) => (

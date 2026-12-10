@@ -174,33 +174,41 @@ export const idbStorage: StateStorage = {
   },
   setItem: async (name, value) => {
     if (name === MAIN && readFailed) return reportSave(false, 'Gespeicherte Daten konnten nicht geladen werden – Schreiben gesperrt, damit nichts überschrieben wird.');
-    let idbErr = '';
-    let ok = false;
-    try {
-      await withIdb((s) => idbSet(name, value, s));
-      ok = true;
-    } catch (e) {
-      idbErr = (e as Error)?.message ?? String(e);
-    }
-    // Hauptdaten zusätzlich als Spiegel in LocalStorage (zweite, unabhängige Kopie)
+    // Hauptdaten zuerst synchron in LocalStorage (sofort sicher, auch wenn iOS den Tab gleich danach beendet) …
+    let lsOk = false;
     let lsErr = '';
-    if (name === MAIN || !ok) {
+    if (name === MAIN) {
       try {
         localStorage.setItem(name, value);
-        ok = true;
+        lsOk = true;
       } catch (e) {
         lsErr = (e as Error)?.message ?? String(e);
       }
     }
-    if (name !== MAIN) {
-      if (!ok) throw new Error(`IndexedDB: ${idbErr || '–'} · LocalStorage: ${lsErr || '–'}`);
-      return;
+    // … dann IndexedDB (bei Verbindungsverlust einmal neu verbinden)
+    let idbOk = false;
+    let idbErr = '';
+    try {
+      await withIdb((s) => idbSet(name, value, s));
+      idbOk = true;
+    } catch (e) {
+      idbErr = (e as Error)?.message ?? String(e);
     }
+    if (name !== MAIN) {
+      if (idbOk) return;
+      try {
+        localStorage.setItem(name, value);
+        return;
+      } catch (e) {
+        throw new Error(`IndexedDB: ${idbErr || '–'} · LocalStorage: ${(e as Error)?.message ?? String(e)}`);
+      }
+    }
+    const ok = idbOk || lsOk;
     // beide Speicher fehlgeschlagen: nicht still schlucken – sichtbarer Hinweis + Export möglich
     reportSave(ok, ok ? undefined : `IndexedDB: ${idbErr || '–'} · LocalStorage: ${lsErr || '–'}`);
     // täglicher Wiederherstellungspunkt (die letzten 7 Tage), unabhängig vom laufenden Stand
     const day = dateKey();
-    if (ok && !idbErr && lastSnapDay !== day) {
+    if (idbOk && lastSnapDay !== day) {
       lastSnapDay = day;
       void saveSnapshot(day, value);
     }
@@ -377,6 +385,9 @@ interface Store extends AppData {
   setAway: (date: string, away: boolean) => void;
   // Training
   startSession: (plan: PlannedSession | null, title?: string, location?: 'home') => string;
+  /** Training für einen vergangenen Tag nachtragen – Vorlage: früheres Training (gleiche Übungen/Werte), Plan oder leer.
+   *  null, wenn gerade ein anderes Training läuft. */
+  backfillSession: (date: string, from: { session?: Session; plan?: PlannedSession | null }) => string | null;
   updateSet: (sessionId: string, exUid: string, setId: string, patch: Partial<SetLog>) => void;
   /** Gewicht setzen und in alle folgenden, noch offenen Sätze übernehmen */
   setWeightFrom: (sessionId: string, exUid: string, setId: string, weight: number | null) => void;
@@ -560,7 +571,8 @@ export const useStore = create<Store>()(
             const se = s.exercises.find((e) => e.uid === xu);
             const st = se?.sets.find((x) => x.id === setId);
             if (!st) return;
-            if (patch.done === true && !st.done) st.doneAt = Date.now();
+            // nachgetragenes Training: kein Zeitpunkt von heute (Dauer wird beim Speichern geschätzt)
+            if (patch.done === true && !st.done) st.doneAt = s.backfill ? undefined : Date.now();
             if (patch.done === false) st.doneAt = undefined;
             Object.assign(st, patch);
             if (st.done) st.editedAt = Date.now();
@@ -734,7 +746,7 @@ export const useStore = create<Store>()(
         finishSession: (sid, prs) => {
           const before = get().sessions.find((x) => x.id === sid);
           const now = Date.now();
-          if (before) {
+          if (before && !before.backfill) {
             const cal = calibrateTime(before, get().settings.timeFactor || 1, get().settings.timeSamples || 0, now);
             if (cal.ratio != null)
               mutate((d) => {
@@ -746,7 +758,11 @@ export const useStore = create<Store>()(
             s.status = 'done';
             // Training von einem früheren Tag nachträglich gespeichert: Ende = letzter abgehakter Satz, nicht „jetzt“
             const doneAt = s.exercises.flatMap((e) => e.sets.filter((y) => y.done).map((y) => y.doneAt ?? s.startedAt));
-            s.endedAt = s.date < dateKey() && doneAt.length ? Math.max(...doneAt, s.startedAt) : Date.now();
+            if (s.backfill) {
+              // nachgetragen: Dauer grob aus der Satzzahl (~3,5 min pro Satz inkl. Pause)
+              const n = doneAt.length;
+              s.endedAt = s.startedAt + Math.min(150, Math.max(20, Math.round(n * 3.5))) * 60_000;
+            } else s.endedAt = s.date < dateKey() && doneAt.length ? Math.max(...doneAt, s.startedAt) : Date.now();
             s.prs = prs;
             // leere Sätze entfernen
             s.exercises.forEach((e) => (e.sets = e.sets.filter((x) => x.done)));
@@ -769,6 +785,57 @@ export const useStore = create<Store>()(
             d.volumeAdjust = map;
             if (kc) applyCalorieChange(d, kc.delta, kc.reason, true);
           });
+        },
+        backfillSession: (date, from) => {
+          if (get().sessions.some((x) => x.status === 'active')) return null;
+          const id = uid();
+          const exMap = new Map(get().exercises.map((e) => [e.id, e]));
+          const src = from.session;
+          const plan = from.plan;
+          // Uhrzeit wie beim Vorlage-Training, sonst 18 Uhr
+          const t = src ? new Date(src.startedAt) : null;
+          const startedAt = new Date(`${date}T${t ? `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '18:00'}:00`).getTime();
+          const exercises: SessionExercise[] = src
+            ? src.exercises
+                .filter((e) => !e.skipped && exMap.has(e.exerciseId))
+                .map((e) => ({
+                  ...structuredClone(e),
+                  uid: uid(),
+                  feedback: undefined,
+                  sets: e.sets.map((x) => ({ id: uid(), weight: x.weight, reps: x.reps, rir: x.rir, failure: false, done: false, note: '', ...(x.repsL != null ? { repsL: x.repsL, repsR: x.repsR } : {}) })),
+                }))
+            : (plan?.exercises ?? [])
+                .filter((p) => exMap.has(p.exerciseId))
+                .map((p) => ({
+                  uid: uid(),
+                  exerciseId: p.exerciseId,
+                  sets: emptySets(p.sets, p.recWeight, p.advice.repTarget, p.targetRir),
+                  repMin: p.repMin,
+                  repMax: p.repMax,
+                  targetRir: p.targetRir,
+                  restSec: p.restSec,
+                  recWeight: p.recWeight,
+                  skipped: false,
+                  note: '',
+                }));
+          const session: Session = {
+            id,
+            date,
+            startedAt,
+            status: 'active',
+            backfill: true,
+            title: src?.title ?? plan?.label ?? 'Training',
+            split: src?.split ?? plan?.templateId ?? 'custom',
+            plannedMinutes: src?.plannedMinutes ?? plan?.minutes ?? get().settings.defaultMinutes,
+            ...(src?.location ? { location: src.location } : {}),
+            exercises,
+          };
+          mutate((d) => {
+            d.sessions.push(session);
+            d.sessions.sort((a, b) => a.startedAt - b.startedAt);
+            d.timer = null;
+          });
+          return id;
         },
         restoreFromTrash: (sid) =>
           mutate((d) => {

@@ -15,10 +15,15 @@ export function reducedMotion(): boolean {
  * `view-transition-name` gleiten von der alten an die neue Stelle; sonst kurzes Überblenden. Ohne Unterstützung: sofort.
  */
 export function withTransition(update: () => void) {
-  const d = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  type VT = { ready?: Promise<unknown>; finished?: Promise<unknown>; updateCallbackDone?: Promise<unknown> };
+  const d = document as Document & { startViewTransition?: (cb: () => void) => VT };
   if (!d.startViewTransition || reducedMotion() || document.visibilityState !== 'visible') return update();
   try {
-    d.startViewTransition(() => flushSync(update));
+    const t = d.startViewTransition(() => flushSync(update));
+    // folgt ein Übergang direkt auf den nächsten, wird der erste übersprungen – das ist kein Fehler
+    t?.ready?.catch(() => {});
+    t?.finished?.catch(() => {});
+    t?.updateCallbackDone?.catch(() => {});
   } catch {
     update();
   }
