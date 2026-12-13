@@ -1,7 +1,7 @@
 import { VolumeWeek } from './VolumeWeek';
 import { dayShort, volumeWindow } from '../engine/volumeWindow';
 import { liveTranslate, project, rubberband, spring, springTransition, Velocity } from '../lib/spring';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { exerciseImage } from '../data/exerciseImages';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Dumbbell, Info, Layers, Moon, Play, Plus, Search, SlidersHorizontal, TrendingUp, Trophy, House } from 'lucide-react';
 import { quick, useStore } from '../lib/store';
@@ -104,43 +104,150 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
   };
   const touch = useRef<{ x: number; y: number } | null>(null);
   // Wochen gleiten wie die Tageskarten: drei Wochen nebeneinander, die mittlere ist sichtbar.
-  // k = welche der drei gerade in der Mitte steht (1 = aktuelle), wdx = Fingerversatz in px.
+  // Während des Ziehens wird die Spur direkt verschoben (kein Neuzeichnen der Wochen, läuft auf der GPU) –
+  // React rechnet erst beim Umschalten der Woche wieder.
   const track = useRef<HTMLDivElement>(null);
-  const [k, setK] = useState(1);
-  const [wdx, setWdx] = useState(0);
+  const viewport = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState<number | null>(null);
-  const [wAnim, setWAnim] = useState(false);
-  const [wCurve, setWCurve] = useState(() => spring({ response: 0.35 }));
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const pendingRef = useRef<number | null>(null);
+  pendingRef.current = pending;
   const wTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const wGesture = useRef<{ x: number; y: number; lock: 'h' | 'v' | null; base: number } | null>(null);
-  const wVel = useRef(new Velocity());
+  const wAnimTo = useRef<number | null>(null); // Zielwoche, solange eine Gleit-Animation läuft
+  const queued = useRef<{ np: number; v: number; from: number } | null>(null);
   const wSwipedAt = useRef(0);
   const stride = () => (track.current?.offsetWidth ?? 358) + 32;
-  /** zur Woche `target` gleiten (Fingergeschwindigkeit wird übernommen), danach umschalten */
-  const goTo = (target: number, v = 0) => {
-    const np = Math.max(-8, Math.min(3, target));
-    if (np === page) return;
-    const dir = np > page ? 1 : -1;
-    const remaining = Math.max(1, stride() - Math.abs(wdx));
-    const sp = spring({ damping: 1, response: 0.35, velocity: Math.abs(v), distance: remaining });
+  /** Spur setzen: k = Woche in der Mitte (0 links, 1 aktuell, 2 rechts), dx = Versatz in px */
+  const place = (k: number, dx: number, transition = 'none') => {
+    const el = track.current;
+    if (!el) return;
+    el.style.transition = transition;
+    el.style.transform = `translate3d(calc(${k} * (-100% - 2rem) + ${dx}px), 0, 0)`;
+  };
+  /** von der aktuellen Lage (dx relativ zur Mitte) zur Woche np gleiten, Fingergeschwindigkeit wird übernommen */
+  const animateTo = (np: number, v: number, from: number) => {
+    const cur = pageRef.current;
+    const dir = np > cur ? 1 : -1;
+    const sp = spring({ damping: 1, response: 0.35, velocity: Math.abs(v), distance: Math.max(1, stride() - Math.abs(from)) });
     clearTimeout(wTimer.current);
-    setPending(np);
-    setWCurve(sp);
-    setWAnim(true);
-    setK(1 + dir);
-    setWdx(0);
+    wAnimTo.current = np;
+    place(1 + dir, 0, springTransition(['transform'], sp));
     try {
       navigator.vibrate?.(6);
     } catch {
       /* ignore */
     }
     wTimer.current = setTimeout(() => {
+      wAnimTo.current = null;
       setPage(np);
       setPending(null);
-      setWAnim(false);
-      setK(1);
     }, sp.ms);
   };
+  /** zur Woche `target` gleiten; liegt sie nicht direkt daneben, wird sie zuerst als Nachbar eingesetzt */
+  const goTo = (target: number, v = 0, from = 0) => {
+    const np = Math.max(-8, Math.min(3, target));
+    if (np === page) return;
+    if (Math.abs(np - page) === 1 && pendingRef.current == null) animateTo(np, v, from);
+    else {
+      queued.current = { np, v, from };
+      setPending(np);
+    }
+  };
+  // nach dem Umschalten: Spur ohne Animation in die Mitte (vor dem Zeichnen, also ohne Flackern)
+  useLayoutEffect(() => {
+    if (wAnimTo.current == null) place(1, 0);
+  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+  // eingesetzte Zielwoche ist gezeichnet → jetzt gleiten
+  useLayoutEffect(() => {
+    const q = queued.current;
+    if (q && pending === q.np) {
+      queued.current = null;
+      animateTo(q.np, q.v, q.from);
+    }
+  }, [pending]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => clearTimeout(wTimer.current), []);
+  // Wischgeste mit nativen Listenern: senkrechtes Scrollen lässt sich nur so sperren, sobald seitlich gewischt wird
+  useEffect(() => {
+    const el = viewport.current;
+    if (!el) return;
+    const SLOP = 6;
+    let g: { x: number; y: number; lock: 'h' | 'v' | null; base: number; dx: number } | null = null;
+    const vel = new Velocity();
+    const start = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      let base = 0;
+      // mitten im Gleiten gegriffen → an der sichtbaren Position weiterziehen
+      if (wAnimTo.current != null && track.current) {
+        clearTimeout(wTimer.current);
+        const target = wAnimTo.current;
+        wAnimTo.current = null;
+        if (Math.abs(target - pageRef.current) === 1 && pendingRef.current == null) {
+          base = liveTranslate(track.current).x + stride();
+          place(1, base);
+        } else {
+          // Sprung über mehrere Wochen: direkt abschließen
+          setPage(target);
+          setPending(null);
+        }
+      }
+      g = { x: e.touches[0].clientX, y: e.touches[0].clientY, lock: base ? 'h' : null, base, dx: base };
+      vel.reset(e.touches[0].clientX);
+    };
+    const move = (e: TouchEvent) => {
+      if (!g) return;
+      if (dragRef.current) {
+        g = null;
+        place(1, 0, springTransition(['transform'], spring({ response: 0.3 })));
+        return;
+      }
+      const mx = e.touches[0].clientX - g.x;
+      const my = e.touches[0].clientY - g.y;
+      if (!g.lock) {
+        if (Math.abs(mx) < SLOP && Math.abs(my) < SLOP) return;
+        g.lock = Math.abs(mx) > Math.abs(my) ? 'h' : 'v';
+        if (g.lock === 'v') return;
+        // ab hier 1:1 – ohne Satz um die Erkennungsstrecke
+        g.x = e.touches[0].clientX - g.base;
+      }
+      if (g.lock !== 'h') return;
+      if (e.cancelable) e.preventDefault();
+      vel.push(e.touches[0].clientX);
+      const raw = e.touches[0].clientX - g.x;
+      const pg = pageRef.current;
+      const edge = (raw > 0 && pg <= -8) || (raw < 0 && pg >= 3);
+      const st = stride();
+      g.dx = edge ? rubberband(raw, st, 0.35) : Math.max(-st, Math.min(st, raw));
+      place(1, g.dx);
+    };
+    const end = () => {
+      const cur = g;
+      g = null;
+      touch.current = null;
+      if (!cur || cur.lock !== 'h') return;
+      wSwipedAt.current = Date.now();
+      const v = vel.get();
+      const dx = cur.dx;
+      const projected = dx + project(v);
+      const half = stride() / 2;
+      const pg = pageRef.current;
+      if (projected < -half && pg < 3 && dx < -20) goToRef.current(pg + 1, v, dx);
+      else if (projected > half && pg > -8 && dx > 20) goToRef.current(pg - 1, v, dx);
+      else place(1, 0, springTransition(['transform'], spring({ damping: Math.abs(v) > 300 ? 0.8 : 1, response: 0.3, velocity: dx > 0 ? -v : v, distance: Math.max(1, Math.abs(dx)) })));
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    return () => {
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end);
+      el.removeEventListener('touchcancel', end);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const goToRef = useRef(goTo);
+  goToRef.current = goTo;
   const turn = (d: number) => goTo(page + d);
   // Wird unten ein Tag außerhalb der sichtbaren 7 Tage angezeigt, blättert der Streifen mit
   useEffect(() => {
@@ -419,71 +526,10 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
       {/* Wochenleiste: folgt dem Finger 1:1, die Nachbarwoche schiebt sich sichtbar herein; beim Loslassen
           entscheidet der Schwung (projizierte Endposition), eine Feder übernimmt die Fingergeschwindigkeit */}
       <div
+        ref={viewport}
         data-noswipe
         className="-mx-4 -my-2.5 px-4 py-2.5"
         style={{ touchAction: 'pan-y', overflowX: 'clip' }}
-        onTouchStart={(e) => {
-          touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-          let base = 0;
-          // mitten im Gleiten gegriffen → an der sichtbaren Position weiterziehen
-          if (wAnim && pending != null && track.current) {
-            clearTimeout(wTimer.current);
-            const dir = pending > page ? 1 : -1;
-            base = liveTranslate(track.current).x + (1 + dir) * stride();
-            setPage(pending);
-            setPending(null);
-            setK(1);
-            setWAnim(false);
-            setWdx(base);
-          }
-          wGesture.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, lock: base ? 'h' : null, base };
-          wVel.current.reset(e.touches[0].clientX);
-        }}
-        onTouchMove={(e) => {
-          const g = wGesture.current;
-          if (!g) return;
-          if (dragRef.current) {
-            wGesture.current = null;
-            setWAnim(true);
-            setWdx(0);
-            return;
-          }
-          const mx = e.touches[0].clientX - g.x;
-          const my = e.touches[0].clientY - g.y;
-          if (!g.lock) {
-            if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
-            g.lock = Math.abs(mx) > Math.abs(my) * 1.2 ? 'h' : 'v';
-          }
-          if (g.lock !== 'h') return;
-          wVel.current.push(e.touches[0].clientX);
-          const raw = g.base + mx;
-          // am Anfang/Ende der Wochen: Gummiband statt hartem Stopp
-          const edge = (raw > 0 && page <= -8) || (raw < 0 && page >= 3);
-          setWAnim(false);
-          setWdx(edge ? rubberband(raw, stride(), 0.35) : Math.max(-stride(), Math.min(stride(), raw)));
-        }}
-        onTouchEnd={() => {
-          const g = wGesture.current;
-          wGesture.current = null;
-          touch.current = null;
-          if (!g || g.lock !== 'h' || drag) return;
-          wSwipedAt.current = Date.now();
-          const v = wVel.current.get();
-          const projected = wdx + project(v);
-          const half = stride() / 2;
-          if (projected < -half && page < 3 && wdx < -20) goTo(page + 1, v);
-          else if (projected > half && page > -8 && wdx > 20) goTo(page - 1, v);
-          else {
-            setWCurve(spring({ damping: Math.abs(v) > 300 ? 0.8 : 1, response: 0.3, velocity: wdx > 0 ? -v : v, distance: Math.max(1, Math.abs(wdx)) }));
-            setWAnim(true);
-            setWdx(0);
-          }
-        }}
-        onTouchCancel={() => {
-          wGesture.current = null;
-          setWAnim(true);
-          setWdx(0);
-        }}
         onClickCapture={(e) => {
           // der Tipp direkt nach einem Wisch zählt nicht als Auswahl
           if (Date.now() - wSwipedAt.current < 300) {
@@ -492,11 +538,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
           }
         }}
       >
-        <div
-          ref={track}
-          className="flex gap-8"
-          style={{ transform: `translateX(calc(${k} * (-100% - 2rem) + ${wdx}px))`, transition: wAnim ? springTransition(['transform'], wCurve) : 'none' }}
-        >
+        <div ref={track} className="flex gap-8" style={{ transform: 'translate3d(calc(-100% - 2rem), 0, 0)', willChange: 'transform' }}>
           <div key={`w${leftPage}`} className="grid w-full shrink-0 grid-cols-7 gap-1.5" aria-hidden ref={(el) => el?.setAttribute('inert', '')}>
             {leftPage >= -8 && pills(daysOf(leftPage), false)}
           </div>
