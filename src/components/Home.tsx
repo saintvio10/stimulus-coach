@@ -1,3 +1,5 @@
+import { VolumeWeek } from './VolumeWeek';
+import { dayShort, volumeWindow } from '../engine/volumeWindow';
 import { liveTranslate, project, rubberband, spring, springTransition, Velocity } from '../lib/spring';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { exerciseImage } from '../data/exerciseImages';
@@ -847,7 +849,11 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
  */
 function MuscleWeekRings({ session }: { session: PlannedSession }) {
   const exercises = useStore((x) => x.exercises);
+  const { events } = useMuscleStates();
   const [open, setOpen] = useState<MuscleId | null>(null);
+  // gezählt werden die 7 Kalendertage bis zum Tag dieser Einheit (z. B. Sa → So–Sa)
+  const win = volumeWindow(session.date);
+  const isToday = session.date === dateKey();
   const list = session.decisions.filter((d) => d.sets >= 1).sort((a, b) => b.sets - a.sets);
   if (!list.length) return null;
   const parts = (d: PlannedSession['decisions'][number]) => {
@@ -862,7 +868,7 @@ function MuscleWeekRings({ session }: { session: PlannedSession }) {
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between text-[calc(11.5px*var(--dt))] text-muted">
-        <span>Wochenfortschritt · antippen für Details</span>
+        <span>Sätze {win.label} · antippen für Details</span>
         {list.length > 5 && <span>wischen →</span>}
       </div>
       <div data-noswipe className="scroll-x -mx-1 flex gap-1 px-1 pb-0.5">
@@ -891,7 +897,7 @@ function MuscleWeekRings({ session }: { session: PlannedSession }) {
           );
         })}
       </div>
-      <Sheet open={!!sel} onClose={() => setOpen(null)} title={sel ? `${MUSCLE[sel.muscle].label} diese Woche` : ''}>
+      <Sheet open={!!sel} onClose={() => setOpen(null)} title={sel ? `${MUSCLE[sel.muscle].label} · ${win.label}` : ''}>
         {sel &&
           (() => {
             const { full } = parts(sel);
@@ -908,16 +914,16 @@ function MuscleWeekRings({ session }: { session: PlannedSession }) {
                     {full ? '✓ Mit diesem Training ist das Wochenziel erreicht' : `Danach fehlen noch ~${n(rest)} Sätze`}
                   </div>
                   <div className="mt-0.5 text-[calc(13px*var(--dt))] text-muted">
-                    {full ? 'Mehr Sätze würden diese Woche kaum zusätzlichen Reiz bringen – der Plan setzt danach andere Schwerpunkte.' : 'Die kommen bei den nächsten Einheiten dazu – der Plan rechnet das automatisch ein.'}
+                    {full ? 'Mehr Sätze würden in diesen 7 Tagen kaum zusätzlichen Reiz bringen – der Plan setzt danach andere Schwerpunkte.' : 'Die kommen bei den nächsten Einheiten dazu – der Plan rechnet das automatisch ein.'}
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-raised px-2 py-2">
-                    <div className="text-[calc(11px*var(--dt))] text-muted">Erledigt</div>
+                    <div className="text-[calc(11px*var(--dt))] text-muted">{isToday ? 'Erledigt' : 'Bis dahin'}</div>
                     <div className="tnum text-[calc(17px*var(--dt))] font-semibold">{n(sel.vol7)}</div>
                   </div>
                   <div className="rounded-xl bg-raised px-2 py-2">
-                    <div className="text-[calc(11px*var(--dt))] text-muted">Heute</div>
+                    <div className="text-[calc(11px*var(--dt))] text-muted">{isToday ? 'Heute' : dayShort(session.date)}</div>
                     <div className="tnum text-[calc(17px*var(--dt))] font-semibold">+{n(sel.sets)}</div>
                   </div>
                   <div className="rounded-xl bg-raised px-2 py-2">
@@ -925,9 +931,17 @@ function MuscleWeekRings({ session }: { session: PlannedSession }) {
                     <div className="tnum text-[calc(17px*var(--dt))] font-semibold">{n(sel.target)}</div>
                   </div>
                 </div>
+                {isToday ? (
+                  <VolumeWeek events={events} muscle={sel.muscle} target={sel.target} plannedToday={sel.sets} />
+                ) : (
+                  <p className="rounded-xl bg-raised px-3 py-2.5 text-[calc(12.5px*var(--dt))] leading-snug text-muted">
+                    Für {dayShort(session.date)} zählen die 7 Tage <b className="text-fg">{win.label}</b> – inklusive der bis dahin geplanten
+                    Einheiten. Was davor liegt, ist an diesem Tag schon wieder herausgefallen.
+                  </p>
+                )}
                 {exs.length > 0 && (
                   <div>
-                    <div className="label mb-1.5">Heute dafür</div>
+                    <div className="label mb-1.5">{isToday ? 'Heute dafür' : `${dayShort(session.date)} dafür`}</div>
                     <ul className="flex flex-col gap-1 text-[calc(13px*var(--dt))]">
                       {exs.map(({ pe, ex }) => (
                         <li key={pe.exerciseId} className="flex justify-between gap-2">
@@ -941,7 +955,8 @@ function MuscleWeekRings({ session }: { session: PlannedSession }) {
                   </div>
                 )}
                 <p className="text-[calc(12px*var(--dt))] leading-relaxed text-muted">
-                  Gezählt werden die letzten 7 Tage (nicht Mo–So), wie überall in der App. Sätze, in denen der Muskel nur mithilft (z. B. Bizeps beim Rudern), zählen halb. Das Wochenziel richtet sich nach deiner Priorität und wie oft du trainierst. Ring: blass = erledigt, kräftig = heute, grün = Ziel erreicht.
+                  Wochenziel = Sätze in 7 Tagen, überall in der App gleich: Ein Training zählt am Trainingstag und den 6 Tagen danach – nicht Mo–So,
+                  damit ein Training vom Sonntag am Montag nicht „vergessen“ wird. So zählen auch die Studien zum Wochenvolumen. Sätze, in denen der Muskel nur mithilft (z. B. Bizeps beim Rudern), zählen halb. Das Wochenziel richtet sich nach deiner Priorität und wie oft du trainierst. Ring: blass = erledigt, kräftig = heute, grün = Ziel erreicht.
                 </p>
               </div>
             );

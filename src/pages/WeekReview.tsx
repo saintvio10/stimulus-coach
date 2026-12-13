@@ -1,3 +1,4 @@
+import { rangeLabel } from '../engine/volumeWindow';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Clock, Dumbbell, Flame, Layers, Scale, Target, TrendingUp, Trophy, Footprints } from 'lucide-react';
 import { useStore } from '../lib/store';
@@ -163,7 +164,7 @@ export default function WeekReviewPage() {
 
           <Card>
             <SectionTitle>Volumen je Muskel</SectionTitle>
-            <p className="-mt-1 mb-3 text-[calc(12px*var(--dt))] text-muted">Sätze diese Woche · Strich = Wochenziel · grau = Vorwoche</p>
+            <p className="-mt-1 mb-3 text-[calc(12px*var(--dt))] text-muted">Sätze in dieser Kalenderwoche ({rangeLabel(start, addDays(start, 6))}) · Strich = Wochenziel · grau = Vorwoche</p>
             <ul className="flex flex-col gap-2.5">
               {r.muscles.map((m) => {
                 const max = Math.max(m.target * 1.25, m.sets, m.prev, 1);

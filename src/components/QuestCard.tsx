@@ -86,7 +86,7 @@ export function QuestCard({ bare }: { bare?: boolean } = {}) {
           {all ? <Check size={16} strokeWidth={3} /> : <Target size={15} />}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[calc(14px*var(--dt))] font-medium">Wochen-Aufgaben</span>
+          <span className="block text-[calc(14px*var(--dt))] font-medium">Wochen-Aufgaben <span className="font-normal text-muted">· Mo–So</span></span>
           <span className={cn('block text-[calc(12px*var(--dt))]', fresh.length ? 'text-rec-green' : 'text-muted')}>
             {fresh.length ? `Neu geschafft: ${quests.filter((q) => fresh.includes(q.id)).map((q) => q.title).join(', ')}` : all ? 'Woche gemeistert 🎉' : `${done} von ${quests.length} erledigt · ${daysLeft === 1 ? 'letzter Tag' : `noch ${daysLeft} Tage`}`}
           </span>

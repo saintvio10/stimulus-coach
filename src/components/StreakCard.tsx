@@ -61,7 +61,7 @@ export function StreakCard({ bare }: { bare?: boolean } = {}) {
           ))}
         </div>
         <span className="tnum text-[calc(12px*var(--dt))] text-muted">
-          {i.thisWeek}/{i.goal} diese Woche
+          {i.thisWeek}/{i.goal} diese Woche (Mo–So)
         </span>
         <ChevronDown size={15} className={cn('shrink-0 text-muted transition', open && 'rotate-180')} />
       </div>

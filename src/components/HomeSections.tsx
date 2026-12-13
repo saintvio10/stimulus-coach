@@ -1,3 +1,5 @@
+import { rangeLabel } from '../engine/volumeWindow';
+import { endOfWeek, startOfWeek } from '../lib/utils';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Activity, BarChart3, ChevronDown, ChevronRight, HeartPulse, Sprout, Trophy } from 'lucide-react';
 import { useStore } from '../lib/store';
@@ -65,7 +67,9 @@ export function WeekCard({ plan }: { plan: Plan }) {
   return (
     <section className="card flex flex-col gap-3 p-4" data-testid="week-card">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-[calc(17px*var(--dt))] font-semibold tracking-tight">Diese Woche</h2>
+        <h2 className="text-[calc(17px*var(--dt))] font-semibold tracking-tight">
+          Diese Woche <span className="tnum text-[calc(12px*var(--dt))] font-normal text-muted">Mo–So · {rangeLabel(startOfWeek(today), endOfWeek(today))}</span>
+        </h2>
         <span className="tnum text-[calc(12px*var(--dt))] text-muted">
           {streak.thisWeek}/{streak.goal} Einheiten{hasDone && streak.weeks ? ` · 🔥 ${streak.weeks} Wo.` : ''}
         </span>

@@ -10,6 +10,8 @@ import { FigureFrame, MuscleFigure } from '../components/MuscleFigure';
 import { RecoveryBars } from '../components/RecoveryBars';
 import { GrowthCard } from '../components/GrowthCard';
 import { Insight } from '../components/Insight';
+import { VolumeWeek } from '../components/VolumeWeek';
+import { volumeWindow } from '../engine/volumeWindow';
 import { MUSCLE, MUSCLES, RECOVERY_COLORS, RECOVERY_LABEL, isReached, minDose14, prioText, priorityWeight, weeklyTarget, type RecoveryColor } from '../lib/muscles';
 import type { AppData, MuscleId } from '../lib/types';
 import { personalTarget } from '../engine/planner';
@@ -52,10 +54,10 @@ export default function MusclesPage() {
         tone={insight.worst && insight.worst.gap > 0.4 ? 'yellow' : 'green'}
         title={
           insight.worst && insight.worst.gap > 0.1
-            ? `In den letzten 7 Tagen fehlt am meisten: ${insight.worst.m.label} (${fmtNum(insight.worst.vol)} von ${fmtNum(insight.worst.tgt)} Sätzen)`
-            : 'Alle Muskeln liegen in den letzten 7 Tagen im Ziel'
+            ? `${volumeWindow().label}: am meisten fehlt ${insight.worst.m.label} (${fmtNum(insight.worst.vol)} von ${fmtNum(insight.worst.tgt)} Sätzen)`
+            : `${volumeWindow().label}: alle Muskeln im Ziel`
         }
-        text={`${insight.inTarget} von ${insight.total} Muskeln im Wochenziel (letzte 7 Tage, ab 90 %) · ${insight.ready} erholt und bereit`}
+        text={`${insight.inTarget} von ${insight.total} Muskeln im Wochenziel (Sätze der letzten 7 Tage, ${volumeWindow().label}, ab 90 %) · ${insight.ready} erholt und bereit`}
       />
       <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
         <Card className="flex flex-col gap-3">
@@ -114,6 +116,7 @@ export default function MusclesPage() {
 
       <Card>
         <SectionTitle>Alle Muskelgruppen</SectionTitle>
+        <p className="-mt-1 mb-2 text-[calc(12px*var(--dt))] text-muted">Sätze der letzten 7 Tage ({volumeWindow().label}) · antippen für die Tage im Einzelnen</p>
         <div className="grid gap-1.5 sm:grid-cols-2">
           {MUSCLES.map((m) => {
             const x = states[m.id];
@@ -183,6 +186,12 @@ function MuscleDetails({ sel, states, events, plan }: { sel: MuscleId; states: R
         <Tile label="Volumenlast 7 T" value={`${fmtNum(st.load7 / 1000, 1)} t`} />
         <Tile label="Wieder bereit" value={readyTxt} />
       </div>
+      <div>
+        <VolumeWeek events={events} muscle={sel} target={target} />
+        <div className="mt-2" aria-label={`${fmtNum(st.vol7)} von ${fmtNum(target)} Sätzen im Wochenziel`}>
+          <Bar value={st.vol7 / target} marker={minDose14(sel, s.profile, spw, s.settings) / 2 / target} />
+        </div>
+      </div>
       <div className="rounded-xl bg-raised p-3 text-[calc(12.5px*var(--dt))]">
         <div className="font-medium">{recoveryInfo(st).advice}</div>
         <div className="mt-0.5 text-muted">Grundlage: {recoveryInfo(st).basis}.</div>
@@ -200,15 +209,6 @@ function MuscleDetails({ sel, states, events, plan }: { sel: MuscleId; states: R
           <p className="mt-1 text-muted">{adj?.reason ?? 'Noch zu wenig Daten (mind. 3 Einheiten über 3 Wochen).'}</p>
         </div>
       )}
-      <div>
-        <div className="mb-1.5 flex justify-between text-[calc(12px*var(--dt))]">
-          <span className="text-muted">7-Tage-Volumen vs. Ziel</span>
-          <span className={cn('tnum', isReached(st.vol7, target) && 'font-semibold text-rec-green')}>
-            {fmtNum(st.vol7)} / {fmtNum(target)} Sätze
-          </span>
-        </div>
-        <Bar value={st.vol7 / target} marker={minDose14(sel, s.profile, spw, s.settings) / 2 / target} />
-      </div>
       <div className="rounded-xl bg-raised p-3 text-[calc(13px*var(--dt))]">
         <div className="label mb-1">Empfohlener nächster Reiz</div>
         {meta.indirectOnly ? (
@@ -225,7 +225,7 @@ function MuscleDetails({ sel, states, events, plan }: { sel: MuscleId; states: R
         {st.soreness > 0 && <p className="mt-1 text-rec-orange">Muskelkater gemeldet – fließt in die Schätzung ein.</p>}
       </div>
       <div>
-        <SectionTitle className="mb-2">Historische Entwicklung (Sätze/Woche)</SectionTitle>
+        <SectionTitle className="mb-2">Verlauf (Sätze je 7 Tage · Datum = erster Tag)</SectionTitle>
         <div className="h-40">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={hist} margin={{ top: 4, right: 4, bottom: 0, left: -24 }}>

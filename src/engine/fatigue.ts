@@ -105,6 +105,17 @@ export function sorenessFor(m: MuscleId, at: number, checkIns: Record<string, Ch
   return best;
 }
 
+/** Beginn (lokale Mitternacht) des 7- bzw. 14-Tage-Fensters, das am Tag von `at` endet */
+export function volumeCutoffs(at: number): { from7: number; from14: number } {
+  const d = new Date(at);
+  d.setHours(0, 0, 0, 0);
+  const from7 = new Date(d);
+  from7.setDate(d.getDate() - 6);
+  const from14 = new Date(d);
+  from14.setDate(d.getDate() - 13);
+  return { from7: from7.getTime(), from14: from14.getTime() };
+}
+
 function decayed(events: StimulusEvent[], m: MuscleId, at: number): number {
   const tau = MUSCLE[m].tau * HOUR;
   let f = 0;
@@ -130,16 +141,18 @@ export function computeMuscleState(
     load7 = 0;
   let lastDirect: number | null = null;
   let lastAny: number | null = null;
+  // Volumen nach Kalendertagen: ein Training zählt am Trainingstag und den 6 Tagen danach (7 Tage), bzw. 14 Tage.
+  // So lässt sich genau sagen, welche Tage gezählt werden und wann Sätze wieder herausfallen (vorher: 7 × 24 h ab jetzt).
+  const { from7, from14 } = volumeCutoffs(at);
   for (const e of events) {
     if (e.muscle !== m || e.t > at) continue;
-    const age = at - e.t;
-    if (age <= 7 * DAY) {
+    if (e.t >= from7) {
       vol7 += e.sets;
       load7 += e.load;
       if (e.direct) direct7 += e.sets;
       else indirect7 += e.sets;
     }
-    if (age <= 14 * DAY) {
+    if (e.t >= from14) {
       vol14 += e.sets;
       if (e.direct) direct14 += e.sets;
       else indirect14 += e.sets;
@@ -210,19 +223,24 @@ export function computeAllStates(
 
 /** Wöchentliche Satzzahlen (fraktional) der letzten n Wochen für einen Muskel */
 export function weeklySeries(events: StimulusEvent[], m: MuscleId, weeks: number, now = Date.now()) {
+  // Blöcke à 7 Kalendertage, rückwärts ab heute – der letzte Balken ist genau das 7-Tage-Volumen der App
   const out: { label: string; direct: number; indirect: number }[] = [];
+  const { from7 } = volumeCutoffs(now);
   for (let w = weeks - 1; w >= 0; w--) {
-    const end = now - w * 7 * DAY;
-    const start = end - 7 * DAY;
+    const startD = new Date(from7);
+    startD.setDate(startD.getDate() - 7 * w);
+    const endD = new Date(startD);
+    endD.setDate(endD.getDate() + 7);
+    const start = startD.getTime();
+    const end = Math.min(endD.getTime(), now + 1);
     let direct = 0,
       indirect = 0;
     for (const e of events) {
-      if (e.muscle !== m || e.t <= start || e.t > end) continue;
+      if (e.muscle !== m || e.t < start || e.t >= end) continue;
       if (e.direct) direct += e.sets;
       else indirect += e.sets;
     }
-    const d = new Date(start + DAY);
-    out.push({ label: `${d.getDate()}.${d.getMonth() + 1}.`, direct: +direct.toFixed(1), indirect: +indirect.toFixed(1) });
+    out.push({ label: `${startD.getDate()}.${startD.getMonth() + 1}.`, direct: +direct.toFixed(1), indirect: +indirect.toFixed(1) });
   }
   return out;
 }

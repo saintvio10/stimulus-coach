@@ -9,6 +9,7 @@ import { lastForMuscle, pickForMuscle } from '../engine/muscleQuick';
 import { cn, dateKey, fmtNum, fmtShortDay } from '../lib/utils';
 import type { AppData, MuscleId } from '../lib/types';
 import { Button, Sheet } from './ui';
+import { VolumeWeek } from './VolumeWeek';
 import { unlockAudio } from './RestTimer';
 import { haptic } from '../lib/gestures';
 
@@ -19,7 +20,7 @@ import { haptic } from '../lib/gestures';
 export function MuscleQuick({ muscle, onClose }: { muscle: MuscleId | null; onClose: () => void }) {
   const s = useStore();
   const data = s as unknown as AppData;
-  const { states } = useMuscleStates();
+  const { states, events } = useMuscleStates();
   const plan = usePlan();
   const go = useRouter((r) => r.go);
   const toast = useToast((t) => t.show);
@@ -79,16 +80,10 @@ export function MuscleQuick({ muscle, onClose }: { muscle: MuscleId | null; onCl
           </div>
         </div>
         <div className="rounded-2xl bg-raised px-3.5 py-3">
-          <div className="flex items-baseline justify-between text-[calc(13px*var(--dt))]">
-            <span className="text-muted">Sätze letzte 7 Tage</span>
-            <span className="tnum">
-              <b className={cn(pct >= 0.95 && 'text-rec-green')}>{fmtNum(st.vol7)}</b>
-              <span className="text-muted"> / {fmtNum(target)} Ziel</span>
-            </span>
+          <div className="mb-2 h-2 overflow-hidden rounded-full bg-bg">
+            <div className={cn('h-full rounded-full', pct >= 0.9 ? 'bg-rec-green' : 'bg-accent')} style={{ width: `${pct * 100}%` }} />
           </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-bg">
-            <div className={cn('h-full rounded-full', pct >= 0.95 ? 'bg-rec-green' : 'bg-accent')} style={{ width: `${pct * 100}%` }} />
-          </div>
+          <VolumeWeek events={events} muscle={muscle} target={target} />
           <div className="tnum mt-1.5 text-[calc(11.5px*var(--dt))] text-muted">
             {fmtNum(st.direct7)} direkt + {fmtNum(st.indirect7)} indirekt (halb gezählt)
           </div>
