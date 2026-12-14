@@ -1,3 +1,4 @@
+import { lastSetsFor, setGoals } from '../components/FocusProgress';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { haptic, useLongPress, useScrub } from '../lib/gestures';
 import { SwipeComplete } from '../components/SwipeComplete';
@@ -471,6 +472,8 @@ function ExerciseCard({
       rir: doneRir,
       failure: doneFailure,
       rirSet: st.rirSet ?? false,
+      // angezeigtes Satzziel festhalten – spätere Korrekturen anderer Sätze ändern es nicht mehr
+      goal: setGoals(se, advice, lastSetsFor(ex.id, prior))[idx]?.goal,
       ...(uni ? { repsL: repL ?? advice.repTarget, repsR: repR ?? advice.repTarget, sides: ex.linkSides === false ? ('split' as const) : ('linked' as const) } : {}),
     });
     const isLast = idx === se.sets.length - 1;

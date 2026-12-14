@@ -1,3 +1,4 @@
+import { comparableLoads } from './sessionStats';
 import { confirmedRir } from './style';
 import type { CheckIn, Exercise, Session, SessionExercise, Settings } from '../lib/types';
 import { adviseExercise, exposures, repGoal } from './progression';
@@ -122,8 +123,9 @@ function lastSetFor(ex: Exercise, k: number, prior: Session[]) {
  */
 export function repsToBeat(last: { w: number; reps: number }, w: number, bodyweight = false): number | null {
   if (Math.abs(last.w - w) < 1e-9) return last.reps + 1;
-  // Körpergewichtsübung mit anderem Zusatzgewicht: keine Umrechnung möglich (Körpergewicht fehlt)
-  if (bodyweight || w <= 0 || last.w <= 0) return null;
+  // Umrechnung über die Kraftschätzung nur bei vergleichbaren Gewichten – dieselbe Regel wie in der Trainingszusammenfassung
+  // (Gewichte > 20 % auseinander bzw. Körpergewicht mit anderem Zusatzgewicht: nicht vergleichbar)
+  if (w <= 0 || last.w <= 0 || !comparableLoads(w, last.w, bodyweight)) return null;
   const target = e1rm(last.w, last.reps);
   for (let r = 1; r <= 40; r++) if (e1rm(w, r) > target + 1e-9) return r;
   return null;
@@ -139,6 +141,8 @@ export interface BeatInfo {
   last: { w: number; reps: number; date: string; same: boolean };
   /** Wdh. bei diesem Gewicht, um das letzte Mal zu übertreffen */
   need: number | null;
+  /** Gewicht mit dem letzten Mal vergleichbar (sonst keine Aussage „stärker als letztes Mal“) */
+  comparable: boolean;
   /** Wdh. bei diesem Gewicht für einen Rekord (1 = schon das Gewicht ist ein Rekord) */
   pr: number | null;
 }
@@ -148,16 +152,17 @@ export function beatInfo(ex: Exercise, k: number, prior: Session[], history: Ses
   const last = lastSetFor(ex, k, prior);
   if (!last) return null;
   if (ex.equipment !== 'bodyweight' && !(w > 0)) return null;
-  // Körpergewicht mit anderem Zusatzgewicht als zuletzt: kein Ziel „stärker als letztes Mal“ (nicht vergleichbar)
-  if (ex.equipment === 'bodyweight' && Math.abs(last.w - w) > 1e-9) return null;
-  const need = repsToBeat(last, w, ex.equipment === 'bodyweight');
+  const bw = ex.equipment === 'bodyweight';
+  // nicht vergleichbares Gewicht: kein Ziel „stärker als letztes Mal“ – ein Gewichtsrekord bleibt aber möglich
+  const comparable = Math.abs(last.w - w) < 1e-9 || comparableLoads(w, last.w, bw);
+  const need = comparable ? repsToBeat(last, w, bw) : null;
   let pr: number | null = null;
   for (let r = 1; r <= 40; r++)
     if (setPR(history, session, ex, { id: '__probe', w, reps: r, rir: null })) {
       pr = r;
       break;
     }
-  return { w, last, need: need != null && need <= 40 ? need : null, pr };
+  return { w, last, need: need != null && need <= 40 ? need : null, pr, comparable };
 }
 
 export interface SetFeedback {
@@ -190,8 +195,8 @@ export function setFeedback(
   const r = done.reps;
   const parts = [`${r} Wdh.`, `Ziel ${goal}`];
   if (sameW && lr != null) parts.push(`letztes Mal ${lr}${r !== lr ? ` (${r > lr ? '+' : ''}${r - lr})` : ''}`);
-  else if (l && ex.equipment !== 'bodyweight') {
-    // Leistung aus geschafften Wdh. (wie Rekorde und Verlauf) – nicht bei Körpergewicht (Zusatzgewicht allein ist keine Last)
+  else if (l && comparableLoads(done.w, l.weight ?? 0, ex.equipment === 'bodyweight')) {
+    // Leistung aus geschafften Wdh. (wie Rekorde und Verlauf) – nur bei vergleichbarem Gewicht (wie die Zusammenfassung)
     const a = e1rm(l.weight ?? 0, lr ?? 0);
     const b = e1rm(done.w, r);
     if (a > 0) parts.push(`Kraft ${b >= a ? '+' : ''}${fmtNum(((b - a) / a) * 100, 1)} %`);

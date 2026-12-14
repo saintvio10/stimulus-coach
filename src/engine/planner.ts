@@ -1072,7 +1072,8 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
     dates = [today];
   } else if (uncertain) {
     // Unsichere Woche: nur der nächste mögliche Tag – aber nur, wenn er in die Limits passt
-    const cands = horizon.filter((d) => availOf(d) !== 'no');
+    // wie im normalen Modus: an Tagen mit großem Sporttermin (z. B. Skitag) kein zusätzliches Studio-Training
+    const cands = horizon.filter((d) => availOf(d) !== 'no' && !sportDays.has(d));
     const first = cands.find((d) => runAt(d, []) <= maxCons && worstWindow([d]).n <= cap);
     if (first) dates = [first];
     for (const d of cands) {

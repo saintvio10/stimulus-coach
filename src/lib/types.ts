@@ -111,6 +111,8 @@ export interface SetLog {
   editedAt?: number;
   /** einseitige Übung: Seiten getrennt gemessen ('split') oder gemeinsam eingetragen ('linked'); fehlt bei älteren Sätzen */
   sides?: 'linked' | 'split';
+  /** beim Abhaken angezeigtes Satzziel (Wdh.) – bleibt fest, auch wenn später andere Sätze korrigiert werden */
+  goal?: number;
 }
 
 export type AdviceType = 'new' | 'increase' | 'extend' | 'hold' | 'decrease' | 'deload';

@@ -19,13 +19,23 @@ interface SetGoal {
  * innerhalb deines Zielbereichs). Neues/anderes Gewicht → Richtwert aus der Empfehlung, pro Folgesatz ~1 Wdh. weniger
  * (normale Ermüdung), nie unter dem unteren Ende des Bereichs. Modellregel – entscheidend bleibt: im Zielbereich, nah am Versagen.
  */
+/** Sätze vom letzten Mal (für Satzziele) – RIR nur, wenn bestätigt */
+export function lastSetsFor(exerciseId: string, prior: Session[]): { w: number; r: number; rir: number | null }[] | null {
+  const lastExp = exposures(exerciseId, prior)[0];
+  return lastExp ? lastExp.sets.map((x) => ({ w: x.weight ?? 0, r: x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0, rir: confirmedRir(x, lastExp.targetRir) })) : null;
+}
+
 export function setGoals(se: SessionExercise, advice: ProgressionAdvice | null, last: { w: number; r: number; rir?: number | null }[] | null): SetGoal[] {
   const curIdx = se.sets.findIndex((x) => !x.done);
   return se.sets.map((x, k) => {
     const w = x.weight ?? null;
     const l = last?.[k] ?? null;
-    // erledigte Sätze behalten ihr damaliges Ziel (ohne den eigenen Satz einzurechnen); offene passen sich an die heutige Leistung an
-    const goal = repGoal({ k, w, repMin: se.repMin, repMax: se.repMax, targetRir: se.targetRir, today: se.sets, last: l, capacity: advice?.capacity, repTarget: advice?.repTarget });
+    // erledigte Sätze: das beim Abhaken gespeicherte Ziel (bleibt fest, auch wenn später frühere Sätze korrigiert werden);
+    // ältere Sätze ohne gespeichertes Ziel: wie bisher berechnet. Offene Sätze passen sich an die heutige Leistung an.
+    const goal =
+      x.done && x.goal != null
+        ? x.goal
+        : repGoal({ k, w, repMin: se.repMin, repMax: se.repMax, targetRir: se.targetRir, today: se.sets, last: l, capacity: advice?.capacity, repTarget: advice?.repTarget });
     const r = x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps;
     return { k, w, goal, last: l, today: x.done && r != null ? { w: x.weight ?? 0, r, rir: x.failure ? 0 : x.rir } : null, current: k === curIdx };
   });
@@ -66,14 +76,20 @@ export function FocusProgress({
   const bw = ex.equipment === 'bodyweight';
   const fmtSet = (s: { w: number; r: number } | null) => (s ? (bw && !s.w ? `${s.r}` : `${fmtNum(s.w)}×${s.r}`) : '–');
 
-  // Vergleich auf gleicher Satzzahl (fair, solange die Übung noch läuft)
+  // Vergleich auf gleicher Satzzahl: die ersten m Sätze heute vs. die ersten m Sätze damals (m = kleinere Satzzahl).
+  // Zusätzliche Sätze heute sind mehr Volumen, aber keine Steigerung pro Satz → getrennt ausgewiesen.
   const n = doneToday.length;
-  const lastSame = last ? last.sets.slice(0, n) : [];
+  const m = Math.min(n, last?.sets.length ?? 0);
+  const lastSame = last ? last.sets.slice(0, m) : [];
+  const todaySame = doneToday.slice(0, m);
+  const extraSets = doneToday.slice(m);
   const metric = bw ? 'Wdh.' : 'kg × Wdh.';
   const volOf = (sets: { w: number; r: number }[]) => (bw ? sets.reduce((a, x) => a + x.r, 0) : vol(sets));
   const vToday = volOf(doneToday);
+  const vSame = volOf(todaySame);
   const vLast = volOf(lastSame);
-  const diff = n && vLast ? ((vToday - vLast) / vLast) * 100 : null;
+  const vExtra = volOf(extraSets);
+  const diff = m && vLast ? ((vSame - vLast) / vLast) * 100 : null;
   const bestToday = doneToday.length ? Math.max(...doneToday.map((x) => e1rm(x.w, x.r))) : 0;
   const bestLast = last ? Math.max(...last.sets.map((x) => e1rm(x.w, x.r))) : 0;
 
@@ -100,7 +116,8 @@ export function FocusProgress({
             </div>
             {diff != null && (
               <div className="-mt-1 text-[calc(11px*var(--dt))] text-fg/60">
-                Verglichen auf gleicher Satzzahl: heute {n} {n === 1 ? 'Satz' : 'Sätze'} = {fmtNum(vToday, 0)} · letztes Mal nach {n} = {fmtNum(vLast, 0)}
+                Verglichen auf gleicher Satzzahl: je {m} {m === 1 ? 'Satz' : 'Sätze'} – heute {fmtNum(vSame, 0)} · letztes Mal {fmtNum(vLast, 0)}
+                {extraSets.length > 0 && ` · dazu ${extraSets.length} zusätzliche${extraSets.length === 1 ? 'r Satz' : ' Sätze'} (+${fmtNum(vExtra, 0)})`}
               </div>
             )}
             <div className="flex h-28 items-end gap-1.5" role="img" aria-label="Verlauf Volumen je Einheit">

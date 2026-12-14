@@ -45,6 +45,10 @@ export function BeatHint({ info, reps, dark, className }: { info: BeatInfo; reps
             <>
               Schaffst du <b className={cn('font-semibold', strong)}>{need} Wdh.</b>, bist du stärker als letztes Mal
             </>
+          ) : info.comparable === false && w > last.w ? (
+            <>Deutlich mehr Gewicht als letztes Mal – nicht direkt vergleichbar</>
+          ) : info.comparable === false ? (
+            <>Deutlich anderes Gewicht als letztes Mal – sauber im Wdh.-Bereich bleiben</>
           ) : (
             <>Leichter als letztes Mal – sauber im Wdh.-Bereich bleiben</>
           )}

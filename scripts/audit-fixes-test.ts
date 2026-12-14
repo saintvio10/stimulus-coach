@@ -8,6 +8,16 @@ import { comparablePoints } from '../src/engine/strength';
 import { confirmedRir } from '../src/engine/style';
 import { repGoal } from '../src/engine/progression';
 import { setPR } from '../src/engine/prs';
+import { repsToBeat } from '../src/engine/verdict';
+import { liveAdjust } from '../src/engine/liveAdjust';
+import { buildPlan } from '../src/engine/planner';
+import { useStore } from '../src/lib/store';
+import { FocusProgress, lastSetsFor, setGoals } from '../src/components/FocusProgress';
+import { GoalBanner } from '../src/components/GoalBanner';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { defaultData as fixture } from './profile-fixture';
+import { addDays, parseKey, HOUR, uid } from '../src/lib/utils';
 
 let fails = 0;
 const ok = (c: boolean, m: string) => {
@@ -53,6 +63,16 @@ const sess = (id: string, date: string, exId: string, sets: SetLog[], o: Partial
   const a0 = { ...dd(), nutrition: { '2026-12-10': { entries: [], creatine: true } }, updatedAt: T } as unknown as AppData;
   const b0 = { ...dd(), nutrition: { '2026-12-10': { entries: [{ id: 'F2', name: 'x', kcal: 1 }], creatine: false } }, updatedAt: T + 1000 } as unknown as AppData;
   ok(syncMerge(a0, b0, T + 2000).nutrition['2026-12-10'].creatine === true, 'Kreatin ohne Zeitstempel: Haken vom anderen Gerät bleibt erhalten');
+  // Die App selbst setzt die Zeitstempel (sonst würde M1 in der Praxis nicht greifen)
+  const st0 = useStore.getState();
+  st0.addFood('2026-12-11', { name: 'Testbrot', kcal: 200 } as never);
+  const fid = useStore.getState().nutrition['2026-12-11'].entries[0].id;
+  const t0 = Date.now();
+  useStore.getState().updateFood('2026-12-11', fid, { grams: 120 });
+  const fe = useStore.getState().nutrition['2026-12-11'].entries[0];
+  ok(fe.editedAt != null && fe.editedAt >= t0, 'Essenseintrag bearbeiten setzt den Bearbeitungszeitpunkt (editedAt)');
+  useStore.getState().setCreatine('2026-12-11', true);
+  ok((useStore.getState().nutrition['2026-12-11'].creatineAt ?? 0) >= t0, 'Kreatin setzen speichert den Zeitpunkt (creatineAt)');
   // erledigte Sätze des anderen Geräts gehen weiterhin nie verloren
   const two = sess('S1', '2026-12-10', 'lat-pulldown', [set(60, 8, { id: 'X1', doneAt: T + 600_000 }), set(60, 7, { id: 'X2', doneAt: T + 700_000 })]);
   const one = sess('S1', '2026-12-10', 'lat-pulldown', [set(60, 8, { id: 'X1', doneAt: T + 600_000 })]);
@@ -94,9 +114,18 @@ const sess = (id: string, date: string, exId: string, sets: SetLog[], o: Partial
   const st2 = sessionStats(real, [real], base.exercises);
   ok(st2.avgRir === 1 && st2.failureSets === 1, `Bestätigte Angaben zählen weiter (Ø ${st2.avgRir}, Versagen ${st2.failureSets})`);
   // Satzziel nächstes Mal: Vorauswahl = Ziel-RIR angenommen (wie die Kernlogik)
-  const l = s.exercises[0].sets[0];
-  const g = repGoal({ k: 0, w: 60, repMin: 8, repMax: 12, targetRir: 1, today: [], last: { w: 60, r: 10, rir: confirmedRir(l, 1) } });
-  ok(g === 11, `Satzziel nach 60×10 mit Vorauswahl-MV: 11 Wdh. (${g})`);
+  // über dieselbe Verdrahtung wie Satzziel-Anzeige (GoalBanner/FocusProgress) und Speichern beim Abhaken (lastSetsFor)
+  const next = { ...s.exercises[0], sets: [set(60, 0, { done: false, reps: null as unknown as number })] };
+  const g = setGoals(next, null, lastSetsFor('lat-pulldown', [s]))[0].goal;
+  ok(g === 11, `Satzziel nach 60×10 mit Vorauswahl-MV (Verdrahtung wie Anzeige): 11 Wdh. (${g})`);
+  const banner = renderToStaticMarkup(createElement(GoalBanner, { ex: ex('lat-pulldown'), se: next, advice: null, prior: [s] })).replace(/<[^>]+>/g, ' ');
+  ok(/\b11\b/.test(banner) && !/\b10\b\s*Wdh/.test(banner), `Satzziel-Anzeige (GoalBanner) zeigt 11 Wdh. („${banner.replace(/\s+/g, ' ').trim().slice(0, 60)}“)`);
+  // Live-Anpassung: Vorauswahl verhält sich wie „keine Angabe“, nicht wie bestätigtes Versagen (10 kg × 8, Ziel 8–12)
+  const liveSe = (o: Partial<SetLog>) => ({ uid: 'x', exerciseId: 'lat-pulldown', repMin: 8, repMax: 12, targetRir: 1, restSec: 120, recWeight: 10, skipped: false, note: '',
+    sets: [set(10, 8, { id: 'la', rir: 0, failure: true, ...o }), set(10, 0, { id: 'lb', done: false, reps: null as unknown as number })] }) as SessionExercise;
+  const lPre = liveAdjust(liveSe({ rirSet: false }), ex('lat-pulldown'), base.settings);
+  const lConf = liveAdjust(liveSe({ rirSet: true }), ex('lat-pulldown'), base.settings);
+  ok(lPre == null && lConf?.to === 5, `Live-Anpassung 10 kg × 8: Vorauswahl-MV → ${lPre ? lPre.to + ' kg' : 'keine'}, bestätigtes Versagen → ${lConf ? lConf.to + ' kg' : 'keine'}`);
   const fb = setFeedback(ex('lat-pulldown'), { ...s.exercises[0], sets: [set(60, 0, { done: false })] }, 0, { w: 60, reps: 11, rir: null }, [s], 10);
   ok(fb.line.includes('Ziel 11'), `Satz-Feedback nutzt dasselbe Ziel („${fb.line}“)`);
 }
@@ -116,6 +145,54 @@ const sess = (id: string, date: string, exId: string, sets: SetLog[], o: Partial
   const cur = sess('r2', '2026-12-08', 'lat-pulldown', []);
   const prs = [1, 5, 8, 10, 11, 14].map((r) => setPR([s1], cur, ex('lat-pulldown'), { id: 'p', w: 55, reps: r, rir: null })?.kind ?? null);
   ok(!prs.includes('e1rm'), `Rekordarten bei 55 kg: ${JSON.stringify(prs)} (keine „Kraftrekord“-Art mehr)`);
+}
+
+// ── Nachprüfung R1: FocusProgress vergleicht wirklich gleiche Satzzahlen, Zusatzsätze getrennt
+{
+  const prev = sess('fa', '2026-12-01', 'cable-lateral', [set(20, 10), set(20, 10), set(20, 10)]);
+  const cur = { ...sess('fb', '2026-12-08', 'cable-lateral', [set(20, 10), set(20, 10), set(20, 10), set(20, 10)]), status: 'active' } as Session;
+  const html = renderToStaticMarkup(createElement(FocusProgress, { ex: ex('cable-lateral'), se: cur.exercises[0], sessionId: cur.id, sessions: [prev, cur], advice: null, part: 'history' }))
+    .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  ok(/(^|\s)0 % ggü\. letztem Mal/.test(html) && /1 zusätzlicher Satz \(\+200\)/.test(html), `3×10×20 kg → 4×10×20 kg: 0 % bei gleicher Satzzahl, Zusatzsatz getrennt („${(html.match(/[+−-]?\d+ % ggü[^·]*/) ?? ['–'])[0].trim()} … ${(html.match(/dazu[^)]*\)/) ?? ['–'])[0]}“)`);
+}
+
+// ── Nachprüfung R2: Uncertain-Modus plant nicht auf einen Tag mit großem Sporttermin
+{
+  const TODAY = '2026-11-23';
+  const d = fixture();
+  d.sessions = [];
+  d.availability = { [TODAY]: 'no', [addDays(TODAY, 1)]: 'no' };
+  d.planOptions.uncertain = true;
+  const ski = addDays(TODAY, 2);
+  d.activities = [{ id: uid(), date: ski, type: 'ski', minutes: 300, intensity: 'hard', planned: true }];
+  const p = buildPlan(d, parseKey(TODAY).getTime() + 8 * HOUR);
+  const days = p.sessions.filter((x) => !x.rest).map((x) => x.date);
+  ok(!days.includes(ski) && days.length > 0, `Uncertain + Skitag ${ski} als erster freier Tag: geplant ${days.join(', ') || 'nichts'}`);
+}
+
+// ── Nachprüfung R3: große Gewichtssprünge – keine Kraftaussage, Gewichtsrekord bleibt
+{
+  const lp = ex('lat-pulldown');
+  const prev = sess('ja', '2026-12-01', 'lat-pulldown', [set(20, 12)]);
+  const cur = sess('jb', '2026-12-08', 'lat-pulldown', [set(30, 8, { done: false })]);
+  const bi = beatInfo(lp, 0, [prev], [prev], cur, 30);
+  const fb = setFeedback(lp, cur.exercises[0], 0, { w: 30, reps: 8, rir: 1 }, [prev], 10);
+  ok(repsToBeat({ w: 20, reps: 12 }, 30) == null && bi?.need == null && bi?.comparable === false, '20×12 → 30 kg (+50 %): kein Live-Ziel „stärker als letztes Mal“');
+  ok(!fb.beat && !/Kraft [+−-]/.test(fb.line) && !/Stärker/.test(fb.title), `… Satz-Feedback ohne Kraftaussage („${fb.title} / ${fb.line}“)`);
+  ok(compareSet({ weight: 30, reps: 8 }, { weight: 20, reps: 12 }).verdict === 'na', '… Zusammenfassung: nicht vergleichbar');
+  ok(setPR([prev], cur, lp, { id: 'x', w: 30, reps: 8, rir: null })?.kind === 'weight', '… legitimer Gewichtsrekord bleibt („Neues Höchstgewicht“)');
+  ok(repsToBeat({ w: 70, reps: 10 }, 75) === 8 && beatInfo(lp, 0, [sess('jc', '2026-12-01', 'lat-pulldown', [set(70, 10)])], [], cur, 75)?.comparable === true, 'vergleichbares Gewicht (70 → 75 kg): Live-Ziel unverändert 8 Wdh.');
+}
+
+// ── Nachprüfung R4: erledigte Satzziele bleiben fest
+{
+  const se: SessionExercise = { uid: 'g', exerciseId: 'lat-pulldown', repMin: 8, repMax: 12, targetRir: 1, restSec: 120, recWeight: 60, skipped: false, note: '',
+    sets: [set(60, 12, { goal: 11 }), set(60, 11, { goal: 11 }), set(60, 0, { done: false, reps: null as unknown as number })] };
+  const last = [{ w: 60, r: 10 }, { w: 60, r: 9 }, { w: 60, r: 8 }];
+  const edited = { ...se, sets: [{ ...se.sets[0], reps: 8 }, se.sets[1], se.sets[2]] };
+  ok(setGoals(edited, null, last)[1].goal === 11, `Satz 2 erledigt mit Ziel 11 → nach Korrektur von Satz 1 weiterhin Ziel ${setGoals(edited, null, last)[1].goal}`);
+  const legacy = { ...edited, sets: edited.sets.map(({ goal, ...x }) => x as SetLog) };
+  ok(setGoals(legacy, null, last)[1].goal !== 11, 'ältere Sätze ohne gespeichertes Ziel: weiterhin berechnet (unverändertes Verhalten)');
 }
 
 console.log(fails ? `\n${fails} FEHLER` : '\nAlle Prüfungen bestanden');

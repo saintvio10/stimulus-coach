@@ -1,13 +1,10 @@
-import { confirmedRir } from '../engine/style';
 import type { Exercise, ProgressionAdvice, Session, SessionExercise } from '../lib/types';
-import { exposures } from '../engine/progression';
 import { cn, fmtNum, loadHint } from '../lib/utils';
-import { setGoals } from './FocusProgress';
+import { lastSetsFor, setGoals } from './FocusProgress';
 
 /** Zielvorgabe des aktuellen Satzes – groß und immer an derselben Stelle (Gewicht × Wdh. · RIR) */
 export function GoalBanner({ ex, se, advice, prior, dark, className }: { ex: Exercise; se: SessionExercise; advice: ProgressionAdvice | null; prior: Session[]; dark?: boolean; className?: string }) {
-  const lastExp = exposures(ex.id, prior)[0];
-  const last = lastExp ? lastExp.sets.map((x) => ({ w: x.weight ?? 0, r: x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0, rir: confirmedRir(x, lastExp.targetRir) })) : null;
+  const last = lastSetsFor(ex.id, prior);
   const goals = setGoals(se, advice, last);
   const cur = goals.find((g) => g.current);
   if (!cur || se.skipped) return null;

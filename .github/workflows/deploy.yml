@@ -15,7 +15,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Verbindliche Regressionstests: schlägt ein Test fehl, wird weder gebaut noch veröffentlicht.
+  test:
+    runs-on: ubuntu-latest
+    env:
+      # Die Tests sind unter UTC validiert (Uhrzeit und Datum beliebig, siehe scripts/ci-tests.sh)
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Typprüfung (App und Testskripte)
+        run: npx tsc -b
+      - name: Regressionstests (Audit, Planung, Progression, Sync, Volumen, Szenarien)
+        run: bash scripts/ci-tests.sh
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
