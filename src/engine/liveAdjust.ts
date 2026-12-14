@@ -1,3 +1,4 @@
+import { confirmedRir } from './style';
 import type { Exercise, SessionExercise, Settings, SetLog } from '../lib/types';
 import { e1rm, fmtNum, nextWeight, prevWeight } from '../lib/utils';
 
@@ -34,7 +35,8 @@ export function liveAdjust(se: SessionExercise, ex: Exercise, settings: Settings
   if (reps == null) return null;
   // Nur vorschlagen, solange der nächste Satz noch mit demselben Gewicht geplant ist
   if ((next.weight ?? w) !== w) return null;
-  const rir = last.failure ? 0 : last.rir;
+  // nur bestätigter RIR; nicht angetippte Vorauswahl → Ziel-RIR angenommen (wie überall)
+  const rir = confirmedRir(last, se.targetRir);
   const isFirst = doneSets.length === 1;
   const step = (n: number, dir: 1 | -1) => {
     let v = w;

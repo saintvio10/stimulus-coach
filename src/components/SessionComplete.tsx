@@ -1,3 +1,4 @@
+import { confirmedRir } from '../engine/style';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BarChart3, Check, Clock, Dumbbell, Flame, Hourglass, Layers, Minus, Repeat2, TrendingDown, TrendingUp, Trophy, X } from 'lucide-react';
 import { useStore } from '../lib/store';
@@ -82,7 +83,7 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
               {isOpen && c && <CompareDetail c={c} />}
               {isOpen &&
                 (c?.prevBest ? (
-                  <CompareTable c={c} sets={sets} bodyweight={!unit} />
+                  <CompareTable c={c} sets={sets} bodyweight={!unit} targetRir={se.targetRir} />
                 ) : (
                 <table className="tnum mb-2 w-full text-left text-[calc(13px*var(--dt))]">
                   <thead>
@@ -99,7 +100,7 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
                         <td className="py-1.5 text-fg/60">{i + 1}</td>
                         <td className="py-1.5 text-fg">{x.weight != null && (x.weight > 0 || unit) ? `${fmtNum(x.weight, 2)} kg` : 'Körpergewicht'}</td>
                         <td className="py-1.5 text-fg">{x.repsL != null && x.repsR != null && x.repsL !== x.repsR ? `L ${x.repsL} · R ${x.repsR}` : x.reps ?? '–'}</td>
-                        <td className="py-1.5 text-right text-fg/70">{x.failure ? 'MV' : x.rir ?? '–'}</td>
+                        <td className="py-1.5 text-right text-fg/70">{rirLabel(x, se.targetRir)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -119,7 +120,13 @@ function SetLogList({ session, delay, cmp = [] }: { session: Session; delay: num
 }
 
 /** Heute vs. letztes Mal, Satz für Satz: bessere Sätze komplett grün, schlechtere rot; unten die Summe */
-function CompareTable({ c, sets, bodyweight }: { c: ExerciseCompare; sets: SetLog[]; bodyweight: boolean }) {
+/** RIR-Spalte: nur bestätigte Angaben – eine nicht angetippte MV-Vorauswahl erscheint als „–“ */
+const rirLabel = (x: SetLog, targetRir: number) => {
+  const r = confirmedRir(x, targetRir);
+  return r == null ? '–' : r === 0 && x.failure ? 'MV' : r;
+};
+
+function CompareTable({ c, sets, bodyweight, targetRir }: { c: ExerciseCompare; sets: SetLog[]; bodyweight: boolean; targetRir: number }) {
   const reps = (x: SetLog) => (x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0);
   const fmtSet = (w: number, r: number | string) => (bodyweight && !w ? `${r}` : `${fmtNum(w, 2)} × ${r}`);
   const rows = Math.max(sets.length, c.prevSets.length);
@@ -155,11 +162,11 @@ function CompareTable({ c, sets, bodyweight }: { c: ExerciseCompare; sets: SetLo
               <td className={cn('py-1.5 font-semibold', better ? 'text-rec-green' : worse ? 'text-rec-red/90' : 'text-fg', !x && 'font-normal text-fg/60')}>
                 {x ? (x.repsL != null && x.repsR != null && x.repsL !== x.repsR ? fmtSet(x.weight ?? 0, `L${x.repsL}/R${x.repsR}`) : fmtSet(x.weight ?? 0, reps(x))) : 'nicht gemacht'}
               </td>
-              <td className="py-1.5 pr-2 text-fg/65">{x ? (x.failure ? 'MV' : x.rir ?? '–') : ''}</td>
+              <td className="py-1.5 pr-2 text-fg/65">{x ? rirLabel(x, targetRir) : ''}</td>
               <td className="py-1.5 text-fg/65">{l ? fmtSet(l.weight, l.reps) : '–'}</td>
               <td className={cn('whitespace-nowrap py-1.5 pr-1 text-right text-[calc(12px*var(--dt))] font-semibold', better ? 'text-rec-green' : worse ? 'text-rec-red/90' : 'text-fg/60')} title={d?.verdict === 'later' ? 'etwas schwächer, aber deutlich später in der Einheit (Vorermüdung)' : d?.despite ? 'besser trotz späterer Position' : undefined}>
                 {d?.despite && '💪 '}
-                {!x || !d ? '' : d.verdict === 'na' && d.last ? <span className="font-normal" title="Gewicht zu verschieden für einen Kraftvergleich">{`${x.weight! > d.last.weight ? '+' : '−'}${fmtNum(Math.abs((x.weight ?? 0) - d.last.weight), 2)} kg`}</span> : d.verdict === 'later' ? <span className="font-normal">{d.repDiff != null ? `−${Math.abs(d.repDiff)} Wdh.` : `−${fmtNum(Math.abs(d.pct ?? 0), 1)} %`} <span className="text-[calc(11px*var(--dt))]">später</span></span> : d.verdict === 'new' ? <span className="font-normal">neu</span> : d.repDiff != null ? (d.repDiff === 0 ? '=' : `${d.repDiff > 0 ? '+' : '−'}${Math.abs(d.repDiff)} Wdh.`) : `${(d.pct ?? 0) >= 0 ? '+' : '−'}${fmtNum(Math.abs(d.pct ?? 0), 1)} %`}
+                {!x || !d ? '' : d.verdict === 'na' && d.last ? <span className="font-normal" title="Gewicht zu verschieden für einen Kraftvergleich">{`${x.weight! > d.last.weight ? '+' : '−'}${fmtNum(Math.abs((x.weight ?? 0) - d.last.weight), 2)} kg`}</span> : d.verdict === 'later' ? <span className="font-normal">{d.repDiff != null ? `−${Math.abs(d.repDiff)} Wdh.` : `−${fmtNum(Math.abs(d.pct ?? 0), 1)} %`} <span className="text-[calc(11px*var(--dt))]">später</span></span> : d.verdict === 'new' ? <span className="font-normal">neu</span> : d.verdict === 'heavier' && d.last ? <span className="font-normal" title="Mehr Gewicht – geschätzte Kraft etwa gleich (normale Progression nach einer Steigerung)">{`+${fmtNum((x.weight ?? 0) - d.last.weight, 2)} kg`}</span> : d.repDiff != null ? (d.repDiff === 0 ? '=' : `${d.repDiff > 0 ? '+' : '−'}${Math.abs(d.repDiff)} Wdh.`) : `${(d.pct ?? 0) >= 0 ? '+' : '−'}${fmtNum(Math.abs(d.pct ?? 0), 1)} %`}
               </td>
             </tr>
           );

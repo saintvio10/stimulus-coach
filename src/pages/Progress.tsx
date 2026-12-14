@@ -75,7 +75,7 @@ export default function ProgressPage() {
         <Insight
           testId="insight-progress"
           tone={insight.best.pct >= 2 ? 'green' : 'accent'}
-          title={insight.best.pct >= 1 ? `Größter Fortschritt: ${insight.best.name} +${fmtNum(insight.best.pct, 1)} % Kraft` : 'Gerade kein deutlicher Kraftzuwachs'}
+          title={insight.best.pct >= 1 ? `Größter Fortschritt: ${insight.best.name} +${fmtNum(insight.best.pct, 0)} % Kraft` : 'Gerade kein deutlicher Kraftzuwachs'}
           text={`Kraft = bester Satz, Trend pro 4 Wochen aus vergleichbaren Einheiten (gleiche Kennzahl wie in der Muskelanalyse): ${insight.up} von ${insight.total} Übungen steigen, ${insight.flat} stabil. Tagesschwankungen von ±3–5 % sind normal.`}
         />
       )}

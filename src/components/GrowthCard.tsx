@@ -9,7 +9,8 @@ import { GROWTH_COLOR, GROWTH_LABEL, muscleGrowth, type GrowthSignals, type Grow
 import { Card, SectionTitle } from './ui';
 import { FigureFrame, MuscleFigure } from './MuscleFigure';
 
-const pctTxt = (v: number) => `${v >= 0 ? '+' : ''}${fmtNum(v)} %`;
+// ganze Prozent: Trends aus wenigen Einheiten – eine Nachkommastelle wäre Scheingenauigkeit
+const pctTxt = (v: number) => `${v >= 0 ? '+' : ''}${fmtNum(v, 0)} %`;
 const trio = (c: { up: number; flat: number; down: number }) =>
   [c.up && `${c.up} ${c.up === 1 ? 'steigt' : 'steigen'}`, c.flat && `${c.flat} stabil`, c.down && `${c.down} ${c.down === 1 ? 'sinkt' : 'sinken'}`].filter(Boolean).join(' · ');
 const QUALITY: Record<GrowthSignals['quality'], string> = { low: 'gering', medium: 'mittel', good: 'gut' };

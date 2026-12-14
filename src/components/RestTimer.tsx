@@ -1,3 +1,4 @@
+import { confirmedRir } from '../engine/style';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Minus, Plus, X } from 'lucide-react';
 import { useStore } from '../lib/store';
@@ -187,7 +188,7 @@ export function RestTimer() {
     if (!nextSe || !nextEx || !nextSet || !activeSession) return null;
     const hist = exposures(nextEx.id, allSessions.filter((x) => x.id !== activeSession.id));
     const le = hist[0]?.sets[nextIdx];
-    const last = le ? { w: le.weight ?? 0, r: le.repsL != null && le.repsR != null ? Math.min(le.repsL, le.repsR) : le.reps ?? 0, rir: le.failure ? 0 : le.rir } : null;
+    const last = le ? { w: le.weight ?? 0, r: le.repsL != null && le.repsR != null ? Math.min(le.repsL, le.repsR) : le.reps ?? 0, rir: confirmedRir(le, hist[0].targetRir) } : null;
     const capacity = robustCapacity(hist.map((h) => ({ date: h.date, sets: h.sets, targetRir: h.targetRir })), { repMin: nextSe.repMin, repMax: nextSe.repMax }).C || undefined;
     return repGoal({ k: nextIdx, w: nw, repMin: nextSe.repMin, repMax: nextSe.repMax, targetRir: nextSe.targetRir, today: nextSe.sets, last, capacity, repTarget: nextSet.reps ?? nextSe.repMin });
   })();

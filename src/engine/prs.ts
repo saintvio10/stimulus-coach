@@ -77,10 +77,8 @@ function judge(b: Base, run: Run, c: Cand, ex: Exercise): SetPR | null {
     const same = [...b.reps, ...run.reps].some(([x]) => Math.abs(x - c.w) < 1e-9);
     return { kind: 'reps', title: 'Wiederholungsrekord!', sub: `${fmtNum(c.w)} kg × ${c.reps} – mehr Wdh. als je zuvor ${same ? 'bei diesem Gewicht' : 'bei diesem oder höherem Gewicht'} (bisher ${prevReps})` };
   }
-  // Kraftrekord: geschätzte Maximalkraft aus der tatsächlichen Leistung (ohne RIR-Zuschlag)
-  const e = e1rm(c.w, c.reps);
-  const bestE = Math.max(b.maxE, run.maxE);
-  if (bestE > 0 && e > bestE * 1.005) return { kind: 'e1rm', title: 'Neuer Kraftrekord!', sub: `${fmtNum(c.w)} kg × ${c.reps} ≈ ${fmtNum(e, 1)} kg Maximalkraft (bisher ${fmtNum(bestE, 1)}, aus geschafften Wdh. berechnet)` };
+  // Kein eigener „Kraftrekord“ (e1RM): Er kann nie eintreten – wer bei Gewicht w nicht mehr Wdh. schafft als je zuvor bei
+  // ≥ w, hat rechnerisch auch keine höhere e1RM; jeder Satz mit höherer e1RM ist schon Gewichts- oder Wdh.-Rekord (Audit K7).
   return null;
 }
 

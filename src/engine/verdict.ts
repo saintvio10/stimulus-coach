@@ -1,3 +1,4 @@
+import { confirmedRir } from './style';
 import type { CheckIn, Exercise, Session, SessionExercise, Settings } from '../lib/types';
 import { adviseExercise, exposures, repGoal } from './progression';
 import { robustCapacity } from './capacity';
@@ -32,7 +33,8 @@ export function exerciseVerdict(
   const done = se.sets.filter((x) => x.done && repsOf(x) > 0);
   if (!done.length) return null;
   const reps = done.map(repsOf);
-  const rirs = done.map((x) => (x.failure ? 0 : x.rir)).filter((x): x is number => x != null);
+  // nur bestätigte Angaben (eine nicht angetippte MV-Vorauswahl ist keine Angabe)
+  const rirs = done.map((x) => confirmedRir(x, se.targetRir)).filter((x): x is number => x != null);
   const avgRir = rirs.length ? rirs.reduce((a, b) => a + b, 0) / rirs.length : null;
   const above = reps.filter((r) => r > se.repMax).length;
   const below = reps.filter((r) => r < se.repMin).length;
@@ -118,15 +120,16 @@ function lastSetFor(ex: Exercise, k: number, prior: Session[]) {
  * „Letztes Mal geschlagen“: gleiches Gewicht → mehr Wdh.; anderes Gewicht → höhere Kraft (e1RM aus den tatsächlich
  * geschafften Wdh., ohne RIR – wie bei den Rekorden). Gibt die nötigen Wdh. bei Gewicht w zurück (null = unrealistisch).
  */
-export function repsToBeat(last: { w: number; reps: number }, w: number): number | null {
+export function repsToBeat(last: { w: number; reps: number }, w: number, bodyweight = false): number | null {
   if (Math.abs(last.w - w) < 1e-9) return last.reps + 1;
-  if (w <= 0 || last.w <= 0) return null;
+  // Körpergewichtsübung mit anderem Zusatzgewicht: keine Umrechnung möglich (Körpergewicht fehlt)
+  if (bodyweight || w <= 0 || last.w <= 0) return null;
   const target = e1rm(last.w, last.reps);
   for (let r = 1; r <= 40; r++) if (e1rm(w, r) > target + 1e-9) return r;
   return null;
 }
-export const beatsLast = (last: { w: number; reps: number }, w: number, reps: number) => {
-  const need = repsToBeat(last, w);
+export const beatsLast = (last: { w: number; reps: number }, w: number, reps: number, bodyweight = false) => {
+  const need = repsToBeat(last, w, bodyweight);
   return need != null && reps >= need;
 };
 
@@ -145,7 +148,9 @@ export function beatInfo(ex: Exercise, k: number, prior: Session[], history: Ses
   const last = lastSetFor(ex, k, prior);
   if (!last) return null;
   if (ex.equipment !== 'bodyweight' && !(w > 0)) return null;
-  const need = repsToBeat(last, w);
+  // Körpergewicht mit anderem Zusatzgewicht als zuletzt: kein Ziel „stärker als letztes Mal“ (nicht vergleichbar)
+  if (ex.equipment === 'bodyweight' && Math.abs(last.w - w) > 1e-9) return null;
+  const need = repsToBeat(last, w, ex.equipment === 'bodyweight');
   let pr: number | null = null;
   for (let r = 1; r <= 40; r++)
     if (setPR(history, session, ex, { id: '__probe', w, reps: r, rir: null })) {
@@ -181,12 +186,12 @@ export function setFeedback(
   const lr = l ? repsOf(l) : null;
   const sameW = !!l && (l.weight ?? 0) === done.w;
   const capacity = robustCapacity(exposures(ex.id, prior).map((h) => ({ date: h.date, sets: h.sets, targetRir: h.targetRir })), { repMin: se.repMin, repMax: se.repMax }).C || undefined;
-  const goal = repGoal({ k, w: done.w, repMin: se.repMin, repMax: se.repMax, targetRir: se.targetRir, today: se.sets, last: l && lr != null ? { w: l.weight ?? 0, r: lr, rir: l.failure ? 0 : l.rir } : null, capacity, repTarget });
+  const goal = repGoal({ k, w: done.w, repMin: se.repMin, repMax: se.repMax, targetRir: se.targetRir, today: se.sets, last: l && lr != null ? { w: l.weight ?? 0, r: lr, rir: confirmedRir(l, last.targetRir) } : null, capacity, repTarget });
   const r = done.reps;
   const parts = [`${r} Wdh.`, `Ziel ${goal}`];
   if (sameW && lr != null) parts.push(`letztes Mal ${lr}${r !== lr ? ` (${r > lr ? '+' : ''}${r - lr})` : ''}`);
-  else if (l) {
-    // Leistung aus geschafften Wdh. (wie Rekorde und Verlauf)
+  else if (l && ex.equipment !== 'bodyweight') {
+    // Leistung aus geschafften Wdh. (wie Rekorde und Verlauf) – nicht bei Körpergewicht (Zusatzgewicht allein ist keine Last)
     const a = e1rm(l.weight ?? 0, lr ?? 0);
     const b = e1rm(done.w, r);
     if (a > 0) parts.push(`Kraft ${b >= a ? '+' : ''}${fmtNum(((b - a) / a) * 100, 1)} %`);
@@ -200,7 +205,7 @@ export function setFeedback(
   else (tone = 'low'), (title = 'Unter dem Zielbereich');
   // Letztes Mal geschlagen (gleicher Satz) → Belohnung, auch wenn der Satz über dem Zielbereich lag
   const ref = lastSetFor(ex, k, prior);
-  const beat = !!ref && ref.reps > 0 && beatsLast(ref, done.w, r);
+  const beat = !!ref && ref.reps > 0 && beatsLast(ref, done.w, r, ex.equipment === 'bodyweight');
   if (beat) (tone = 'great'), (title = r > se.repMax ? 'Stärker als letztes Mal – Gewicht kann hoch' : 'Stärker als letztes Mal!');
   let hint: string | undefined;
   if (done.rir != null && done.rir >= 3 && tone !== 'low') hint = `Noch ${done.rir} Wdh. im Tank – nächster Satz näher ans Versagen`;

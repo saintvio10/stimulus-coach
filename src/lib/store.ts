@@ -951,6 +951,7 @@ export const useStore = create<Store>()(
             const e = d.nutrition[date]?.entries.find((x) => x.id === id);
             if (!e) return;
             Object.assign(e, patch);
+            e.editedAt = Date.now();
             // ausdrücklich gelöschte Werte (undefined) entfernen statt als Schlüssel stehen zu lassen
             for (const k of ['protein', 'carbs', 'fat', 'grams', 'parts'] as const) if (k in patch && patch[k] == null) delete e[k];
           }),
@@ -1000,6 +1001,7 @@ export const useStore = create<Store>()(
           mutate((d) => {
             d.nutrition[date] ??= { entries: [], creatine: false };
             d.nutrition[date].creatine = v;
+            d.nutrition[date].creatineAt = Date.now();
           }),
         setSleep: (date, h) =>
           mutate((d) => {

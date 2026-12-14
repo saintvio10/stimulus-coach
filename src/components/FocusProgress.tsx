@@ -1,3 +1,4 @@
+import { confirmedRir } from '../engine/style';
 import { useMemo } from 'react';
 import type { Exercise, ProgressionAdvice, Session, SessionExercise } from '../lib/types';
 import { exposures, repGoal } from '../engine/progression';
@@ -56,7 +57,7 @@ export function FocusProgress({
       exposures(ex.id, sessions.filter((s) => s.id !== sessionId))
         .slice(0, 6)
         .reverse()
-        .map((e) => ({ date: e.date, sets: e.sets.map((x) => ({ w: x.weight ?? 0, r: x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0, rir: x.rir })) })),
+        .map((e) => ({ date: e.date, sets: e.sets.map((x) => ({ w: x.weight ?? 0, r: x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0, rir: confirmedRir(x, e.targetRir) })) })),
     [ex.id, sessions, sessionId],
   );
   const last = hist.length ? hist[hist.length - 1] : null;
@@ -123,7 +124,7 @@ export function FocusProgress({
               </span>
               {!bw && bestToday > 0 && bestLast > 0 && (
                 <span className={cn(bestToday > bestLast * 1.005 ? 'text-rec-green' : bestToday < bestLast * 0.97 ? 'text-rec-orange' : '')}>
-                  Kraft (e1RM) {fmtNum(bestLast, 1)} → {fmtNum(bestToday, 1)} kg
+                  Kraft (e1RM) ≈ {fmtNum(bestLast, 0)} → {fmtNum(bestToday, 0)} kg
                 </span>
               )}
             </div>

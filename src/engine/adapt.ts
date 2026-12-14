@@ -82,17 +82,17 @@ export function computeVolumeAdjust(data: AppData, now = Date.now()): { map: Par
     let reason: string;
     if (wsum < 4 && avgSore < 2) {
       // Unsichere Datenlage: Trend anzeigen, aber nichts automatisch ändern
-      reason = `Bester Satz ${trend >= 0 ? '+' : ''}${fmtNum(trend)} % aus nur ${wsum} vergleichbaren Einheiten – noch unsicher, Volumen bleibt`;
+      reason = `Bester Satz ${trend >= 0 ? '+' : ''}${fmtNum(trend, 0)} % aus nur ${wsum} vergleichbaren Einheiten – noch unsicher, Volumen bleibt`;
     } else if (trend <= -2 || avgSore >= 2) {
       factor = clamp(+(prev.factor * 0.85).toFixed(2), 0.7, 1.3);
-      reason = trend <= -2 ? `Kraft (bester Satz) ${fmtNum(trend)} % in 4 Wochen → Volumen −15 % für bessere Erholung (Modellregel, Schwelle anpassbar)` : 'Häufig starker Muskelkater → Volumen −15 % (Modellregel)';
+      reason = trend <= -2 ? `Kraft (bester Satz) ${fmtNum(trend, 0)} % in 4 Wochen → Volumen −15 % für bessere Erholung (Modellregel, Schwelle anpassbar)` : 'Häufig starker Muskelkater → Volumen −15 % (Modellregel)';
     } else if (trend < 1.5 && (farFromFailure || longGap || lowSleep)) {
-      reason = `Stagnation (bester Satz ${trend >= 0 ? '+' : ''}${fmtNum(trend)} % in 4 Wochen), aber wahrscheinlich nicht wegen zu wenig Volumen: ${[farFromFailure ? 'Sätze endeten meist deutlich vor dem Ziel-RIR' : '', longGap ? 'Lücken über 10 Tage zwischen den Einheiten' : '', lowSleep ? 'wenig Schlaf (Ø < 6,5 h)' : ''].filter(Boolean).join(', ')} → Volumen bleibt`;
+      reason = `Stagnation (bester Satz ${trend >= 0 ? '+' : ''}${fmtNum(trend, 0)} % in 4 Wochen), aber wahrscheinlich nicht wegen zu wenig Volumen: ${[farFromFailure ? 'Sätze endeten meist deutlich vor dem Ziel-RIR' : '', longGap ? 'Lücken über 10 Tage zwischen den Einheiten' : '', lowSleep ? 'wenig Schlaf (Ø < 6,5 h)' : ''].filter(Boolean).join(', ')} → Volumen bleibt`;
     } else if (trend < 1.5 && avgSore < 1.5 && (avgReady == null || avgReady >= 55)) {
       factor = clamp(+(prev.factor + 0.1).toFixed(2), 0.7, 1.3);
-      reason = `Stagnation (bester Satz ${trend >= 0 ? '+' : ''}${fmtNum(trend)} % in 4 Wochen) bei guter Erholung → +10 % Volumen (Modellregel, Schwelle anpassbar)`;
+      reason = `Stagnation (bester Satz ${trend >= 0 ? '+' : ''}${fmtNum(trend, 0)} % in 4 Wochen) bei guter Erholung → +10 % Volumen (Modellregel, Schwelle anpassbar)`;
     } else if (trend >= 1.5) {
-      reason = `Fortschritt: bester Satz +${fmtNum(trend)} % in 4 Wochen → Volumen bleibt`;
+      reason = `Fortschritt: bester Satz +${fmtNum(trend, 0)} % in 4 Wochen → Volumen bleibt`;
     } else {
       reason = 'Stagnation, aber Erholung eingeschränkt → Volumen bleibt, Fokus auf Schlaf/Regeneration';
     }

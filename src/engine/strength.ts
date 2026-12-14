@@ -63,6 +63,9 @@ export const repsOf = (x: { reps?: number | null; repsL?: number | null; repsR?:
 /** vergleichbare Einheiten einer Übung (älteste zuerst); `resets` = wie oft wegen Gewichtskorrektur/Bereichswechsel neu gesammelt wurde */
 export function comparablePoints(data: AppData, id: string, sessions: Session[]): { seg: StrengthPoint[]; resets: number; count: number } {
   const xs = exposures(id, sessions).reverse();
+  // Körpergewichtsübungen: e1RM aus dem Zusatzgewicht allein wäre keine Kraftkennzahl (Körpergewicht fehlt) → nicht einrechnen,
+  // ihr Fortschritt läuft über Wdh. und Zusatzgewicht (Satzvergleich, Rekorde). Keine erfundenen Werte.
+  if (data.exercises.find((e) => e.id === id)?.equipment === 'bodyweight') return { seg: [], resets: 0, count: xs.length };
   let seg: StrengthPoint[] = [];
   let prevW: number | null = null;
   let prevRange = '';

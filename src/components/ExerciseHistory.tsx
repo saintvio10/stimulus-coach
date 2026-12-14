@@ -1,3 +1,4 @@
+import { confirmedRir } from '../engine/style';
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { Exercise, Session } from '../lib/types';
@@ -14,7 +15,7 @@ export function ExerciseHistory({ ex, sessions, excludeSessionId }: { ex: Exerci
       if (s.status !== 'done' || s.id === excludeSessionId) continue;
       for (const se of s.exercises) {
         if (se.exerciseId !== ex.id || se.skipped) continue;
-        const sets = se.sets.filter((x) => x.done && x.reps).map((x) => ({ w: x.weight ?? 0, r: x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps!, rir: x.failure ? 0 : x.rir }));
+        const sets = se.sets.filter((x) => x.done && x.reps).map((x) => ({ w: x.weight ?? 0, r: x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps!, rir: confirmedRir(x, se.targetRir) }));
         if (!sets.length) continue;
         const rirs = sets.map((x) => x.rir).filter((x): x is number => x != null);
         out.push({

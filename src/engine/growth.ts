@@ -140,7 +140,7 @@ export function muscleGrowth(
     const multi = tr ? +tr.multi.toFixed(1) : null;
     const vol = weeks < 1.5 ? `bisher ${fmtNum(sets)} Sätze` : `Ø ${fmtNum(weekly)} Sätze/Woche`;
     const since = weeks >= 3 ? 'Seit 3 Wochen' : `Seit Beginn der Aufzeichnung (${Math.max(1, Math.round((now - firstDone!) / DAY))} Tage)`;
-    const trTxt = trend != null ? `Kraft (bester Satz) ${trend >= 0 ? '+' : ''}${fmtNum(trend)} % in 4 Wochen` : 'Kraftverlauf noch zu kurz';
+    const trTxt = trend != null ? `Kraft (bester Satz) ${trend >= 0 ? '+' : ''}${fmtNum(trend, 0)} % in 4 Wochen` : 'Kraftverlauf noch zu kurz';
     let status: GrowthStatus;
     let text: string;
     if (!firstDone || (weekly < 0.25 && trend == null)) {

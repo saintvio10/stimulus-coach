@@ -19,7 +19,7 @@ export function recoveryBarColor(pct: number): string {
 }
 
 /**
- * Muskelregeneration als Balken (rot → grün) mit „Morgen gegen 18 Uhr erholt · Noch 32 Std.“.
+ * Muskelregeneration als Balken (rot → grün) mit „Morgen ~18 Uhr erholt · Noch 32 Std.“.
  * sortByNeed: Muskeln, die noch Erholung brauchen, zuerst.
  */
 export function RecoveryBars({ states, sortByNeed = false }: { states: Record<MuscleId, St>; sortByNeed?: boolean }) {

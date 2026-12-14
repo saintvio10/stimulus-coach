@@ -314,6 +314,8 @@ export interface FoodEntry {
   meal?: MealId;
   /** Bestandteile eines Gerichts (z. B. Müsli + Milch) – Werte jeweils für die Menge; die Summe steht im Eintrag */
   parts?: FoodPart[];
+  /** zuletzt bearbeitet (ms) – beim Zusammenführen gewinnt die neueste Fassung */
+  editedAt?: number;
 }
 
 export type MealId = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -351,6 +353,8 @@ export interface FoodItem {
 export interface NutritionDay {
   entries: FoodEntry[];
   creatine: boolean;
+  /** Zeitpunkt der letzten Kreatin-Änderung (für das Zusammenführen) */
+  creatineAt?: number;
   sleep?: number;
   /** vom Nutzer bestätigt: an diesem Tag ist alles eingetragen – nur solche Tage zählen für Durchschnitte und Bedarfsschätzung */
   complete?: boolean;

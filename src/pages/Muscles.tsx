@@ -166,7 +166,8 @@ function MuscleDetails({ sel, states, events, plan }: { sel: MuscleId; states: R
   const hist = useMemo(() => weeklySeries(events, sel, 8), [events, sel]);
   const nextPlanned = plan.sessions.find((p) => p.decisions.some((d) => d.muscle === sel && d.sets >= 1) || p.exercises.some((e) => (s.exercises.find((x) => x.id === e.exerciseId)?.muscles[sel] ?? 0) > 0));
   const now = Date.now();
-  const lastTxt = st.lastAny ? `${relDayLabel(dateKey(st.lastAny))} (vor ${Math.round((now - st.lastAny) / HOUR)} h)` : 'noch nie';
+  const agoH = st.lastAny ? Math.round((now - st.lastAny) / HOUR) : 0;
+  const lastTxt = st.lastAny ? `${relDayLabel(dateKey(st.lastAny))} (vor ${agoH < 48 ? `${agoH} h` : `${Math.round(agoH / 24)} Tagen`})` : 'noch nie';
   const readyTxt = st.readyAt <= now ? 'jetzt' : `${relDayLabel(dateKey(st.readyAt))}, ~${new Date(st.readyAt).getHours()} Uhr`;
   const rank = meta.group ? prioText(meta.group, s.profile) || 'Gleiche Priorität wie alle' : null;
   return (

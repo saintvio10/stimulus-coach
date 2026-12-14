@@ -26,26 +26,45 @@ function bucket(now: number) {
   return Math.floor(now / 300_000); // 5-Minuten-Raster für stabile Memoisierung
 }
 
+/**
+ * Gemeinsamer Zwischenspeicher: Wochenplan und Muskelzustände werden je Datenstand nur EINMAL berechnet, auch wenn viele
+ * Komponenten sie gleichzeitig brauchen (vorher rechnete jede Komponente selbst – spürbare Blockade nach jedem Satz).
+ */
+function shared<T>() {
+  let cache: { deps: unknown[]; value: T } | null = null;
+  return (deps: unknown[], compute: () => T): T => {
+    if (cache && cache.deps.length === deps.length && cache.deps.every((d, i) => d === deps[i])) return cache.value;
+    const value = compute();
+    cache = { deps, value };
+    return value;
+  };
+}
+const planCache = shared<ReturnType<typeof buildPlan>>();
+const statesCache = shared<{ events: ReturnType<typeof allEvents>; states: ReturnType<typeof computeAllStates> }>();
+
 export function usePlan() {
   const s = useStore();
   const now = useNow();
   const b = bucket(now);
-  return useMemo(
-    () => buildPlan(s as unknown as AppData, Date.now()),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [s.sessions, s.availability, s.planOptions, s.exercises, s.settings, s.profile, s.checkIns, s.activities, s.awayDays, b],
-  );
+  const deps = [s.sessions, s.availability, s.planOptions, s.exercises, s.settings, s.profile, s.checkIns, s.activities, s.awayDays, b];
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => planCache(deps, () => buildPlan(s as unknown as AppData, Date.now())), deps);
 }
 
 export function useMuscleStates() {
   const s = useStore();
   const now = useNow();
   const b = bucket(now);
-  return useMemo(() => {
-    const events = allEvents(s as unknown as AppData);
-    return { events, states: computeAllStates(events, Date.now(), s.checkIns) };
+  const deps = [s.sessions, s.exercises, s.checkIns, s.activities, b];
+  return useMemo(
+    () =>
+      statesCache(deps, () => {
+        const events = allEvents(s as unknown as AppData);
+        return { events, states: computeAllStates(events, Date.now(), s.checkIns) };
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.sessions, s.exercises, s.checkIns, s.activities, b]);
+    deps,
+  );
 }
 
 // ───── Toast ─────

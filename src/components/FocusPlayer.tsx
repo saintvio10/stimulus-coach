@@ -1,3 +1,4 @@
+import { confirmedRir } from '../engine/style';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ExerciseVisual } from './ExerciseVisual';
 import { BookOpen, Check, Link2, Minus, Pause, Play, Plus, SkipBack, SkipForward, Unlink2, X } from 'lucide-react';
@@ -104,10 +105,11 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
     const lastDone = [...se.sets].reverse().find((x) => x.done);
     setW(cur?.weight ?? lastDone?.weight ?? rec ?? null);
     // Vorbelegung = Satzziel (passt sich der heutigen Leistung an); selbst geänderte Werte bleiben
-    const le = ex ? exposures(ex.id, prior)[0]?.sets[setIndex] : undefined;
+    const lexp = ex ? exposures(ex.id, prior)[0] : undefined;
+    const le = lexp?.sets[setIndex];
     const goal =
       cur && ex
-        ? repGoal({ k: setIndex, w: cur.weight ?? lastDone?.weight ?? rec ?? null, repMin: se.repMin, repMax: se.repMax, targetRir: se.targetRir, today: se.sets, last: le ? { w: le.weight ?? 0, r: le.reps ?? 0, rir: le.failure ? 0 : le.rir } : null, capacity: advice?.capacity, repTarget: advice?.repTarget })
+        ? repGoal({ k: setIndex, w: cur.weight ?? lastDone?.weight ?? rec ?? null, repMin: se.repMin, repMax: se.repMax, targetRir: se.targetRir, today: se.sets, last: le ? { w: le.weight ?? 0, r: le.reps ?? 0, rir: confirmedRir(le, lexp?.targetRir ?? se.targetRir) } : null, capacity: advice?.capacity, repTarget: advice?.repTarget })
         : null;
     const prefilled = cur?.reps == null || cur.reps === advice?.repTarget;
     setReps(cur?.repsL ?? (prefilled && goal != null ? goal : cur?.reps) ?? advice?.repTarget ?? se.repMin);

@@ -212,9 +212,12 @@ export function parseExport(text: string): AppData {
 
 /** Löschmarkierungen (Tombstones): id → Zeitpunkt; verhindern, dass ein anderes Gerät Gelöschtes wieder einspielt */
 export type Tombstones = Record<string, number>;
-const TOMBSTONE_DAYS = 120;
+// Löschmarker: so lange bleibt eine Löschung wirksam, auch wenn ein anderes Gerät lange offline war
+const TOMBSTONE_DAYS = 365;
 
-const lastActivity = (s: Session) => Math.max(s.endedAt ?? 0, s.startedAt, ...s.exercises.flatMap((e) => e.sets.map((x) => x.doneAt ?? 0)));
+/** letzter Zeitpunkt, an dem ein Satz erledigt ODER nachträglich korrigiert wurde */
+const setTime = (x: SetLog) => Math.max(x.doneAt ?? 0, x.editedAt ?? 0);
+const lastActivity = (s: Session) => Math.max(s.endedAt ?? 0, s.startedAt, ...s.exercises.flatMap((e) => e.sets.map(setTime)));
 
 /** Zwei Stände derselben Einheit zusammenführen: Übungen per uid, Sätze per id – erledigt schlägt offen, neuer schlägt älter */
 function mergeSession(a: Session, b: Session): Session {
@@ -234,7 +237,8 @@ function mergeSession(a: Session, b: Session): Session {
       if (i < 0) be.sets.push(structuredClone(os));
       else {
         const bs = be.sets[i];
-        const better = (os.done && !bs.done) || (os.done && bs.done && (os.doneAt ?? 0) > (bs.doneAt ?? 0));
+        // neuer = später erledigt oder später korrigiert (sonst ginge eine nachträgliche Korrektur verloren)
+        const better = (os.done && !bs.done) || (os.done && bs.done && setTime(os) > setTime(bs));
         if (better) be.sets[i] = structuredClone(os);
       }
     }
@@ -325,14 +329,33 @@ export function syncMerge(local: AppData, remote: AppData, now = Date.now()): Ap
   }
   d.foods = [...foods.values()];
 
-  // Ernährung: Einträge je Tag vereinigen
+  // Ernährung: Einträge je Tag vereinigen. Gleiche Kennung → die zuletzt bearbeitete Fassung (editedAt), ohne Zeitstempel
+  // die des neueren Stands (vorher gewann die ältere – eine Korrektur am neueren Gerät ging verloren).
   d.nutrition = {};
   for (const src of [older.nutrition ?? {}, newer.nutrition ?? {}])
     for (const [day, n] of Object.entries(src)) {
-      const cur = d.nutrition[day] ?? { entries: [], creatine: false };
-      const entries = [...cur.entries];
-      for (const e of n.entries) if (alive(e.id) && !entries.some((x) => x.id === e.id)) entries.push(structuredClone(e));
-      d.nutrition[day] = { entries: entries.filter((e) => alive(e.id)), creatine: cur.creatine || n.creatine, sleep: n.sleep ?? cur.sleep, complete: n.complete ?? cur.complete };
+      const cur = d.nutrition[day];
+      const entries = cur ? [...cur.entries] : [];
+      for (const e of n.entries) {
+        if (!alive(e.id)) continue;
+        const i = entries.findIndex((x) => x.id === e.id);
+        if (i < 0) entries.push(structuredClone(e));
+        else if ((e.editedAt ?? 0) >= (entries[i].editedAt ?? 0)) entries[i] = structuredClone(e);
+      }
+      // Kreatin: zuletzt gesetzter Wert; ältere Daten ohne Zeitpunkt: ein Haken geht nicht verloren
+      const creatine = !cur
+        ? n.creatine
+        : cur.creatineAt != null && n.creatineAt != null
+          ? n.creatineAt >= cur.creatineAt
+            ? n.creatine
+            : cur.creatine
+          : cur.creatineAt != null
+            ? cur.creatine
+            : n.creatineAt != null
+              ? n.creatine
+              : cur.creatine || n.creatine;
+      const creatineAt = Math.max(cur?.creatineAt ?? 0, n.creatineAt ?? 0) || undefined;
+      d.nutrition[day] = { entries, creatine, ...(creatineAt ? { creatineAt } : {}), sleep: n.sleep ?? cur?.sleep, complete: n.complete ?? cur?.complete };
     }
 
   // Check-ins & Verfügbarkeit: je Tag; bei Konflikt gewinnt der neuere Stand
