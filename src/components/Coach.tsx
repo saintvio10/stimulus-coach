@@ -162,7 +162,7 @@ export function SessionPreview({ s, onStart, startLabel = 'Training starten', sh
       </div>
       {s.decisions.some((d) => d.status === 'skipped' && d.reason) && (
         <div className="rounded-xl bg-raised px-3 py-2 text-[calc(12px*var(--dt))]">
-          <div className="mb-0.5 font-medium">Heute nicht dabei</div>
+          <div className="mb-0.5 font-medium">{s.date === dateKey() ? 'Heute' : 'Diesmal'} nicht dabei</div>
           <ul className="flex flex-col gap-0.5 text-muted">
             {/* gleiche Begründungen zusammenfassen („Quads, Beinbeuger, Bauch: …“) */}
             {Object.entries(

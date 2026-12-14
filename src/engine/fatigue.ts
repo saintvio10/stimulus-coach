@@ -252,11 +252,19 @@ export function weeklySeries(events: StimulusEvent[], m: MuscleId, weeks: number
  */
 export type RecoveryLevel = 'idle' | 'recovered' | 'partial' | 'loaded' | 'fresh';
 
-/** „Morgen ~18 Uhr“ – Zeitpunkt der geschätzten Erholung, auf die volle Stunde gerundet (das „~“ zeigt: Schätzung, keine Messung) */
-export function recoveryWhen(readyAt: number, at = Date.now()): string {
+const dayStart = (t: number) => {
+  const x = new Date(t);
+  return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+};
+
+/**
+ * „Morgen ~18 Uhr“ – Zeitpunkt der geschätzten Erholung, auf die volle Stunde gerundet (das „~“ zeigt: Schätzung, keine Messung).
+ * `at` = Bewertungszeitpunkt (z. B. geplanter Termin), `view` = Moment des Ansehens: „Heute/Morgen/Übermorgen“ zählen ab `view`.
+ */
+export function recoveryWhen(readyAt: number, at = Date.now(), view = at): string {
   if (readyAt - at <= 0.5 * HOUR) return 'jetzt';
   const d = new Date(Math.round(readyAt / HOUR) * HOUR);
-  const dayDiff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(new Date(at).getFullYear(), new Date(at).getMonth(), new Date(at).getDate()).getTime()) / (24 * HOUR));
+  const dayDiff = Math.round((dayStart(d.getTime()) - dayStart(view)) / (24 * HOUR));
   const day = dayDiff === 0 ? 'Heute' : dayDiff === 1 ? 'Morgen' : dayDiff === 2 ? 'Übermorgen' : ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][d.getDay()];
   return `${day} ~${d.getHours()} Uhr`;
 }
@@ -266,9 +274,16 @@ export function recoveryHours(readyAt: number, at = Date.now()): number {
   return Math.max(0, Math.ceil((readyAt - at) / HOUR));
 }
 
-export function recoveryInfo(st: MuscleState, at = Date.now()): { label: string; short: string; advice: string; basis: string; level: RecoveryLevel; readyAt: number } {
+/**
+ * Erholung eines Muskels zum Zeitpunkt `at`. `view` = Moment des Ansehens (Standard: `at`).
+ * Liegt `at` an einem späteren Tag als `view` (künftiger Plantag), beziehen sich Tageswörter auf `view`,
+ * Abstände werden „vor dem Termin“ angegeben und „Noch X Std.“ entfällt – sonst läse man sie als „ab jetzt“.
+ */
+export function recoveryInfo(st: MuscleState, at = Date.now(), view = at): { label: string; short: string; advice: string; basis: string; level: RecoveryLevel; readyAt: number } {
+  const future = dayStart(at) > dayStart(view);
   const h = st.lastAny == null ? null : (at - st.lastAny) / HOUR;
-  const when = h == null ? null : h < 48 ? `vor ${Math.max(1, Math.round(h))} h` : `vor ${Math.round(h / 24)} Tagen`;
+  const ago = h == null ? null : h < 48 ? `${Math.max(1, Math.round(h))} h` : `${Math.round(h / 24)} Tagen`;
+  const when = ago == null ? null : future ? `${ago.replace('Tagen', 'Tage')} vor dem Termin` : `vor ${ago}`;
   const parts: string[] = [];
   if (when) parts.push(`letzte Belastung ${when}`);
   if (st.lastSets > 0) parts.push(`${Math.round(st.lastSets * 10) / 10} Sätze`);
@@ -276,13 +291,13 @@ export function recoveryInfo(st: MuscleState, at = Date.now()): { label: string;
   const basis = parts.length ? parts.join(' · ') : 'keine Belastung in den letzten Wochen';
   const readyAt = st.readyAt;
   const pending = readyAt - at > 0.5 * HOUR;
-  const w = recoveryWhen(readyAt, at);
+  const w = recoveryWhen(readyAt, at, view);
   const rest = `Noch ${recoveryHours(readyAt, at)} Std.`;
   // Angabe als geschätzter Zeitpunkt + Reststunden („Morgen ~18 Uhr erholt · noch 32 Std.“)
   if (st.color === 'gray') return { label: 'Erholt', short: 'erholt', advice: 'Länger nicht belastet – normal trainierbar.', basis, level: 'idle', readyAt };
   if (!pending) return { label: 'Erholt', short: 'erholt', advice: 'Normal trainierbar.', basis, level: 'recovered', readyAt };
   const label = `${w} erholt`;
-  const short = `${w} erholt · ${rest}`;
+  const short = future ? label : `${w} erholt · ${rest}`;
   if (st.fatigueEff >= F_RED) return { label, short, advice: 'Frisch belastet – heute eher pausieren oder nur wenig Volumen.', basis, level: 'fresh', readyAt };
   if (st.fatigueEff >= 3) return { label, short, advice: 'Noch belastet – heute weniger Sätze.', basis, level: 'loaded', readyAt };
   return { label, short, advice: 'Weitgehend erholt – normal trainierbar, auf Tagesform achten.', basis, level: 'partial', readyAt };

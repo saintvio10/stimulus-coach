@@ -240,6 +240,8 @@ interface BuildOpts {
   prevPlanned?: { id: string; t: number }[];
   /** Planungstag (Standard: Geräte-Datum) */
   today?: string;
+  /** Moment des Ansehens (Standard: `at`) – Tageswörter und Abstände in Begründungen beziehen sich darauf */
+  viewAt?: number;
   /** Seltener Termin (einziger sicherer im 7-Tage-Fenster): erst Grundabdeckung Drücken/Ziehen/Quadrizeps/Beinbeuger */
   coverage?: boolean;
   /** Muskeln, die im 7-Tage-Fenster (inkl. später geplanter Einheiten) ihr Ziel schon mit 3 Sätzen je Übung erreichen → kein 4./5. Satz */
@@ -259,6 +261,8 @@ export function buildSession(o: BuildOpts): PlannedSession {
   const tpl = TEMPLATES[templateId];
   // „heute“ = Tag der Planung (nicht die Geräteuhr) – wichtig für Check-in, Beschwerden, Bereitschaft
   const isToday = o.date === (o.today ?? dateKey());
+  const view = o.viewAt ?? at;
+  const todayKey = o.today ?? dateKey(view);
   const states = computeAllStates(o.events, at, isToday ? data.checkIns : {});
   // Volumen, das beim nächsten festen Termin noch im 7-Tage-Fenster liegt – älteres zählt für „Ziel erreicht“ nicht
   // (sonst blockiert bei 1×/Woche die Einheit von vor 6 Tagen den heutigen Prioritätsmuskel, obwohl sie morgen herausfällt)
@@ -631,7 +635,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
     const parts: string[] = [];
     if (!MUSCLE[it.ex.primary].indirectOnly) {
       const pt = prioText(MUSCLE[it.ex.primary].group, data.profile);
-      parts.push(`${MUSCLE[it.ex.primary].label}: ${pt ? `${pt}, ` : ''}7 Tage ${fmtNum(st.vol7)}/${fmtNum(sc.target)} Sätze, ${recoveryInfo(st, at).short}`);
+      parts.push(`${MUSCLE[it.ex.primary].label}: ${pt ? `${pt}, ` : ''}7 Tage ${fmtNum(st.vol7)}/${fmtNum(sc.target)} Sätze, ${recoveryInfo(st, at, view).short}`);
     } else {
       parts.push(`Mehrgelenkig: trainiert ${Object.keys(it.ex.muscles).map((m) => MUSCLE[m as MuscleId].short).join(', ')}`);
     }
@@ -740,7 +744,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
       if (st.lastAny != null && st.fatigueEff >= F_GREEN && p.sets > 2) {
         p.sets -= 1;
         p.minutes -= TE.perSet(ex, { short });
-        cautious.push(`${ex.name} (${MUSCLE[ex.primary].short} ${recoveryInfo(st, at).short})`);
+        cautious.push(`${ex.name} (${MUSCLE[ex.primary].short} ${recoveryInfo(st, at, view).short})`);
       }
     }
     if (cautious.length)
@@ -759,7 +763,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
 
   // Entscheidungen je Muskel
   const decisions: MuscleDecision[] = [];
-  const nextLabel = o.nextDates.length ? relDayLabel(o.nextDates[0]) : null;
+  const nextLabel = o.nextDates.length ? relDayLabel(o.nextDates[0], todayKey) : null;
   for (const m of MUSCLE_IDS) {
     if (MUSCLE[m].indirectOnly) continue;
     const st = states[m];
@@ -769,14 +773,14 @@ export function buildSession(o: BuildOpts): PlannedSession {
     let reason = '';
     if (sets >= 1) {
       status = sets >= 4 ? 'focus' : 'included';
-      const bits = [`${fmtNum(sets)} Sätze geplant`, `7 Tage: ${fmtNum(st.vol7)}/${fmtNum(sc.target)}`, `${recoveryInfo(st, at).short} (${recoveryInfo(st, at).basis})`];
+      const bits = [`${fmtNum(sets)} Sätze geplant`, `7 Tage: ${fmtNum(st.vol7)}/${fmtNum(sc.target)}`, `${recoveryInfo(st, at, view).short} (${recoveryInfo(st, at, view).basis})`];
       if (sc.neglect > 0.2) bits.push('Ausgleich: länger kein direkter Reiz');
       reason = bits.join(' · ');
     } else if (o.focusMuscles && !o.focusMuscles.includes(m)) {
       reason = 'Heute nicht gewählt (Schwerpunkt beim Training ohne Gym) – wird an den nächsten Tagen eingeplant.';
     } else if (sc.rec < 0.35) {
       const act = (data.activities ?? []).filter((a) => activityCounts(a, o.today ?? dateKey()) && at - parseKey(a.date).getTime() < 48 * HOUR && at >= parseKey(a.date).getTime() && (activityMuscles(a)[m] ?? 0) >= 0.5);
-      reason = `Noch ermüdet (${recoveryInfo(st, at).label}, Modellschätzung${act.length ? `, u. a. durch ${act.map((a) => ACTIVITY_TYPES[a.type as keyof typeof ACTIVITY_TYPES]?.label ?? a.type).join(', ')}` : st.lastAny ? `, letzter Reiz vor ${Math.round((at - st.lastAny) / HOUR)} h` : ''}) – voraussichtlich bereit ${relDayLabel(dateKey(st.readyAt))}.`;
+      reason = `Noch ermüdet (${recoveryInfo(st, at, view).label}, Modellschätzung${act.length ? `, u. a. durch ${act.map((a) => ACTIVITY_TYPES[a.type as keyof typeof ACTIVITY_TYPES]?.label ?? a.type).join(', ')}` : st.lastAny ? `, letzter Reiz ${dateKey(at) > dateKey(view) ? `${Math.round((at - st.lastAny) / HOUR)} h vor dem Termin` : `vor ${Math.round((at - st.lastAny) / HOUR)} h`}` : ''}) – voraussichtlich bereit ${relDayLabel(dateKey(st.readyAt), todayKey).replace(/\.$/, '')}.`;
     } else if ((tpl.mask[m] ?? 0) === 0) {
       reason = `Nicht Teil von „${tpl.label}“${nextLabel ? ` – nächste Gelegenheit: ${nextLabel}` : ''}.`;
     } else if (o.focusMuscles && Math.max(carry[m] ?? 0, st.vol7) >= sc.target) {
@@ -787,7 +791,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
       // Es war noch Zeit übrig – dann war nicht die Zeit der Grund, sondern der geringe Zusatznutzen heute
       reason =
         sc.rec < 0.75
-          ? `Noch nicht ganz erholt (${recoveryInfo(st, at).label}) – heute wenig Zusatznutzen${nextLabel ? `, nächste Gelegenheit: ${nextLabel}` : ''}.`
+          ? `Noch nicht ganz erholt (${recoveryInfo(st, at, view).label}) – heute wenig Zusatznutzen${nextLabel ? `, nächste Gelegenheit: ${nextLabel}` : ''}.`
           : (carry[m] ?? 0) >= sc.target * 0.8
             ? `Wochenziel fast erreicht (${fmtNum(carry[m] ?? 0)}/${fmtNum(sc.target)} Sätze im 7-Tage-Fenster) – heute nicht nötig.`
             : `Heute geringer Zusatznutzen gegenüber den geplanten Muskeln${nextLabel ? ` – nächste Gelegenheit: ${nextLabel}` : ''}.`;
@@ -1287,6 +1291,7 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
           focusMuscles: homeOf(d) ? focusMuscles(data.planOptions.homeFocus?.[d]) : undefined,
           prevPlanned,
           today,
+          viewAt: now,
           coverage,
           noExtra: noExtraByDate?.get(d),
         });

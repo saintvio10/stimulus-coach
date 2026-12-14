@@ -195,5 +195,31 @@ const sess = (id: string, date: string, exId: string, sets: SetLog[], o: Partial
   ok(setGoals(legacy, null, last)[1].goal !== 11, 'ältere Sätze ohne gespeichertes Ziel: weiterhin berechnet (unverändertes Verhalten)');
 }
 
+// ── N1: Zeitangaben in Planbegründungen beziehen sich auf heute (Moment des Ansehens), nicht auf den Plantag
+{
+  const now = new Date(2026, 11, 14, 9).getTime(); // Mo 14.12., 9 Uhr (lokal)
+  const mkN1 = (avToday: 'yes' | 'no', t: number, nSets: number) => {
+    const d = fixture();
+    d.availability = { '2026-12-14': avToday, '2026-12-15': 'yes', '2026-12-16': 'no', '2026-12-17': 'yes' };
+    d.sessions = [{ id: 'n1', date: `2026-12-${String(new Date(t).getDate()).padStart(2, '0')}`, startedAt: t, endedAt: t + HOUR, status: 'done', title: 'Beine', split: 'lower', plannedMinutes: 90,
+      exercises: ['leg-press', 'leg-curl', 'leg-extension', 'rdl'].filter((id) => d.exercises.some((e) => e.id === id)).map((id, k) => ({ uid: 'n' + k, exerciseId: id, repMin: 8, repMax: 12, targetRir: 0, restSec: 120, recWeight: 50, skipped: false, note: '',
+        sets: Array.from({ length: nSets }, (_, j) => ({ id: `n${k}${j}`, weight: 50, reps: 10, rir: 2, failure: false, done: true, note: '' })) })) } as Session];
+    return buildPlan(d, now);
+  };
+  // künftiger Plantag (Di 15.12.), Training Mo 14.12. 7 Uhr: Quadrizeps erst Do ~20 Uhr erholt
+  const fut = mkN1('no', new Date(2026, 11, 14, 7).getTime(), 4).sessions.find((x) => x.date === '2026-12-15' && !x.rest);
+  const r = fut?.decisions.find((x) => x.muscle === 'quads')?.reason ?? '';
+  console.log('  Di 15.12., angesehen Mo 9 Uhr:', r);
+  ok(/^Noch ermüdet \(Donnerstag ~\d+ Uhr erholt/.test(r) && /voraussichtlich bereit Donnerstag, 17\.12\.$/.test(r), 'künftiger Plantag: „Donnerstag … erholt“ und „bereit Donnerstag, 17.12.“ (vorher „Übermorgen“ = vom Plantag aus)');
+  ok(!/\.\.$/.test(r) && !/vor \d+ h\b/.test(r) && /\d+ h vor dem Termin/.test(r), 'künftiger Plantag: kein doppelter Punkt, Abstand als „… h vor dem Termin“');
+  const futAll = mkN1('no', new Date(2026, 11, 14, 7).getTime(), 4).sessions.filter((x) => !x.rest && x.date !== '2026-12-14').flatMap((x) => x.decisions.map((dc) => dc.reason));
+  ok(futAll.every((t) => !/Noch \d+ Std\./.test(t) && !/(Belastung|Reiz) vor \d+ h/.test(t)), 'künftige Plantage: keine Dauern, die man als „ab jetzt“ lesen würde');
+  // heutige Einheit: unverändert (Bezug = jetzt)
+  const tod = mkN1('yes', new Date(2026, 11, 13, 18).getTime(), 3).sessions.find((x) => x.date === '2026-12-14' && !x.rest);
+  const rt = tod?.decisions.find((x) => x.muscle === 'quads')?.reason ?? '';
+  console.log('  heute:', rt);
+  ok(/^Noch ermüdet \(Übermorgen ~\d+ Uhr erholt, Modellschätzung, letzter Reiz vor 14 h\) – voraussichtlich bereit Übermorgen\.$/.test(rt), 'heutige Einheit: Text unverändert („Übermorgen …“, „vor 14 h“)');
+}
+
 console.log(fails ? `\n${fails} FEHLER` : '\nAlle Prüfungen bestanden');
 if (fails) (globalThis as { process?: { exit: (n: number) => void } }).process?.exit(1);
