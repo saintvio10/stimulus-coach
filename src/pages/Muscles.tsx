@@ -17,7 +17,7 @@ import type { AppData, MuscleId } from '../lib/types';
 import { personalTarget } from '../engine/planner';
 import { weeklySeries } from '../engine/fatigue';
 import { HOUR, cn, dateKey, fmtNum, relDayLabel, scrollToTopOf } from '../lib/utils';
-import { ChartTooltip, axisProps } from './Progress';
+import { ChartTooltip, axisProps } from '../components/chartBits';
 
 export default function MusclesPage() {
   const s = useStore();

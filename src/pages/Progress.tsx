@@ -8,33 +8,15 @@ import { Button, Card, Field, Input, PageHeader, SectionTitle, Segmented, Select
 import { RANGE_DAYS, doneSessions, exerciseSeries, inRange, personalRecords, weeklyBuckets, type RangeKey } from '../engine/stats';
 import type { AppData } from '../lib/types';
 import { dateKey, fmtDate, fmtNum, fmtShortDay } from '../lib/utils';
-import { WeightChart, useWeightSeries } from '../components/Extras';
+import { useWeightSeries } from '../components/Extras';
+import WeightChart from '../components/WeightChart';
+import { ChartTooltip, axisProps } from '../components/chartBits';
 import { SideBalance } from '../components/SideBalance';
 import { Insight } from '../components/Insight';
 import { muscleStrength } from '../engine/strength';
 import { useLaunch } from '../lib/launch';
 import { MUSCLES } from '../lib/muscles';
 
-export const axisProps = {
-  tick: { fill: 'rgb(var(--muted))', fontSize: 11 },
-  tickLine: false,
-  axisLine: false,
-} as const;
-
-export function ChartTooltip({ active, payload, label, unit = '' }: { active?: boolean; payload?: { name: string; value: number; color: string }[]; label?: string; unit?: string }) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="rounded-xl border border-line/10 bg-raised px-3 py-2 text-[calc(12px*var(--dt))] shadow-xl">
-      <div className="mb-1 text-muted">{label}</div>
-      {payload.map((p) => (
-        <div key={p.name} className="tnum flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
-          {p.name}: <span className="font-semibold">{fmtNum(p.value, 1)}{unit}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 const C1 = 'rgb(var(--accent))';
 const C2 = 'rgb(var(--rec-green))';

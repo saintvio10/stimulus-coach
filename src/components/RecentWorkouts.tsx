@@ -5,7 +5,7 @@ import { useStore } from '../lib/store';
 import type { Exercise, Session } from '../lib/types';
 import { exerciseImage, exerciseThumb, IMAGE_BG } from '../data/exerciseImages';
 import { ExerciseIcon } from './ExerciseAnimation';
-import { SessionComplete } from './SessionComplete';
+import { LazySessionComplete as SessionComplete } from './lazyOverlays';
 import { Sheet } from './ui';
 import { MONTHS, WEEKDAYS_SHORT, fmtMin, relDayLabel, weekdayOf } from '../lib/utils';
 

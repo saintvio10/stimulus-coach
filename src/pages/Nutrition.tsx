@@ -8,7 +8,7 @@ import { applyCalorieChange, calorieAdvice, startingCalories } from '../engine/s
 import { AutoKcalNotice } from '../components/MealsView';
 import type { AppData } from '../lib/types';
 import { addDays, cn, dateKey, fmtDate, fmtNum, relDayLabel } from '../lib/utils';
-import { ChartTooltip, axisProps } from './Progress';
+import { ChartTooltip, axisProps } from '../components/chartBits';
 import { AiCostCard } from '../components/FoodAdd';
 import { StickyBar } from '../components/StickyBar';
 import { DaySummary, MealList, SuggestionsCard } from '../components/MealsView';

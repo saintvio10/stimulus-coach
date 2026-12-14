@@ -1,3 +1,4 @@
+import { ExercisePeek, PeekOnHold } from './ExercisePeek';
 import { VolumeWeek } from './VolumeWeek';
 import { dayShort, volumeWindow } from '../engine/volumeWindow';
 import { liveTranslate, project, rubberband, spring, springTransition, Velocity } from '../lib/spring';
@@ -503,7 +504,7 @@ export function DayPicker({ plan, selected, onSelect }: { plan: Plan; selected: 
         });
   return (
     <section>
-      <div className="-mt-1.5 mb-0.5 flex items-center justify-between">
+      <div className="-mt-1.5 mb-2 flex items-center justify-between">
         <button aria-label="Frühere Tage" onClick={() => turn(-1)} disabled={page <= -8} className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-raised disabled:opacity-30">
           <ChevronLeft size={17} />
         </button>
@@ -757,6 +758,7 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                 if (!ex) return null;
                 return (
                   <li key={p.exerciseId}>
+                    <PeekOnHold label={ex.name} peek={(close) => <ExercisePeek ex={ex} p={p} onInfo={() => setInfo(p)} onClose={close} />}>
                     <div className="flex w-full items-center gap-3 rounded-2xl px-1 py-1.5">
                     <button className="relative shrink-0 rounded-xl transition active:scale-95" onClick={() => setInfo(p)} aria-label={`${ex.name}: Erklärung und Ziel`}>
                       <ExerciseIcon id={ex.id} pattern={ex.pattern} muscles={ex.muscles} size={46} />
@@ -777,10 +779,11 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
                     </div>
                     <span className="tnum shrink-0 text-[calc(12px*var(--dt))] text-muted" title="Geschätzte Dauer inkl. Pausen und Gerät einstellen">~{fmtMin(Math.max(1, Math.round(p.minutes)))}</span>
                     </button>
-                    <button onClick={() => setWhyOpen(whyOpen === p.exerciseId ? null : p.exerciseId)} aria-expanded={whyOpen === p.exerciseId} aria-label={`Warum ${ex.name}?`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full">
+                    <button onClick={() => setWhyOpen(whyOpen === p.exerciseId ? null : p.exerciseId)} aria-expanded={whyOpen === p.exerciseId} aria-label={`Warum ${ex.name}?`} className="no-hit -mr-1 grid h-11 w-11 shrink-0 place-items-center rounded-full">
                       <Info size={16} className={cn('transition', whyOpen === p.exerciseId ? 'text-accent' : 'text-muted')} />
                     </button>
                     </div>
+                    </PeekOnHold>
                     {whyOpen === p.exerciseId && (
                       <div className="mb-1 ml-[58px] mr-1 animate-unfold rounded-xl bg-fg/[0.06] px-3 py-2 text-[calc(12.5px*var(--dt))] leading-relaxed text-fg/85">
                         <span className="font-semibold">Warum? </span>
@@ -800,6 +803,7 @@ export function DayHero({ plan, day, onNext, minH, expandAll }: { plan: Plan; da
               <button className="text-muted hover:text-fg" onClick={() => setWhy(!why)}>
                 Alle Details
               </button>
+              <span className="ml-auto self-center text-[calc(11.5px*var(--dt))] font-normal text-muted">Übung gedrückt halten = Vorschau</span>
             </div>
             {why && <PlanReasons s={planned} />}
             <div className="flex items-center gap-2">

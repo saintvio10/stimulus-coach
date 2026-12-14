@@ -8,9 +8,6 @@ import { cn } from './lib/utils';
 import { Toast } from './components/ui';
 import { RestTimer } from './components/RestTimer';
 import Dashboard from './pages/Dashboard';
-import Training from './pages/Training';
-import NutritionPage from './pages/Nutrition';
-import ProfilePage from './pages/Profile';
 import { useSupabaseAutoSync } from './lib/sync';
 import { Logo } from './components/Logo';
 import { StartScreen, shouldAutoOpen, useStartScreen } from './components/StartScreen';
@@ -20,6 +17,10 @@ import type { AppData } from './lib/types';
 import { Suspense, lazy, useEffect } from 'react';
 // Analyse, Rückblicke, Katalog und Wissen erst bei Bedarf laden (kleinerer Start; Training/Heute/Essen bleiben sofort da)
 const HAS_VT = typeof document !== 'undefined' && 'startViewTransition' in document;
+// auch Training, Essen und Profil erst beim Öffnen (aus dem Offline-Speicher in Millisekunden da) – Heute startet sofort
+const Training = lazy(() => import('./pages/Training'));
+const NutritionPage = lazy(() => import('./pages/Nutrition'));
+const ProfilePage = lazy(() => import('./pages/Profile'));
 const CalendarPage = lazy(() => import('./pages/Calendar'));
 const ExercisesPage = lazy(() => import('./pages/Exercises'));
 const MusclesPage = lazy(() => import('./pages/Muscles'));
@@ -28,7 +29,7 @@ const SciencePage = lazy(() => import('./pages/Science'));
 const StatsPage = lazy(() => import('./pages/Stats'));
 const WeekReviewPage = lazy(() => import('./pages/WeekReview'));
 import { useTheme } from './lib/theme';
-import { SessionComplete } from './components/SessionComplete';
+import { LazySessionComplete as SessionComplete } from './components/lazyOverlays';
 import { PRCelebration } from './components/PRCelebration';
 import { SetPopup } from './components/SetPopup';
 

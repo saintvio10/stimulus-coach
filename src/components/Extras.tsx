@@ -1,6 +1,4 @@
-import { useMemo, useState } from 'react';
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { fadeArea, fadeDef } from './ChartFade';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import { Plus, Scale, Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/hooks';
@@ -10,7 +8,6 @@ import { weightTrend } from '../engine/stats';
 import { MUSCLE } from '../lib/muscles';
 import { addDays, cn, dateKey, fmtDate, fmtNum, parseKey, relDayLabel, DAY } from '../lib/utils';
 import { Button, Chip, Field, Input, Sheet } from './ui';
-import { ChartTooltip, axisProps } from '../pages/Progress';
 import { HomeWorkoutSheet } from './HomeWorkout';
 import { QuickAvailability } from './Coach';
 import { TripSheet } from './Plans';
@@ -290,6 +287,16 @@ export function WeightSheet({ open, onClose }: { open: boolean; onClose: () => v
   );
 }
 
+// Gewichtskurve (Diagramm-Bibliothek) erst laden, wenn sie gezeigt wird – nicht schon beim App-Start
+const WeightChartImpl = lazy(() => import('./WeightChart'));
+export function WeightChart(props: { series: { label: string; weight: number; avg: number }[]; height?: number }) {
+  return (
+    <Suspense fallback={<div style={{ height: props.series.length < 2 ? undefined : props.height ?? 200 }} aria-hidden />}>
+      <WeightChartImpl {...props} />
+    </Suspense>
+  );
+}
+
 export function useWeightSeries(days: number) {
   const body = useStore((s) => s.body);
   return useMemo(() => {
@@ -302,25 +309,6 @@ export function useWeightSeries(days: number) {
   }, [body, days]);
 }
 
-export function WeightChart({ series, height = 200 }: { series: { label: string; weight: number; avg: number }[]; height?: number }) {
-  if (series.length < 2) return <p className="py-6 text-center text-[calc(13px*var(--dt))] text-muted">Ab zwei Einträgen erscheint hier deine Verlaufskurve.</p>;
-  return (
-    <div style={{ height }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={series} margin={{ top: 6, right: 8, bottom: 0, left: -18 }}>
-          <defs>{fadeDef('f-weight', 'rgb(var(--rec-green))')}</defs>
-          <CartesianGrid vertical={false} stroke="rgb(var(--line) / 0.06)" />
-          <XAxis dataKey="label" {...axisProps} minTickGap={24} />
-          <YAxis {...axisProps} domain={['dataMin - 0.5', 'dataMax + 0.5']} tickFormatter={(v) => fmtNum(v, 1)} />
-          <Tooltip content={<ChartTooltip unit=" kg" />} />
-          <Area type="monotone" dataKey="avg" fill="url(#f-weight)" baseValue="dataMin" {...fadeArea} />
-          <Line type="monotone" dataKey="weight" name="Gewicht" stroke="rgb(var(--rec-green) / 0.45)" strokeWidth={1.5} isAnimationActive={false} dot={{ r: 2.5, fill: 'rgb(var(--rec-green) / 0.6)', strokeWidth: 0 }} />
-          <Line type="monotone" dataKey="avg" name="Ø 7 Tage" stroke="rgb(var(--rec-green))" strokeWidth={2.5} isAnimationActive={false} dot={false} />
-        </ComposedChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
 
 /** Gewichtskarte auf der Übersicht: groß, mit Verlauf (Tageswerte + 7-Tage-Schnitt), Trend und Einordnung für den Muskelaufbau */
 export function WeightCard() {
