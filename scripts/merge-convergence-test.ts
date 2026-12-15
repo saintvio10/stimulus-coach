@@ -3,6 +3,7 @@
 // derselben Einheit auf zwei Geräten, fester Startwert → reproduzierbar.
 import { syncMerge } from '../src/lib/merge';
 import { defaultData } from '../src/lib/store';
+import { stampFields } from '../src/lib/fields';
 import type { AppData, Session, SessionExercise, SetLog } from '../src/lib/types';
 
 let fails = 0;
@@ -100,6 +101,55 @@ for (let r = 0; r < RUNS; r++) {
   if (json(syncMerge(A, B)) !== json(syncMerge(B, A))) legacyAsym++;
 }
 ok(legacyAsym === 0, `${RUNS} Folgen mit älteren Daten ohne Änderungszeitpunkte: Ergebnis unabhängig von der Reihenfolge (${legacyAsym} Abweichungen)`);
+// Einstellungen, Profil, Verfügbarkeit, „ohne Gym“, Übungsbibliothek (Befund N3): zufällige Änderungen mit Zeitpunkten
+// wie in der App (stampFields), teils ohne (ältere Daten) – Ergebnis reihenfolgeunabhängig, erneutes Abgleichen ändert nichts
+let fAsym = 0;
+let fIdem = 0;
+const jf = (d: AppData) => JSON.stringify({ s: { ...d.settings, supabase: null }, p: d.profile, a: d.availability, w: d.awayDays, e: d.exercises, o: d.planOptions });
+function fedit(d: AppData, t: number) {
+  const prev = structuredClone(d);
+  const k = Math.floor(rnd() * 7);
+  const day = `2026-12-${String(10 + Math.floor(rnd() * 5)).padStart(2, '0')}`;
+  if (k === 0) d.settings.defaultMinutes = pick([45, 60, 75, 90]);
+  else if (k === 1) d.settings.sessionsPerWeek = pick([2, 3, 4]);
+  else if (k === 2) d.profile.weight = pick([75, 80, 85]);
+  else if (k === 3) { if (rnd() < 0.5) delete d.availability[day]; else d.availability[day] = pick(['yes', 'no', 'maybe'] as const); }
+  else if (k === 4) d.awayDays = rnd() < 0.5 ? (d.awayDays ?? []).filter((x) => x !== day) : [...new Set([...(d.awayDays ?? []), day])];
+  else if (k === 5) { const e = pick(d.exercises); e.locked = !e.locked; }
+  else { if (d.exercises.some((e) => e.id === 'custom-x')) d.exercises = d.exercises.filter((e) => e.id !== 'custom-x'); else d.exercises.push({ ...structuredClone(d.exercises[0]), id: 'custom-x', name: 'X', custom: true }); }
+  d.updatedAt = t;
+  const f = stampFields(prev, d, t);
+  if (f) d.fieldAt = f;
+}
+for (let r = 0; r < RUNS; r++) {
+  const root = defaultData();
+  root.updatedAt = T0;
+  const A = structuredClone(root);
+  const B = structuredClone(root);
+  let t = T0;
+  for (let i = 0; i < 10; i++) fedit(rnd() < 0.5 ? A : B, (t += 1000));
+  if (rnd() < 0.3) { delete A.fieldAt; delete B.fieldAt; }
+  if (rnd() < 0.3) A.updatedAt = B.updatedAt;
+  const ab = syncMerge(A, B);
+  const ba = syncMerge(B, A);
+  if (jf(ab) !== jf(ba)) fAsym++;
+  if (jf(syncMerge(ab, A)) !== jf(ab) || jf(syncMerge(B, ab)) !== jf(ab)) fIdem++;
+}
+// Mischbetrieb: ein Gerät schon mit neuer Version (Wert mit Zeitpunkt), das andere noch mit alter (ohne Zeitpunkt)
+{
+  const mk = (min: number, upd: number, at?: number) => {
+    const d = defaultData();
+    d.settings.defaultMinutes = min;
+    d.updatedAt = upd;
+    if (at) d.fieldAt = { 'settings.defaultMinutes': at };
+    return d;
+  };
+  const later = syncMerge(mk(90, 2000, 2000), mk(50, 3000));
+  const earlier = syncMerge(mk(90, 2000, 2000), mk(50, 1500));
+  ok(later.settings.defaultMinutes === 50 && earlier.settings.defaultMinutes === 90, `alte App-Version ändert später (50 nach 90) → ${later.settings.defaultMinutes}; früher → ${earlier.settings.defaultMinutes}`);
+}
+ok(fAsym === 0, `${RUNS} Folgen mit Einstellungs-, Verfügbarkeits- und Bibliotheksänderungen: Ergebnis unabhängig von der Reihenfolge (${fAsym})`);
+ok(fIdem === 0, `… erneutes Abgleichen ändert nichts (${fIdem})`);
 ok(asym === 0, `${RUNS} zufällige Bearbeitungsfolgen auf zwei Geräten: Ergebnis unabhängig von der Reihenfolge (${asym} Abweichungen)`);
 ok(lost === 0, `kein erledigter Satz geht verloren (${lost})`);
 ok(resurrected === 0, `kein gelöschter erledigter Satz kommt zurück (${resurrected})`);

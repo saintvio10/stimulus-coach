@@ -3,7 +3,8 @@ import { create } from 'zustand';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { current, isDraft, produce } from 'immer';
 import { createStore, get as idbGet, set as idbSet, del as idbDel, keys as idbKeys, type UseStore } from 'idb-keyval';
-import { syncMerge } from './merge';
+import { setMergeDefaults, syncMerge } from './merge';
+import { stampFields } from './fields';
 import { entryFrom, recipeItem, upsertFood } from './foods';
 import type { Activity, AppData, Availability, BodyEntry, CheckIn, Exercise, FoodEntry, Session, SessionExercise, SetLog, Trip, FoodItem } from './types';
 import { DEFAULT_EXERCISES } from '../data/exercises';
@@ -358,6 +359,8 @@ export function migrate(raw: Partial<AppData>): AppData {
     trips: raw.trips ?? [],
     foods: raw.foods ?? [],
     deleted: raw.deleted ?? {},
+    // ausdrücklich setzen: replaceAll führt oberflächlich zusammen – sonst blieben Zeitpunkte des alten Stands an neuen Werten hängen
+    fieldAt: raw.fieldAt ?? {},
     version: DATA_VERSION,
   };
   // Bestehende Profile ohne Gleichstand-Angabe behalten ihre strenge Reihenfolge (nur neue Profile starten gleich gewichtet)
@@ -574,15 +577,18 @@ export const useStore = create<Store>()(
   persist(
     (set, get) => {
       const mutate = (fn: Mut) =>
-        set((s) =>
-          stampChanged(
+        set((s) => {
+          const next = stampChanged(
             s as unknown as AppData,
             produce(s, (draft) => {
               fn(draft as unknown as AppData);
               draft.updatedAt = Date.now();
             }) as unknown as AppData,
-          ) as unknown as Store,
-        );
+          );
+          // Änderungszeitpunkte für Einstellungen & Co.: nur tatsächlich geänderte Einträge (Befund N3)
+          const fieldAt = stampFields(s as unknown as AppData, next, Date.now());
+          return (fieldAt ? { ...next, fieldAt } : next) as unknown as Store;
+        });
       const mutSession = (id: string, fn: (s: Session) => void) =>
         mutate((d) => {
           const s = d.sessions.find((x) => x.id === id);
@@ -1157,6 +1163,8 @@ export const useStore = create<Store>()(
     },
   ),
 );
+
+setMergeDefaults(defaultData);
 
 export function exportData(): AppData {
   const s = useStore.getState();

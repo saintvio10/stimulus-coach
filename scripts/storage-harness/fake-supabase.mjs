@@ -5,7 +5,9 @@ const file = () => process.env.SERVER;
 const load = () => (existsSync(file()) ? JSON.parse(readFileSync(file(), 'utf8')) : { rows: {} });
 const save = (d) => writeFileSync(file(), JSON.stringify(d));
 const offline = () => process.env.OFFLINE === '1';
-const USER = { id: 'user-1' };
+// Fehler gezielt einspielen (FAULT): select500, update500, updateLost (Server schreibt, Antwort geht verloren), malformed, authExpired
+const fault = (f) => (process.env.FAULT ?? '').split(',').includes(f);
+const USER = { id: process.env.FAKE_USER || 'user-1' };
 const net = (fn) => new Promise((res) => setTimeout(() => res(offline() ? { data: null, error: { message: 'Failed to fetch' } } : fn()), 5));
 function query(op, payload) {
   const filters = [];
@@ -17,12 +19,15 @@ function query(op, payload) {
     },
     maybeSingle: () =>
       net(() => {
+        if (fault('select500')) return { data: null, error: { message: 'Internal Server Error (500)' } };
         const d = load();
+        if (fault('malformed')) return { data: { data: 'kein-json-objekt', updated_at: 5 }, error: null };
         const hit = Object.entries(d.rows).find(([id, row]) => match(row, id));
         return { data: hit ? JSON.parse(JSON.stringify(hit[1])) : null, error: null };
       }),
     select: () =>
       net(() => {
+        if (fault('update500')) return { data: null, error: { message: 'Internal Server Error (500)' } };
         const d = load();
         const out = [];
         for (const [id, row] of Object.entries(d.rows))
@@ -31,6 +36,7 @@ function query(op, payload) {
             out.push({ updated_at: row.updated_at });
           }
         save(d);
+        if (fault('updateLost')) return { data: null, error: { message: 'Failed to fetch' } };
         return { data: out, error: null };
       }),
   };
@@ -39,7 +45,7 @@ function query(op, payload) {
 export function createClient() {
   return {
     auth: {
-      getUser: () => net(() => ({ data: { user: USER }, error: null })).then((r) => (r.error ? { data: { user: null } } : r)),
+      getUser: () => net(() => (fault('authExpired') ? { data: { user: null }, error: { message: 'JWT expired' } } : { data: { user: USER }, error: null })).then((r) => (r.error ? { data: { user: null } } : r)),
       signInWithPassword: async () => ({ data: { user: USER }, error: null }),
       signUp: async () => ({ data: { user: USER }, error: null }),
       signOut: async () => ({}),

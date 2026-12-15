@@ -36,7 +36,7 @@ const newDir = (name: string) => {
   return d;
 };
 function run(dir: string, server: string, program: Op[], env: Record<string, string> = {}): Out {
-  const r = spawnSync(process.execPath, ['--import', 'tsx', '--import', join(H, 'register.mjs'), '--import', join(H, 'ls-shim.mjs'), join(H, 'device.ts'), JSON.stringify(program)], {
+  const r = spawnSync(process.execPath, ['--import', 'tsx', '--import', join(H, 'register.mjs'), '--import', join(H, 'ls-shim.mjs'), '--import', join(H, 'clock.mjs'), join(H, 'device.ts'), JSON.stringify(program)], {
     cwd: repo,
     encoding: 'utf8',
     env: { ...process.env, DEV_DIR: dir, SERVER: server, ...env },
@@ -421,10 +421,105 @@ scenario('Z4', 'Neues Gerät verbindet sich', () => {
   run(b, sv, [{ op: 'seed' }, { op: 'flush' }]);
   run(b, sv, [{ op: 'sync' }]);
   const srv = serverData(sv)!;
-  // BEKANNT (Befund N3, nicht Teil von N2, nicht behoben): Einstellungen/Profil folgen dem neueren Gesamtstand – ein frisch
-  // eingerichtetes Gerät ist „neuer“. Wird hier nur ausgewiesen, damit es sichtbar bleibt; Trainings sind nicht betroffen.
-  console.log(`ℹ [Z4] BEKANNT (N3): Konto-Einstellung 75 min → nach Verbinden eines frisch eingerichteten Geräts ${srv.settings.defaultMinutes} min`);
+  ok('Z4', srv.settings.defaultMinutes === 75, `Konto-Einstellung 75 min nach Verbinden eines frisch eingerichteten Geräts: ${srv.settings.defaultMinutes} min (Befund N3)`);
   ok('Z4', srv.sessions.some((x) => x.title === 'Test'), 'neues Gerät verbindet sich: Trainings des Kontos bleiben erhalten');
+});
+
+// ───── N3: Einrichtung neuer Geräte – bestehende Kontoeinstellungen bleiben, echte Entscheidungen zählen ─────
+const N3A: Op[] = [...BASE, { op: 'settings', defaultMinutes: 75 }, { op: 'spw', n: 4 }, { op: 'profile', weight: 82, name: 'Testperson' }, { op: 'lockEx', id: 'leg-press', locked: true }, { op: 'avail', date: '2026-12-20', value: 'yes' }, { op: 'customEx', id: 'eigene-1', name: 'Eigene Übung' }];
+const kept = (d: AppData) => d.settings.defaultMinutes === 75 && d.settings.sessionsPerWeek === 4 && d.profile.weight === 82 && d.profile.name === 'Testperson' && !!d.exercises.find((e) => e.id === 'leg-press')?.locked && d.availability['2026-12-20'] === 'yes' && d.exercises.some((e) => e.id === 'eigene-1');
+const keptTxt = (d: AppData) => `${d.settings.defaultMinutes} min, ${d.settings.sessionsPerWeek}×/Woche, ${d.profile.weight} kg, „${d.profile.name}“, Beinpresse gesperrt: ${!!d.exercises.find((e) => e.id === 'leg-press')?.locked}, Verfügbarkeit: ${d.availability['2026-12-20'] ?? '–'}, eigene Übung: ${d.exercises.some((e) => e.id === 'eigene-1')}`;
+scenario('N3a', 'Neues Gerät, bestehendes Konto', () => {
+  const a = newDir('n3a-a');
+  const b = newDir('n3a-b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...N3A, { op: 'sync' }]);
+  run(b, sv, [{ op: 'install' }, { op: 'appStart' }, { op: 'wait', ms: 5 }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  const db = dump(b, sv);
+  const srv = serverData(sv)!;
+  ok('N3a', kept(srv) && kept(db), `frisch installiertes Gerät verbindet sich → Konto behält alles: Server ${keptTxt(srv)}`);
+  ok('N3a', kept(dump(a, sv)), 'ursprüngliches Gerät nach erneutem Abgleich unverändert');
+});
+scenario('N3h', 'Neues Gerät: automatisch berechnete Werte des Kontos bleiben', () => {
+  const a = newDir('n3h-a');
+  const b = newDir('n3h-b');
+  const sv = join(a, 'server.json');
+  // Konto mit echter Historie; jeder App-Start berechnet die Volumenanpassung (mit Verlauf, nur alle 7 Tage je Muskel)
+  run(a, sv, [{ op: 'seed' }, { op: 'history', weeks: 16 }, { op: 'appStart' }, { op: 'sync' }]);
+  const acct = serverData(sv)!;
+  const sorted = (o: unknown) => JSON.stringify(Object.entries((o ?? {}) as Record<string, unknown>).sort(([x], [y]) => (x < y ? -1 : 1)));
+  const va = sorted(acct.volumeAdjust);
+  const wt = JSON.stringify(acct.weekTargets ?? {});
+  run(b, sv, [{ op: 'install' }, { op: 'wait', ms: 20 }, { op: 'appStart' }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  const srv = serverData(sv)!;
+  ok('N3h', sorted(srv.volumeAdjust) === va, `Volumenanpassung des Kontos bleibt (${Object.values(acct.volumeAdjust ?? {}).filter((v) => v && v.factor !== 1).length} Muskeln angepasst → danach ${Object.values(srv.volumeAdjust ?? {}).filter((v) => v && v.factor !== 1).length})`);
+  ok('N3h', JSON.stringify(srv.weekTargets ?? {}) === wt || Object.keys(acct.weekTargets ?? {}).every((k) => JSON.stringify(srv.weekTargets?.[k]) === JSON.stringify(acct.weekTargets?.[k])), 'Wochenziel-Momentaufnahmen des Kontos bleiben');
+});
+scenario('N3b', 'Neues Gerät, Konto aus älterer App-Version', () => {
+  const a = newDir('n3b-a');
+  const b = newDir('n3b-b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...N3A, { op: 'strip' }, { op: 'sync' }]);
+  const raw = serverData(sv) as AppData & { fieldAt?: unknown };
+  run(b, sv, [{ op: 'install' }, { op: 'appStart' }, { op: 'wait', ms: 5 }, { op: 'sync' }]);
+  const srv = serverData(sv)!;
+  ok('N3b', !Object.keys(raw.fieldAt ?? {}).length && kept(srv), `Serverstand ohne Änderungszeitpunkte → persönliche Werte bleiben: ${keptTxt(srv)}`);
+});
+scenario('N3c', 'Neues Gerät mit eigenen Daten vor der Anmeldung', () => {
+  const a = newDir('n3c-a');
+  const b = newDir('n3c-b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...N3A, { op: 'sync' }]);
+  run(b, sv, [{ op: 'install' }, { op: 'appStart' }, { op: 'wait', ms: 20 }, { op: 'profile', weight: 84 }, { op: 'start', title: 'Auf B' }, { op: 'done', ex: 0, set: 0 }, { op: 'finish' }, { op: 'sync' }]);
+  const srv = serverData(sv)!;
+  ok('N3c', srv.profile.weight === 84 && srv.settings.defaultMinutes === 75 && srv.profile.name === 'Testperson', `auf B danach bewusst geändertes Gewicht (84 kg) gilt, übrige Kontowerte bleiben (${srv.profile.weight} kg, ${srv.settings.defaultMinutes} min, „${srv.profile.name}“)`);
+  ok('N3c', srv.sessions.some((x) => x.title === 'Auf B') && srv.sessions.some((x) => x.title === 'Test'), 'Trainings beider Geräte erhalten');
+});
+scenario('N3d', 'Neues Konto ohne Serverstand', () => {
+  const b = newDir('n3d-b');
+  const sv = join(b, 'server.json');
+  run(b, sv, [{ op: 'install' }, { op: 'appStart' }, { op: 'profile', weight: 70 }, { op: 'sync' }]);
+  ok('N3d', serverData(sv)?.profile.weight === 70, `erstes Gerät eines neuen Kontos lädt seinen Stand hoch (${serverData(sv)?.profile.weight} kg)`);
+});
+scenario('N3e', 'Zurückgesetzte Verfügbarkeit / „ohne Gym“ / gelöschte eigene Übung', () => {
+  const a = newDir('n3e-a');
+  const b = newDir('n3e-b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...N3A, { op: 'away', date: '2026-12-21', on: true }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'install' }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'wait', ms: 20 }, { op: 'avail', date: '2026-12-20', value: null }, { op: 'away', date: '2026-12-21', on: false }, { op: 'removeEx', id: 'eigene-1' }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  const srv = serverData(sv)!;
+  const db = dump(b, sv);
+  const gone = (d: AppData) => d.availability['2026-12-20'] === undefined && !(d.awayDays ?? []).includes('2026-12-21') && !d.exercises.some((e) => e.id === 'eigene-1');
+  ok('N3e', gone(srv) && gone(db), `auf A zurückgesetzt/gelöscht, B hatte den alten Stand → bleibt zurückgesetzt (Server: Verfügbarkeit ${srv.availability['2026-12-20'] ?? '–'}, ohne Gym ${(srv.awayDays ?? []).includes('2026-12-21')}, eigene Übung ${srv.exercises.some((e) => e.id === 'eigene-1')})`);
+});
+scenario('N3f', 'Verschiedene Einstellungen auf zwei Geräten', () => {
+  const a = newDir('n3f-a');
+  const b = newDir('n3f-b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'sync' }]);
+  run(b, sv, [{ op: 'install' }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'wait', ms: 10 }, { op: 'settings', defaultMinutes: 90 }]);
+  run(b, sv, [{ op: 'wait', ms: 10 }, { op: 'spw', n: 2 }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  run(b, sv, [{ op: 'sync' }]);
+  const srv = serverData(sv)!;
+  ok('N3f', srv.settings.defaultMinutes === 90 && srv.settings.sessionsPerWeek === 2 && content(dump(b, sv)) === content(srv), `A ändert Dauer (90), B Häufigkeit (2) → beide erhalten (${srv.settings.defaultMinutes} min, ${srv.settings.sessionsPerWeek}×)`);
+});
+scenario('N3g', 'Verlaufsdaten beim Verbinden', () => {
+  const a = newDir('n3g-a');
+  const b = newDir('n3g-b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'finish' }, { op: 'start', title: 'Verworfen' }, { op: 'deleteSession', title: 'Verworfen' }, { op: 'appStart' }, { op: 'sync' }]);
+  const before = serverData(sv)!;
+  run(b, sv, [{ op: 'install' }, { op: 'appStart' }, { op: 'sync' }]);
+  const srv = serverData(sv)!;
+  const n = (x: AppData) => `Papierkorb ${(x.trash ?? []).length}, Wochenziele ${Object.keys(x.weekTargets ?? {}).length}, Planprotokoll ${Object.keys(x.planLog ?? {}).length}`;
+  ok('N3g', (srv.trash ?? []).length >= (before.trash ?? []).length && Object.keys(srv.weekTargets ?? {}).length >= Object.keys(before.weekTargets ?? {}).length, `Papierkorb und Verlaufsdaten des Kontos bleiben (vorher ${n(before)} → nachher ${n(srv)})`);
 });
 
 ok('Dup', dupes === 0, `in keinem ausgelesenen Stand doppelte Trainings, Übungen oder Sätze (${dupes} Funde)`);

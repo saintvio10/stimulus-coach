@@ -27,6 +27,19 @@ type Op =
   | { op: 'body'; date: string; weight: number }
   | { op: 'settings'; defaultMinutes: number }
   | { op: 'avail'; date: string; value: 'yes' | 'no' | 'maybe' | null }
+  | { op: 'install' }
+  | { op: 'appStart' }
+  | { op: 'profile'; weight?: number; name?: string }
+  | { op: 'spw'; n: number }
+  | { op: 'lockEx'; id: string; locked: boolean }
+  | { op: 'customEx'; id: string; name: string }
+  | { op: 'removeEx'; id: string }
+  | { op: 'away'; date: string; on: boolean }
+  | { op: 'strip' }
+  | { op: 'note'; ex: number; set?: number; text: string }
+  | { op: 'backfill'; date: string }
+  | { op: 'resetAll' }
+  | { op: 'history'; weeks: number; spw?: number }
   | { op: 'sync' }
   | { op: 'pull' }
   | { op: 'wait'; ms: number }
@@ -112,6 +125,77 @@ for (const o of program) {
     case 'avail':
       st().setAvailability(o.date, o.value);
       break;
+    case 'install':
+      // echte Neuinstallation: Zugangsdaten eintragen (wie im Profil) und Einrichtung mit „Später“ abschließen (wie StartScreen)
+      st().mutate((d) => Object.assign(d.settings.supabase, { url: 'https://fake.supabase.local', anonKey: 'test-anon', autoSync: false }));
+      st().mutate((d) => {
+        d.planOptions.askedOn = new Date().toISOString().slice(0, 10);
+        d.settings.onboarded = true;
+      });
+      break;
+    case 'appStart':
+      st().runAdaptation(); // läuft in der App bei jedem Start
+      break;
+    case 'profile':
+      st().mutate((d) => {
+        if (o.weight != null) d.profile.weight = o.weight;
+        if (o.name != null) d.profile.name = o.name;
+      });
+      break;
+    case 'spw':
+      st().mutate((d) => void (d.settings.sessionsPerWeek = o.n));
+      break;
+    case 'lockEx':
+      st().mutate((d) => void (d.exercises.find((e) => e.id === o.id)!.locked = o.locked));
+      break;
+    case 'customEx':
+      st().mutate((d) => void d.exercises.push({ ...JSON.parse(JSON.stringify(d.exercises.find((e) => e.id === 'chest-press')!)), id: o.id, name: o.name, custom: true }));
+      break;
+    case 'removeEx':
+      st().mutate((d) => void (d.exercises = d.exercises.filter((e) => e.id !== o.id)));
+      break;
+    case 'away':
+      st().setAway(o.date, o.on);
+      break;
+    case 'note':
+      if (o.set == null) st().patchExercise(act().id, ex(o.ex).uid, { note: o.text });
+      else st().updateSet(act().id, ex(o.ex).uid, setAt(o.ex, o.set).id, { note: o.text });
+      break;
+    case 'backfill': {
+      // Training für einen vergangenen Tag nachtragen (wie „Frühere Wochen“): gleiche Übungen, alle Sätze abhaken, speichern
+      const id = st().backfillSession(o.date, {});
+      if (!id) break;
+      const s0 = st().sessions.find((x) => x.id === id)!;
+      if (!s0.exercises.length) st().addExerciseToSession(id, st().exercises.find((e) => e.id === 'chest-press')!, undefined, 2);
+      const s1 = st().sessions.find((x) => x.id === id)!;
+      for (const e of s1.exercises) for (const x of e.sets) st().updateSet(id, e.uid, x.id, { done: true, weight: 40, reps: 10, rir: 1 });
+      st().finishSession(id, []);
+      break;
+    }
+    case 'history': {
+      // echte Trainingshistorie aus der Planungslogik (Beispieldaten-Generator), als eigene Daten übernommen
+      const { generateDemo } = (await import(`${root}/src/lib/demo.ts`)) as typeof import('../../src/lib/demo');
+      const g = generateDemo(exportData() as AppData, o.weeks);
+      g.sessions = g.sessions.map((x) => ({ ...x, demo: undefined }));
+      g.body = g.body.map((x) => ({ ...x, demo: undefined }));
+      g.demoBackup = undefined;
+      st().replaceAll({ ...g, fieldAt: exportData().fieldAt } as AppData);
+      break;
+    }
+    case 'resetAll': {
+      // wie Profil → „Alle Daten löschen“ (Zugangsdaten zum Abgleich bleiben eingetragen, damit danach abgeglichen werden kann)
+      const sb = st().settings.supabase;
+      st().replaceAll(storeMod.defaultData() as AppData);
+      st().mutate((d) => void (d.settings.supabase = { ...sb }));
+      break;
+    }
+    case 'strip': {
+      // Stand wie aus einer älteren App-Version: ohne Änderungszeitpunkte für Einstellungen & Co.
+      const x = structuredClone(exportData()) as AppData & { fieldAt?: unknown };
+      delete x.fieldAt;
+      st().replaceAll(x);
+      break;
+    }
     case 'settings':
       st().mutate((d) => void (d.settings.defaultMinutes = o.defaultMinutes));
       break;

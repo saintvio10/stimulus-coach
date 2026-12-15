@@ -1,4 +1,11 @@
 import type { AppData, BodyEntry, Session, SessionExercise, SetLog } from './types';
+import { applyFields, mergeFields } from './fields';
+
+/** Standardwerte (vom Store bereitgestellt) – um übernommene Standardwerte von echten Entscheidungen zu unterscheiden */
+let defaultsFn: (() => AppData) | null = null;
+export function setMergeDefaults(fn: () => AppData) {
+  defaultsFn = fn;
+}
 
 /** Abweichung zwischen vorhandenem und importiertem Stand desselben Satzes bzw. derselben Messung */
 export interface MergeConflict {
@@ -317,9 +324,20 @@ export function syncMerge(local: AppData, remote: AppData, now = Date.now()): Ap
   d.deleted = tomb;
   const alive = (id: string) => !(id in tomb);
 
-  // Übungen: Stand des neueren Geräts + eigene Übungen des anderen ergänzen
   const older = newer === remote ? local : remote;
-  for (const ex of older.exercises ?? []) if (!d.exercises.some((x) => x.id === ex.id)) d.exercises.push(structuredClone(ex));
+  // Einstellungen, Profil, Planoptionen, Übungsbibliothek, Verfügbarkeit, Check-ins, „ohne Gym“, Anpassungen, Verlauf,
+  // Papierkorb: je Eintrag die jüngste echte Entscheidung (Befund N3) – nicht mehr der neuere Gesamtstand als Ganzes
+  const { picked, fieldAt } = mergeFields(local, remote, defaultsFn ? defaultsFn() : ({} as AppData));
+  // Reihenfolge der Übungsbibliothek: wie im neueren Stand; bei gleichem Zeitpunkt fest nach Inhalt (gleiches Ergebnis auf beiden Geräten)
+  const ua = local.updatedAt ?? 0;
+  const ub = remote.updatedAt ?? 0;
+  const orderFirst = ua !== ub ? newer : JSON.stringify(local.exercises ?? []) >= JSON.stringify(remote.exercises ?? []) ? local : remote;
+  applyFields(d, picked, orderFirst, orderFirst === local ? remote : local);
+  d.settings = { ...d.settings, supabase: { ...local.settings.supabase } };
+  d.fieldAt = fieldAt;
+  // Beispielmodus ist gerätebezogen
+  d.demoMode = local.demoMode;
+  d.demoBackup = local.demoBackup;
 
   // Trainings
   const byId = new Map<string, Session>();
@@ -405,10 +423,8 @@ export function syncMerge(local: AppData, remote: AppData, now = Date.now()): Ap
       d.nutrition[day] = { entries, creatine, ...(creatineAt ? { creatineAt } : {}), sleep: n.sleep ?? cur?.sleep, complete: n.complete ?? cur?.complete };
     }
 
-  // Check-ins & Verfügbarkeit: je Tag; bei Konflikt gewinnt der neuere Stand
-  d.checkIns = { ...(older.checkIns ?? {}), ...(newer.checkIns ?? {}) };
-  d.availability = { ...(older.availability ?? {}), ...(newer.availability ?? {}) };
-  d.awayDays = [...new Set([...(newer.awayDays ?? []), ...(older.awayDays ?? [])])].filter((x) => (d.availability[x] ?? 'yes') === 'yes');
+  // „ohne Gym“ nur an Tagen mit Zeit (Check-ins, Verfügbarkeit, „ohne Gym“: oben je Tag entschieden)
+  d.awayDays = (d.awayDays ?? []).filter((x) => (d.availability[x] ?? 'yes') === 'yes');
   d.timer = local.timer ?? null; // Pausentimer ist gerätebezogen
   d.updatedAt = Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0);
   return d;
