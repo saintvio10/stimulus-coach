@@ -45,10 +45,17 @@ function query(op, payload) {
 export function createClient() {
   return {
     auth: {
-      getUser: () => net(() => (fault('authExpired') ? { data: { user: null }, error: { message: 'JWT expired' } } : { data: { user: USER }, error: null })).then((r) => (r.error ? { data: { user: null } } : r)),
-      signInWithPassword: async () => ({ data: { user: USER }, error: null }),
+      // wie supabase-js: Fehlerobjekt statt Ausnahme; Netz → AuthRetryableFetchError, abgelaufen → AuthApiError, abgemeldet → AuthSessionMissingError
+      getUser: async () => {
+        await new Promise((r) => setTimeout(r, 5));
+        if (offline()) return { data: { user: null }, error: { name: 'AuthRetryableFetchError', message: 'Failed to fetch', status: 0 } };
+        if (globalThis.localStorage?.getItem('fake-signed-out') === '1') return { data: { user: null }, error: { name: 'AuthSessionMissingError', message: 'Auth session missing!', status: 400 } };
+        if (fault('authExpired')) return { data: { user: null }, error: { name: 'AuthApiError', message: 'invalid JWT: unable to parse or verify signature, token has invalid claims: token is expired', status: 403 } };
+        return { data: { user: USER }, error: null };
+      },
+      signInWithPassword: async () => (globalThis.localStorage?.removeItem('fake-signed-out'), { data: { user: USER }, error: null }),
       signUp: async () => ({ data: { user: USER }, error: null }),
-      signOut: async () => ({}),
+      signOut: async () => (globalThis.localStorage?.setItem('fake-signed-out', '1'), {}),
     },
     from: () => ({
       select: () => query('select'),

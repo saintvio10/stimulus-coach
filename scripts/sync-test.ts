@@ -1,6 +1,6 @@
 // Geräte-Sync: Zusammenführen pro Datensatz (P3/P4) – ohne Server, nur die Merge-Logik
 import { defaultData } from '../src/lib/store';
-import { sameContent, syncMerge } from '../src/lib/merge';
+import { mergeData, sameContent, syncMerge } from '../src/lib/merge';
 import type { AppData, Session } from '../src/lib/types';
 
 let fails = 0;
@@ -108,13 +108,28 @@ const base = (): AppData => {
   ok(m.sessions.some((s) => s.id === 'Z'), 'Falsche Geräteuhr: Training von B bleibt erhalten');
   ok(m.settings.defaultMinutes === 45, '… nur Einstellungen folgen dem (vermeintlich) neueren Stand');
 }
-// 6) Doppelter Import mit anderer ID (gleicher Start) → kein Duplikat
+// 6) Duplikaterkennung nur über die Kennung (Befund N4b): andere Kennung = eigenständiges Training, auch bei gleicher
+//    Startzeit und gleichem Inhalt – im Zweifel ein Datensatz mehr statt eines unwiederbringlich gelöschten
 {
   const a = base();
   const b = base();
   b.sessions.push({ ...ses('A2', '2027-02-26', T0 - 3 * 86400_000 + 5000, 3) });
   const m = syncMerge(a, b);
-  ok(m.sessions.filter((s) => s.date === '2027-02-26').length === 1, 'Gleiche Einheit mit anderer ID: kein Duplikat');
+  ok(m.sessions.filter((s) => s.date === '2027-02-26').length === 2, 'Gleicher Inhalt, andere Kennung: beide Trainings bleiben');
+  const c = base();
+  const d = base();
+  const m2 = syncMerge(c, d);
+  ok(m2.sessions.filter((s) => s.date === '2027-02-26').length === 1, 'Gleiche Kennung auf zwei Geräten: ein Training, kein Duplikat');
+}
+// 6b) Import: nur die Kennung entscheidet – ein inhaltsgleiches Training mit anderer Kennung zur selben Zeit wird übernommen
+{
+  const a = base();
+  const inc = base();
+  inc.sessions = [{ ...ses('IMP', '2027-02-26', T0 - 3 * 86400_000 + 5000, 3) }];
+  const { data, report } = mergeData(a, inc);
+  ok(data.sessions.filter((s) => s.date === '2027-02-26').length === 2 && report.added === 1, 'Import: inhaltsgleiches Training mit anderer Kennung wird übernommen, nicht übersprungen');
+  const again = mergeData(data, inc);
+  ok(again.data.sessions.filter((s) => s.date === '2027-02-26').length === 2, 'Import derselben Datei ein zweites Mal: keine Doppelung (gleiche Kennung)');
 }
 // 7) Körperdaten/Ernährung: Einträge beider Geräte, gelöschte Mahlzeit bleibt weg; Zugangsdaten bleiben lokal
 {

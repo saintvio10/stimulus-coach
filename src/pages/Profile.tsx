@@ -14,6 +14,8 @@ import { mergeData, parseExport } from '../lib/merge';
 import type { AppData } from '../lib/types';
 import { requestNotify } from '../components/RestTimer';
 import { SUPABASE_SQL, currentUser, pullState, pushState, signIn, signOut } from '../lib/sync';
+import { DeleteDataSheet } from '../components/DeleteData';
+import { StorageStatusLine } from '../components/StatusBanners';
 import { AiKeySetup } from '../components/FoodAdd';
 import { RecoveryCard } from '../components/Recovery';
 import { cacheAllVideos } from '../data/exerciseVideos';
@@ -346,19 +348,7 @@ export default function ProfilePage() {
         </div>
       </details>
 
-      <Confirm
-        open={reset}
-        onClose={() => setReset(false)}
-        onConfirm={() => {
-          void idbStorage.removeItem(REAL_KEY);
-          s.replaceAll(defaultData());
-          toast('Alle Daten zurückgesetzt');
-        }}
-        title="Alle Daten löschen?"
-        text="Trainings, Körperdaten, Ernährung und Einstellungen werden gelöscht. Exportiere vorher ein Backup."
-        confirmLabel="Alles löschen"
-        danger
-      />
+      <DeleteDataSheet open={reset} onClose={() => setReset(false)} />
     </div>
   );
 }
@@ -591,7 +581,7 @@ function DataCard({ onReset }: { onReset: () => void }) {
           </Button>
         )}
         <Button variant="danger" onClick={onReset}>
-          Alle Daten löschen
+          Daten löschen …
         </Button>
       </div>
 
@@ -723,6 +713,9 @@ function SyncCard() {
       <p className="mb-3 text-[calc(13px*var(--dt))] text-muted">
         Für geräteübergreifende Daten: eigenes kostenloses Supabase-Projekt anlegen, die Tabelle per SQL erstellen und hier URL und „anon public“-Key eintragen.
       </p>
+      <div className="mb-3">
+        <StorageStatusLine syncConfigured={!!sb.url && !!sb.anonKey && !!user} />
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Supabase-URL">
           <Input id="sb-url" placeholder="https://xyz.supabase.co" value={sb.url} onChange={(e) => setSb({ url: e.target.value.trim() })} />

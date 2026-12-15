@@ -43,10 +43,17 @@ function flatten(d: Partial<AppData>, only?: Set<string>): Flat {
   if (want('exercises')) for (const e of d.exercises ?? []) out.set(`exercise:${e.id}`, e);
   if (want('awayDays')) for (const x of d.awayDays ?? []) out.set(`away:${x}`, true);
   if (want('trash')) for (const t of d.trash ?? []) out.set(`trash:${t.session.id}`, t);
+  // Tagesangaben der Ernährung (Schlaf, „Tag vollständig“) – Einträge und Kreatin haben eigene Zeitpunkte
+  if (want('nutrition'))
+    for (const [day, n] of Object.entries(d.nutrition ?? {})) {
+      if (n.sleep != null) out.set(`daySleep:${day}`, n.sleep);
+      if (n.complete) out.set(`dayComplete:${day}`, true);
+    }
   return out;
 }
-const SECTIONS = [...OBJECTS, ...MAPS, 'exercises', 'awayDays', 'trash'] as const;
-const sectionOf = (key: string) => (key.startsWith('exercise:') ? 'exercises' : key.startsWith('away:') ? 'awayDays' : key.startsWith('trash:') ? 'trash' : key.split(/[.:]/)[0]);
+const SECTIONS = [...OBJECTS, ...MAPS, 'exercises', 'awayDays', 'trash', 'nutrition'] as const;
+const sectionOf = (key: string) =>
+  key.startsWith('exercise:') ? 'exercises' : key.startsWith('away:') ? 'awayDays' : key.startsWith('trash:') ? 'trash' : key.startsWith('day') ? 'nutrition' : key.split(/[.:]/)[0];
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
@@ -139,3 +146,8 @@ export function applyFields(d: AppData, picked: Map<string, unknown>, order: App
 }
 
 export const fieldSection = sectionOf;
+
+/** alle verfolgten Schlüssel eines Stands (für „auf allen Geräten löschen“: jeder bisherige Eintrag gilt als zurückgesetzt) */
+export function fieldKeys(d: Partial<AppData>): string[] {
+  return [...flatten(d).keys()].filter((k) => !DERIVED.has(sectionOf(k)));
+}

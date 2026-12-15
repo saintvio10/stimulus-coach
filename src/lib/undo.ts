@@ -21,7 +21,13 @@ export function withUndo(message: string, slices: Slice[], action: () => void) {
       label: 'Rückgängig',
       run: () => {
         useStore.getState().mutate((d) => {
+          const marks = { ...(d.deleted ?? {}) };
           for (const k of slices) (d as unknown as Record<string, unknown>)[k] = structuredClone(snap[k as keyof AppData]);
+          // durch die Aktion entstandene Löschmarken nicht einfach entfernen, sondern als „zurückgenommen“ markieren –
+          // sonst brächte der Abgleich die (evtl. schon hochgeladene) Löschung zurück
+          const restored = { ...(d.deleted ?? {}) };
+          for (const [id, t] of Object.entries(marks)) if (t > 0 && !(id in restored)) restored[id] = -Math.max(Date.now(), t + 1);
+          d.deleted = restored;
         });
         haptic(10);
       },

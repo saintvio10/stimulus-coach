@@ -56,13 +56,6 @@ function decide(lt: number | undefined, it: number | undefined, policy: Conflict
 }
 
 const doneSets = (s: Session) => s.exercises.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0);
-/** Inhalt eines Trainings ohne Kennungen: Übungen mit ihren erledigten Sätzen */
-const doneSignature = (s: Session) =>
-  JSON.stringify(s.exercises.map((e) => [e.exerciseId, e.sets.filter((x) => x.done).map((x) => [x.weight, x.reps, x.repsL ?? null, x.repsR ?? null])]).filter(([, sets]) => (sets as unknown[]).length));
-/** dasselbe Training unter zwei Kennungen (z. B. doppelt importiert)? */
-const sameTraining = (a: Session, b: Session) =>
-  a.status === 'done' && b.status === 'done' && a.date === b.date && Math.abs(a.startedAt - b.startedAt) < 60_000 && doneSets(a) > 0 && doneSignature(a) === doneSignature(b);
-
 /**
  * Führt einen Export (auch aus älteren App-Versionen) mit den lokalen Daten zusammen.
  * Lokale Einstellungen, Profil und gelernte Werte bleiben erhalten; Trainings, Körperdaten,
@@ -95,7 +88,6 @@ export function mergeData(local: AppData, incoming: AppData, policy: ConflictPol
   const localActive = d.sessions.find((s) => s.status === 'active');
   for (const inc of incoming.sessions ?? []) {
     const sameId = d.sessions.findIndex((s) => s.id === inc.id);
-    const sameTime = d.sessions.findIndex((s) => s.id !== inc.id && s.date === inc.date && Math.abs(s.startedAt - inc.startedAt) < 60_000);
     let s: Session = structuredClone(inc);
 
     // Laufendes Training aus dem Import
@@ -161,9 +153,8 @@ export function mergeData(local: AppData, incoming: AppData, policy: ConflictPol
       }
       if (changed) report.updated++;
       else report.skipped++;
-    } else if (sameTime >= 0) {
-      report.skipped++;
     } else {
+      // andere Kennung = eigenständiges Training, auch bei gleicher Startzeit (keine Ähnlichkeitsregel, Befund N4b)
       d.sessions.push(s);
       report.added++;
     }
@@ -223,10 +214,24 @@ export function parseExport(text: string): AppData {
 
 // ───────────────────────── Geräte-Sync: Zusammenführen pro Datensatz ─────────────────────────
 
-/** Löschmarkierungen (Tombstones): id → Zeitpunkt; verhindern, dass ein anderes Gerät Gelöschtes wieder einspielt */
+/**
+ * Löschmarken: id → Zeitpunkt. Positiv = gelöscht am …, negativ = Löschung zurückgenommen am … („Rückgängig“).
+ * Es gilt jeweils der spätere Vorgang. Löschmarken verfallen nicht: ein Gerät, das beliebig lange offline war, kann
+ * Gelöschtes nicht wieder einspielen (gemessen: ca. 50 Marken bzw. 2 KB pro Jahr regelmäßiger Nutzung).
+ */
 export type Tombstones = Record<string, number>;
-// Löschmarker: so lange bleibt eine Löschung wirksam, auch wenn ein anderes Gerät lange offline war
-const TOMBSTONE_DAYS = 365;
+/** gelöscht (und nicht zurückgenommen)? */
+export const isDeleted = (tomb: Tombstones, id: string) => (tomb[id] ?? 0) > 0;
+/** zwei Löschmarken-Listen vereinigen: je Kennung der spätere Vorgang */
+export function mergeTombstones(...lists: (Tombstones | undefined)[]): Tombstones {
+  const out: Tombstones = {};
+  for (const t of lists)
+    for (const [k, v] of Object.entries(t ?? {})) {
+      const cur = out[k];
+      if (cur === undefined || Math.abs(v) > Math.abs(cur) || (Math.abs(v) === Math.abs(cur) && v > cur)) out[k] = v;
+    }
+  return out;
+}
 
 /** letzter Zeitpunkt, an dem ein Satz erledigt, korrigiert oder das Abhaken zurückgenommen wurde */
 const setTime = (x: SetLog) => Math.max(x.doneAt ?? 0, x.editedAt ?? 0);
@@ -247,7 +252,7 @@ function newerFirst<T>(a: T, b: T, ta: number, tb: number, ua: number, ub: numbe
 }
 
 /** Satz nach dem letzten Abhaken/Korrigieren gelöscht (Löschmarke)? */
-const deletedAfter = (x: SetLog, tomb: Tombstones) => tomb[x.id] != null && tomb[x.id] >= setTime(x);
+const deletedAfter = (x: SetLog, tomb: Tombstones) => isDeleted(tomb, x.id) && tomb[x.id] >= setTime(x);
 
 /**
  * Zwei Fassungen derselben Übung: Grundlage ist die zuletzt geänderte (Reihenfolge, offene Sätze, Werte, Notiz).
@@ -319,10 +324,10 @@ export function syncMerge(local: AppData, remote: AppData, now = Date.now()): Ap
   const newer = (remote.updatedAt ?? 0) > (local.updatedAt ?? 0) ? remote : local;
   const d: AppData = structuredClone(newer);
   d.settings = { ...structuredClone(newer.settings), supabase: { ...local.settings.supabase } };
-  const tomb: Tombstones = {};
-  for (const t of [local.deleted ?? {}, remote.deleted ?? {}]) for (const [k, v] of Object.entries(t)) if (now - v < TOMBSTONE_DAYS * 86400_000) tomb[k] = Math.max(tomb[k] ?? 0, v);
+  void now;
+  const tomb = mergeTombstones(local.deleted, remote.deleted);
   d.deleted = tomb;
-  const alive = (id: string) => !(id in tomb);
+  const alive = (id: string) => !isDeleted(tomb, id);
 
   const older = newer === remote ? local : remote;
   // Einstellungen, Profil, Planoptionen, Übungsbibliothek, Verfügbarkeit, Check-ins, „ohne Gym“, Anpassungen, Verlauf,
@@ -352,15 +357,16 @@ export function syncMerge(local: AppData, remote: AppData, now = Date.now()): Ap
   // (feste Reihenfolge auch bei gleicher Startzeit: Ergebnis unabhängig davon, welches Gerät zusammenführt)
   const byStart = (a: Session, b: Session) => a.startedAt - b.startedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   sessions.sort(byStart);
-  // Nur echte Duplikate entfernen: abgeschlossen, gleicher Tag, Start < 1 min auseinander UND inhaltsgleich (dieselben
-  // Übungen und erledigten Sätze). Vorher reichte die Startzeit – ein direkt nach dem letzten gestartetes Training wurde
-  // beim Abgleich als „Duplikat“ gelöscht (samt Sätzen), ebenso ein abgeschlossenes bei gleicher Satzzahl (Befund N4).
-  sessions = sessions.filter((s, i) => !sessions.some((o, j) => j !== i && o.id !== s.id && sameTraining(o, s) && o.id < s.id));
+  // Keine Löschung nach Ähnlichkeit oder Inhaltsgleichheit: zwei Trainings sind nur dann dasselbe, wenn sie dieselbe Kennung
+  // haben (oben zusammengeführt). Zwei inhaltsgleiche echte Trainings bleiben beide erhalten (Befund N4b).
   // höchstens ein laufendes Training
   const active = sessions.filter((s) => s.status === 'active').sort((a, b) => lastActivity(b) - lastActivity(a));
   for (const s of active.slice(1)) {
     if (!doneSets(s)) {
+      // noch nichts abgehakt: nicht still verwerfen, sondern in den Papierkorb (eingetragene Werte bleiben wiederherstellbar)
       sessions = sessions.filter((x) => x.id !== s.id);
+      const trash = (d.trash ?? []).filter((t) => t.session.id !== s.id);
+      d.trash = [{ session: structuredClone(s), at: lastActivity(s) }, ...trash].sort((a, b) => b.at - a.at || (a.session.id < b.session.id ? -1 : 1)).slice(0, 20);
       continue;
     }
     s.status = 'done';
@@ -420,7 +426,10 @@ export function syncMerge(local: AppData, remote: AppData, now = Date.now()): Ap
               ? n.creatine
               : cur.creatine || n.creatine;
       const creatineAt = Math.max(cur?.creatineAt ?? 0, n.creatineAt ?? 0) || undefined;
-      d.nutrition[day] = { entries, creatine, ...(creatineAt ? { creatineAt } : {}), sleep: n.sleep ?? cur?.sleep, complete: n.complete ?? cur?.complete };
+      // Schlaf und „Tag vollständig“: je Tag die jüngste Entscheidung (auch Zurücksetzen), siehe fields.ts
+      const sleep = picked.get(`daySleep:${day}`) as number | undefined;
+      const complete = picked.get(`dayComplete:${day}`) as boolean | undefined;
+      d.nutrition[day] = { entries, creatine, ...(creatineAt ? { creatineAt } : {}), ...(sleep != null ? { sleep } : {}), ...(complete ? { complete } : {}) };
     }
 
   // „ohne Gym“ nur an Tagen mit Zeit (Check-ins, Verfügbarkeit, „ohne Gym“: oben je Tag entschieden)

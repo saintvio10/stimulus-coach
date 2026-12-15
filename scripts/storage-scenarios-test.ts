@@ -27,7 +27,8 @@ const ok = (id: string, c: boolean, m: string) => {
 };
 
 type Op = Record<string, unknown> & { op: string };
-type Out = { dump?: AppData; sync?: string; message?: string; pull?: string; status?: { error?: string | null; ok?: boolean } }[];
+type Status = { error?: string | null; degraded?: { missing: string } | null; sync?: { state: string; error: string | null }; wipedElsewhere?: { sessions: number } | null };
+type Out = { dump?: AppData; sync?: string; message?: string; pull?: string; status?: Status; pending?: boolean; wipe?: unknown; stash?: string | null }[];
 let n = 0;
 /** neues Gerät (leerer Speicher) bzw. neuer Server für ein Szenario */
 const newDir = (name: string) => {
@@ -520,6 +521,157 @@ scenario('N3g', 'Verlaufsdaten beim Verbinden', () => {
   const srv = serverData(sv)!;
   const n = (x: AppData) => `Papierkorb ${(x.trash ?? []).length}, Wochenziele ${Object.keys(x.weekTargets ?? {}).length}, Planprotokoll ${Object.keys(x.planLog ?? {}).length}`;
   ok('N3g', (srv.trash ?? []).length >= (before.trash ?? []).length && Object.keys(srv.weekTargets ?? {}).length >= Object.keys(before.weekTargets ?? {}).length, `Papierkorb und Verlaufsdaten des Kontos bleiben (vorher ${n(before)} → nachher ${n(srv)})`);
+});
+
+// ───── P1-3: Löschmarken – Gelöschtes bleibt gelöscht, auch gegenüber Geräten, die über ein Jahr offline waren ─────
+const LATER = { DEV_CLOCK_MS: String(370 * 86_400_000) };
+scenario('P3a', 'Gelöschtes Training nach > 1 Jahr offline', () => {
+  const a = newDir('p3a-a');
+  const b = newDir('p3a-b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'finish' }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(a, sv, [{ op: 'deleteSession', title: 'Test' }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'settings', defaultMinutes: 50 }, { op: 'sync' }], LATER);
+  run(b, sv, [{ op: 'sync' }], LATER);
+  run(a, sv, [{ op: 'sync' }], LATER);
+  ok('P3a', !serverData(sv)!.sessions.some((x) => x.title === 'Test') && !dump(a, sv, LATER).sessions.some((x) => x.title === 'Test'), 'gelöschtes Training kommt nach 370 Tagen vom veralteten Gerät nicht zurück');
+});
+scenario('P3b', 'Gelöschter Satz nach > 1 Jahr offline', () => {
+  const a = newDir('p3b-a');
+  const b = newDir('p3b-b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'done', ex: 0, set: 1 }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(a, sv, [{ op: 'removeSet', ex: 0, set: 0 }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'settings', defaultMinutes: 50 }, { op: 'sync' }], LATER);
+  run(b, sv, [{ op: 'sync' }], LATER);
+  const n = active(serverData(sv)!)?.exercises[0].sets.filter((x) => x.done).length;
+  ok('P3b', n === 1, `gelöschter erledigter Satz bleibt nach 370 Tagen gelöscht (${n} von ursprünglich 2 erledigt)`);
+});
+scenario('P3c', 'Rückgängig nach synchronisiertem Löschen', () => {
+  const a = newDir('p3c');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'finish' }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'delUndo', title: 'Test' }, { op: 'sync' }, { op: 'undo' }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  ok('P3c', dump(a, sv).sessions.some((x) => x.title === 'Test') && serverData(sv)!.sessions.some((x) => x.title === 'Test'), 'gelöscht, abgeglichen, „Rückgängig“ → bleibt wiederhergestellt (Gerät und Server)');
+});
+scenario('P3d', 'Zurückgesetzte Tagesangaben', () => {
+  const a = newDir('p3d-a');
+  const b = newDir('p3d-b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [{ op: 'seed' }, { op: 'complete', date: '2026-12-10', v: true }, { op: 'sleep', date: '2026-12-10', h: 7 }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(a, sv, [{ op: 'wait', ms: 20 }, { op: 'complete', date: '2026-12-10', v: false }, { op: 'sleep', date: '2026-12-10' }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  const n = serverData(sv)!.nutrition['2026-12-10'];
+  ok('P3d', !n?.complete && n?.sleep == null, `„Tag vollständig“ und Schlaf zurückgesetzt → bleiben zurückgesetzt (vollständig ${!!n?.complete}, Schlaf ${n?.sleep ?? '–'})`);
+});
+// ───── P1-4: keine automatische Löschung nach Ähnlichkeit – Kennung entscheidet, im Zweifel ein Datensatz mehr ─────
+scenario('P4a', 'Zwei inhaltsgleiche echte Trainings am selben Tag', () => {
+  const a = newDir('p4a');
+  const sv = join(a, 'server.json');
+  run(a, sv, [{ op: 'seed' }, { op: 'backfill', date: '2026-12-01' }, { op: 'backfill', date: '2026-12-01' }, { op: 'sync' }, { op: 'sync' }]);
+  const n = serverData(sv)!.sessions.filter((x) => x.date === '2026-12-01').length;
+  ok('P4a', n === 2 && dump(a, sv).sessions.filter((x) => x.date === '2026-12-01').length === 2, `beide nachgetragenen, inhaltsgleichen Trainings bleiben (Server ${n})`);
+});
+scenario('P4b', 'Zweites laufendes Training ohne Haken', () => {
+  const a = newDir('p4b-a');
+  const b = newDir('p4b-b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(a, sv, [{ op: 'start', title: 'Auf A' }, { op: 'weight', ex: 0, set: 0, w: 61 }, { op: 'note', ex: 0, text: 'A-Notiz' }]);
+  run(b, sv, [{ op: 'wait', ms: 20 }, { op: 'start', title: 'Auf B' }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  run(b, sv, [{ op: 'sync' }]);
+  const srv = serverData(sv)!;
+  const t = (srv.trash ?? []).find((x) => x.session.title === 'Auf A')?.session ?? srv.sessions.find((x) => x.title === 'Auf A');
+  ok('P4b', !!t && t.exercises[0].sets[0].weight === 61 && t.exercises[0].note === 'A-Notiz' && srv.sessions.filter((x) => x.status === 'active').length === 1, `nicht fortgeführtes Training bleibt wiederherstellbar mit Eingaben (${t ? (srv.sessions.includes(t) ? 'in Trainings' : 'im Papierkorb') : 'WEG'}), genau ein laufendes Training`);
+  ok('P4b', content(dump(a, sv)) === content(srv) && content(dump(b, sv)) === content(srv), 'beide Geräte und Server danach gleich');
+});
+
+// ───── P1-2: Speicher- und Abgleichsstatus ─────
+const statusOf = (o: Out) => o.find((x) => x.status)?.status ?? {};
+scenario('P2', 'Speicher- und Abgleichsstatus', () => {
+  const a = newDir('p2');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  const ls = statusOf(run(a, sv, [{ op: 'addEx', id: 'lat-pulldown' }, { op: 'status' }], { LS_QUOTA: '1000' }));
+  ok('P2', ls.degraded?.missing === 'ls' && !ls.error, `Ersatzkopie voll → „lokal gespeichert, eingeschränkt“ (fehlend: ${ls.degraded?.missing ?? '–'}), kein Fehler`);
+  const idb = statusOf(run(a, sv, [{ op: 'note', ex: 0, text: 'x' }, { op: 'status' }], { IDB_FAIL: '1' }));
+  ok('P2', idb.degraded?.missing === 'idb' && !idb.error, `Hauptspeicher nicht verfügbar → eingeschränkt (fehlend: ${idb.degraded?.missing ?? '–'})`);
+  const fine = statusOf(run(a, sv, [{ op: 'note', ex: 0, text: 'y' }, { op: 'status' }]));
+  ok('P2', !fine.degraded && !fine.error, 'beide Kopien wieder schreibbar → Hinweis verschwindet');
+  const off = run(a, sv, [{ op: 'sync' }, { op: 'status' }], { OFFLINE: '1' });
+  ok('P2', statusOf(off).sync?.state === 'offline' && !/angemeldet/i.test(off[0]?.message ?? ''), `ohne Netz → „offline, lokal gespeichert“ (${statusOf(off).sync?.state}: „${off[0]?.message}“)`);
+  const synced = run(a, sv, [{ op: 'sync' }, { op: 'status' }, { op: 'pending' }]);
+  ok('P2', statusOf(synced).sync?.state === 'ok' && synced.find((x) => 'pending' in x)?.pending === false, 'abgeglichen → „synchronisiert“, nichts ausstehend');
+  const after = run(a, sv, [{ op: 'note', ex: 0, text: 'z' }, { op: 'pending' }]);
+  ok('P2', after.find((x) => 'pending' in x)?.pending === true, 'neue lokale Änderung → „ausstehend“ (lokal gespeichert ≠ synchronisiert)');
+  const srvErr = run(a, sv, [{ op: 'sync' }, { op: 'status' }], { FAULT: 'update500' });
+  ok('P2', statusOf(srvErr).sync?.state === 'error', `Serverfehler → „Abgleich fehlgeschlagen“ (${statusOf(srvErr).sync?.state})`);
+  const exp = run(a, sv, [{ op: 'sync' }, { op: 'status' }], { FAULT: 'authExpired' });
+  ok('P2', statusOf(exp).sync?.state === 'auth', `abgelaufene Anmeldung → „Anmeldung abgelaufen“ (${statusOf(exp).sync?.state}: „${exp[0]?.message?.slice(0, 40)}“)`);
+  const b = newDir('p2b');
+  const never = run(b, join(b, 'sv.json'), [{ op: 'seed' }, { op: 'wipeLocal' }, { op: 'sync' }, { op: 'status' }]);
+  ok('P2', statusOf(never).sync?.state === 'off', `nie bzw. abgemeldet → kein Fehlerzustand, Abgleich aus (${statusOf(never).sync?.state})`);
+});
+
+// ───── P1-5: Alle Daten löschen – nur dieses Gerät (A) bzw. alle Geräte (B) ─────
+scenario('P5a', 'Nur auf diesem Gerät löschen', () => {
+  const a = newDir('p5a');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'finish' }, { op: 'settings', defaultMinutes: 75 }, { op: 'sync' }]);
+  const o = run(a, sv, [{ op: 'wipeLocal' }, { op: 'sync' }, { op: 'stash' }]);
+  const d = dump(a, sv);
+  const srv = serverData(sv)!;
+  const lsRaw = JSON.parse(readFileSync(join(a, 'ls.json'), 'utf8')) as Record<string, string>;
+  const idbRaw = JSON.parse(readFileSync(join(a, 'idb.json'), 'utf8')) as Record<string, string>;
+  // kein lokaler Speicher (Hauptstand, Ersatzkopie, Wiederherstellungspunkte, zurückgelegter Stand) enthält noch alte Inhalte
+  const leftovers = [...Object.entries(idbRaw), ...Object.entries(lsRaw)].filter(([, v]) => String(v).includes('"Test"') || String(v).includes('"defaultMinutes":75')).map(([k]) => k);
+  ok('P5a', d.sessions.length === 0 && d.settings.defaultMinutes === 60 && !leftovers.length, `lokal vollständig entfernt (Trainings, Einstellungen, Wiederherstellungspunkte, beide Kopien)${leftovers.length ? ` – Reste in ${leftovers.join(', ')}` : ''}`);
+  ok('P5a', srv.sessions.length === 1 && srv.settings.defaultMinutes === 75, 'Cloud-Daten unverändert');
+  ok('P5a', o.find((x) => x.sync)?.sync === 'error' && d.sessions.length === 0, 'keine automatische Wiederherstellung direkt nach dem Löschen (abgemeldet)');
+  run(a, sv, [{ op: 'login' }, { op: 'sync' }]);
+  const back = dump(a, sv);
+  ok('P5a', back.sessions.length === 1 && back.settings.defaultMinutes === 75, 'nach bewusster Anmeldung: Cloud-Daten wieder geladen');
+});
+scenario('P5b', 'Auf allen Geräten löschen', () => {
+  const a = newDir('p5b-a');
+  const b = newDir('p5b-b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'finish' }, { op: 'settings', defaultMinutes: 75 }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(b, sv, [{ op: 'body', date: '2026-12-12', weight: 80 }], { OFFLINE: '1' }); // B danach offline mit altem Stand + neuer Eingabe
+  const w = run(a, sv, [{ op: 'wipeAll' }]);
+  const srv = serverData(sv)! as AppData & { generation?: number };
+  const da = dump(a, sv);
+  ok('P5b', (w[0]?.wipe as { verified?: boolean })?.verified === true && srv.sessions.length === 0 && srv.settings.defaultMinutes === 60 && (srv.generation ?? 0) >= 1, `Server geleert und geprüft (Generation ${srv.generation}), Konto bleibt (Zeile vorhanden)`);
+  ok('P5b', da.sessions.length === 0 && da.settings.defaultMinutes === 60, 'lokal auf dem löschenden Gerät geleert');
+  const ob = run(b, sv, [{ op: 'sync' }, { op: 'status' }, { op: 'stash' }]);
+  const srv2 = serverData(sv)!;
+  const db = dump(b, sv);
+  const stash = ob.find((x) => 'stash' in x)?.stash ?? '';
+  ok('P5b', srv2.sessions.length === 0 && srv2.body.length === 0 && db.sessions.length === 0, 'veraltetes Gerät B lädt seinen alten Stand nicht wieder hoch; wird selbst geleert');
+  ok('P5b', !!stash && stash.includes('"Test"') && stash.includes('"weight":80') && statusOf(ob).wipedElsewhere?.sessions === 1, 'Stand von B (inkl. Offline-Eingabe) liegt zurückgelegt und exportierbar, mit Hinweis');
+  run(a, sv, [{ op: 'sync' }]);
+  ok('P5b', serverData(sv)!.sessions.length === 0, 'danach bleibt alles gelöscht');
+});
+scenario('P5c', 'Auf allen Geräten löschen ohne Verbindung / bei Serverfehler', () => {
+  const a = newDir('p5c');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'finish' }, { op: 'sync' }]);
+  const off = run(a, sv, [{ op: 'wipeAll' }], { OFFLINE: '1' });
+  ok('P5c', off[0]?.wipe === 'error' && dump(a, sv).sessions.length === 1 && serverData(sv)!.sessions.length === 1, `offline → keine vorgetäuschte Löschung, nichts gelöscht („${off[0]?.message?.slice(0, 50)}“)`);
+  const err = run(a, sv, [{ op: 'wipeAll' }], { FAULT: 'update500' });
+  ok('P5c', err[0]?.wipe === 'error' && dump(a, sv).sessions.length === 1 && serverData(sv)!.sessions.length === 1, `Serverfehler → lokal nichts gelöscht („${err[0]?.message?.slice(0, 50)}“)`);
+  const lost = run(a, sv, [{ op: 'wipeAll' }], { FAULT: 'updateLost' });
+  ok('P5c', lost[0]?.wipe === 'error' && dump(a, sv).sessions.length === 1, `Antwort verloren → nicht als Erfolg gemeldet, lokal nichts gelöscht`);
+  run(a, sv, [{ op: 'sync' }]);
+  ok('P5c', dump(a, sv).sessions.length === 0, '… der Server hatte doch gelöscht: beim nächsten Abgleich wird auch lokal geleert (neuere Generation)');
 });
 
 ok('Dup', dupes === 0, `in keinem ausgelesenen Stand doppelte Trainings, Übungen oder Sätze (${dupes} Funde)`);

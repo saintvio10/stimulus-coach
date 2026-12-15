@@ -11,7 +11,7 @@ import Dashboard from './pages/Dashboard';
 import { useSupabaseAutoSync } from './lib/sync';
 import { Logo } from './components/Logo';
 import { StartScreen, shouldAutoOpen, useStartScreen } from './components/StartScreen';
-import { DemoBanner, SaveErrorBanner } from './components/StatusBanners';
+import { DemoBanner, SaveErrorBanner, ReadOnlyOverlay } from './components/StatusBanners';
 import { SearchSheet } from './components/Search';
 import type { AppData } from './lib/types';
 import { Suspense, lazy, useEffect } from 'react';
@@ -214,6 +214,7 @@ export default function App() {
         )}
         <SaveErrorBanner />
         <DemoBanner />
+        <ReadOnlyOverlay />
         {/* mit View Transitions übernimmt der Browser den Übergang – sonst kurzes Einblenden */}
         <div key={route} className={HAS_VT ? undefined : 'animate-fade-up'}>
           <Suspense

@@ -137,6 +137,47 @@ const readable = (x: string | null): x is string => {
 };
 /** Laden läuft: Schreibversuche bis dahin würden nur den leeren Anfangsstand speichern (das Laden ersetzt ihn ohnehin) */
 let loadingMain = false;
+/** Schreibrecht (mehrere Tabs, siehe tabLock.ts): standardmäßig erlaubt, bis eine andere Instanz übernimmt */
+let writeGate: () => boolean = () => true;
+const canWrite = () => writeGate();
+export function setWriteGate(fn: () => boolean) {
+  writeGate = fn;
+}
+/** aktuelle Revision (für Tabs: höchste gesehene Nummer übernehmen, damit Nummern über Instanzen hinweg steigen) */
+export function noteRevision(r: number | null) {
+  if (r != null && r > rev) rev = r;
+}
+export const MAIN_KEY = 'stimulus-data';
+const STASH_KEY = 'stimulus-before-wipe';
+
+/** alle lokalen Kopien und Sicherungsstände entfernen (Hauptstand wird danach neu geschrieben) */
+export async function clearLocalCopies() {
+  try {
+    const keys = (await withIdb((s) => idbKeys(s))).map(String);
+    for (const k of keys) if (k.startsWith(SNAP_PREFIX) || k === STASH_KEY || k === 'stimulus-real-backup') await withIdb((s) => idbDel(k, s));
+  } catch {
+    /* IndexedDB nicht verfügbar */
+  }
+  lastSnapDay = '';
+}
+/** Stand dieses Geräts zurücklegen (nicht hochladen), z. B. wenn auf einem anderen Gerät alles gelöscht wurde */
+export async function stashLocal(json: string) {
+  await withIdb((s) => idbSet(STASH_KEY, json, s));
+}
+export async function readStash(): Promise<string | null> {
+  try {
+    return (await withIdb((s) => idbGet<string>(STASH_KEY, s))) ?? null;
+  } catch {
+    return null;
+  }
+}
+export async function dropStash() {
+  try {
+    await withIdb((s) => idbDel(STASH_KEY, s));
+  } catch {
+    /* ignore */
+  }
+}
 const sessionsWithSets = (st: Partial<AppData>) => (st.sessions ?? []).filter((x) => x.exercises?.some((e) => e.sets?.some((y) => y.done))).length;
 
 /**
@@ -188,6 +229,8 @@ export const idbStorage: StateStorage = {
   setItem: async (name, value) => {
     if (name === MAIN && readFailed) return reportSave(false, 'Gespeicherte Daten konnten nicht geladen werden – Schreiben gesperrt, damit nichts überschrieben wird.');
     if (name === MAIN && loadingMain) return;
+    // diese Instanz ist nicht die schreibende (App in einem anderen Tab/Fenster geöffnet) – nie überschreiben (P1-1)
+    if (name === MAIN && !canWrite()) return;
     if (name === MAIN) value = withRev(value, ++rev);
     return writeItem(name, value);
   },
@@ -284,8 +327,15 @@ async function writeItem(name: string, value: string): Promise<void> {
     }
   }
   const ok = idbOk || lsOk;
-  // beide Speicher fehlgeschlagen: nicht still schlucken – sichtbarer Hinweis + Export möglich
-  reportSave(ok, ok ? undefined : `IndexedDB: ${idbErr || '–'} · LocalStorage: ${lsErr || '–'}`);
+  // beide Speicher fehlgeschlagen: nicht still schlucken – sichtbarer Hinweis + Export möglich.
+  // Nur eine Kopie geschrieben: gespeichert, aber eingeschränkt – ebenfalls sichtbar (vorher unbemerkt, Befund S1/S2)
+  const degraded =
+    ok && !lsOk
+      ? { missing: 'ls' as const, reason: /quota/i.test(lsErr) ? 'Ersatzkopie voll (Browser-Speichergrenze)' : `Ersatzkopie nicht schreibbar (${lsErr || '–'})` }
+      : ok && !idbOk
+        ? { missing: 'idb' as const, reason: `Hauptspeicher (IndexedDB) nicht verfügbar (${idbErr || '–'})` }
+        : null;
+  reportSave(ok, ok ? undefined : `IndexedDB: ${idbErr || '–'} · LocalStorage: ${lsErr || '–'}`, degraded);
   // täglicher Wiederherstellungspunkt (die letzten 7 Tage), unabhängig vom laufenden Stand
   const day = dateKey();
   if (idbOk && lastSnapDay !== day) {
@@ -361,6 +411,7 @@ export function migrate(raw: Partial<AppData>): AppData {
     deleted: raw.deleted ?? {},
     // ausdrücklich setzen: replaceAll führt oberflächlich zusammen – sonst blieben Zeitpunkte des alten Stands an neuen Werten hängen
     fieldAt: raw.fieldAt ?? {},
+    generation: raw.generation ?? 0,
     version: DATA_VERSION,
   };
   // Bestehende Profile ohne Gleichstand-Angabe behalten ihre strenge Reihenfolge (nur neue Profile starten gleich gewichtet)
@@ -525,8 +576,9 @@ function emptySets(n: number, weight: number | null, reps: number | null = null,
   return Array.from({ length: n }, () => ({ id: uid(), weight, reps, rir, failure: false, done: false, note: '' }));
 }
 
+/** Löschmarke setzen (positiv = gelöscht); streng steigend gegenüber einer früheren Marke derselben Kennung */
 const tombstone = (d: AppData, id: string) => {
-  d.deleted = { ...(d.deleted ?? {}), [id]: Date.now() };
+  d.deleted = { ...(d.deleted ?? {}), [id]: Math.max(Date.now(), Math.abs(d.deleted?.[id] ?? 0) + 1) };
 };
 
 /** Papierkorb: entfernte Trainings bleiben 30 Tage wiederherstellbar (höchstens 20) */

@@ -17,7 +17,8 @@ const H = new URL('.', import.meta.url).pathname;
 const repo = join(H, '../..');
 const tmp = mkdtempSync(join(tmpdir(), 'stimulus-audit-'));
 type Op = Record<string, unknown> & { op: string };
-type Out = { dump?: AppData; sync?: string; message?: string; status?: { error?: string | null } }[];
+type Status = { error?: string | null; degraded?: { missing: string; reason?: string } | null; sync?: { state: string; error?: string | null } };
+type Out = { dump?: AppData; sync?: string; message?: string; wipe?: unknown; status?: Status }[];
 let n = 0;
 const dir = (name: string) => {
   const d = join(tmp, `${++n}-${name}`);
@@ -52,25 +53,28 @@ probe('S1', 'LocalStorage voll, IndexedDB schreibt → Ersatzkopie fehlt ohne Hi
   const sv = join(a, 'sv.json');
   run(a, sv, BASE);
   const o = run(a, sv, [{ op: 'addEx', id: 'lat-pulldown' }, { op: 'status' }], { LS_QUOTA: '1000' });
-  const err = status(o)?.error;
-  return { confirmed: !err, detail: `Speicherstatus-Fehler: ${err ? `„${err.slice(0, 50)}“` : 'keiner (unbemerkt)'}` };
+  const s = status(o);
+  const hint = s?.error ?? (s?.degraded ? `${s.degraded.missing}: ${s.degraded.reason}` : null);
+  return { confirmed: !hint, detail: `Speicherstatus: ${hint ? `„${hint.slice(0, 60)}“` : 'kein Hinweis (unbemerkt)'}` };
 });
 probe('S2', 'IndexedDB fällt aus, nur LocalStorage schreibt → ohne Hinweis', () => {
   const a = dir('s2');
   const sv = join(a, 'sv.json');
   run(a, sv, BASE);
   const o = run(a, sv, [{ op: 'addEx', id: 'lat-pulldown' }, { op: 'status' }], { IDB_FAIL: '1' });
-  const err = status(o)?.error;
-  return { confirmed: !err, detail: `Speicherstatus-Fehler: ${err ? `„${err.slice(0, 50)}“` : 'keiner (unbemerkt)'}` };
+  const s = status(o);
+  const hint = s?.error ?? (s?.degraded ? `${s.degraded.missing}: ${s.degraded.reason}` : null);
+  return { confirmed: !hint, detail: `Speicherstatus: ${hint ? `„${hint.slice(0, 60)}“` : 'kein Hinweis (unbemerkt)'}` };
 });
-probe('S3', 'Abgleich scheitert (offline) → lokal gespeichert, Abgleich ausstehend', () => {
+probe('S3', 'Abgleich scheitert (offline) → Meldung „Nicht angemeldet“ statt „offline, lokal gespeichert“', () => {
   const a = dir('s3');
   const sv = join(a, 'sv.json');
-  const o = run(a, sv, [...BASE, { op: 'sync' }], { OFFLINE: '1' });
-  return { confirmed: o[0]?.sync === 'error', detail: `Ergebnis: ${o[0]?.sync} (${o[0]?.message}) – die Fehlermeldung lautet „Nicht angemeldet.“, obwohl nur das Netz fehlt` };
+  run(a, sv, [...BASE, { op: 'sync' }]);
+  const o = run(a, sv, [{ op: 'addEx', id: 'lat-pulldown' }, { op: 'sync' }, { op: 'status' }], { OFFLINE: '1' });
+  const st = status(o)?.sync;
+  return { confirmed: st?.state !== 'offline', detail: `Abgleichstatus: ${st?.state} („${(o[0]?.message ?? st?.error ?? '').slice(0, 60)}“)` };
 });
 
-// ── Punkt 4: unterschiedliche Geräteuhren ──
 probe('C1', 'Gerät mit vorgehender Uhr (+2 h) schlägt eine spätere Änderung, die das andere Gerät in Kenntnis seiner Änderung macht', () => {
   const a = dir('c1a');
   const b = dir('c1b');
@@ -209,13 +213,28 @@ probe('N4b', 'zwei echte, inhaltsgleiche Trainings am selben Tag nachgetragen �
   const after = server(sv)!.sessions.filter((s) => s.date === '2026-12-01').length;
   return { confirmed: after < local, detail: `lokal ${local} Trainings am 1.12., nach Abgleich auf dem Server ${after}` };
 });
-probe('R1', '„Alle Daten löschen“ bei aktivem Abgleich → Daten kommen vom Server zurück', () => {
-  const a = dir('r1');
+probe('R1', '„Daten löschen“ bei aktivem Abgleich → Daten kommen vom Server zurück', () => {
+  // A: „Nur auf diesem Gerät“ – danach kein automatischer Abgleich mehr; Cloud bleibt unverändert
+  const a = dir('r1a');
   const sv = join(a, 'sv.json');
   run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'finish' }, { op: 'settings', defaultMinutes: 75 }, { op: 'sync' }]);
-  run(a, sv, [{ op: 'resetAll' }, { op: 'sync' }]);
-  const d = dump(a, sv);
-  return { confirmed: d.sessions.length > 0 || d.settings.defaultMinutes === 75, detail: `nach Löschen + Abgleich: ${d.sessions.length} Training(e), ${d.settings.defaultMinutes} min` };
+  run(a, sv, [{ op: 'wipeLocal' }, { op: 'sync' }]);
+  const dA = dump(a, sv);
+  const cloudA = server(sv)?.sessions.length ?? 0;
+  // B: „Auf allen Geräten“ – Server leer, ein zweites (altes) Gerät lädt nichts wieder hoch
+  const b = dir('r1b');
+  const c = dir('r1c');
+  const sv2 = join(b, 'sv.json');
+  run(b, sv2, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'finish' }, { op: 'settings', defaultMinutes: 75 }, { op: 'sync' }]);
+  run(c, sv2, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(b, sv2, [{ op: 'wipeAll' }]);
+  run(c, sv2, [{ op: 'sync' }]);
+  run(b, sv2, [{ op: 'sync' }]);
+  const dB = dump(b, sv2);
+  const srv = server(sv2)!;
+  const back = dA.sessions.length + dB.sessions.length + srv.sessions.length;
+  const bad = back > 0 || dA.settings.defaultMinutes === 75 || dB.settings.defaultMinutes === 75;
+  return { confirmed: bad, detail: `A (nur Gerät): lokal ${dA.sessions.length} Training(e), ${dA.settings.defaultMinutes} min, Cloud unverändert ${cloudA} · B (alle Geräte, zweites Gerät gleicht danach ab): Server ${srv.sessions.length}, Gerät ${dB.sessions.length}, ${dB.settings.defaultMinutes} min` };
 });
 probe('K1', 'Kontowechsel: Gerät mit Daten von Konto 1 meldet sich bei Konto 2 an', () => {
   const a = dir('k1');
@@ -223,6 +242,41 @@ probe('K1', 'Kontowechsel: Gerät mit Daten von Konto 1 meldet sich bei Konto 2 
   run(a, sv, [...BASE, { op: 'sync' }]);
   const o = run(a, sv, [{ op: 'sync' }], { FAKE_USER: 'user-2' });
   return { confirmed: o[0]?.sync !== 'error', detail: `automatischer Abgleich mit Konto 2: ${o[0]?.sync === 'error' ? `abgelehnt („${o[0]?.message?.slice(0, 70)}…“)` : o[0]?.sync}` };
+});
+
+// ── Löschmarken / automatische Löschungen (zweite Runde) ──
+probe('U1', 'Training gelöscht, Löschung schon synchronisiert, dann „Rückgängig“ → nach dem nächsten Abgleich wieder gelöscht', () => {
+  const a = dir('u1');
+  const sv = join(a, 'sv.json');
+  run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'finish' }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'delUndo', title: 'Test' }, { op: 'sync' }, { op: 'undo' }, { op: 'sync' }]);
+  const d = dump(a, sv);
+  return { confirmed: !d.sessions.some((x) => x.title === 'Test'), detail: `nach Rückgängig + Abgleich: Training ${d.sessions.some((x) => x.title === 'Test') ? 'vorhanden' : 'WIEDER GELÖSCHT'}` };
+});
+probe('A1', 'zwei Geräte starten je ein Training (noch nichts abgehakt) → eines verschwindet beim Abgleich', () => {
+  const a = dir('a1a');
+  const b = dir('a1b');
+  const sv = join(a, 'sv.json');
+  run(a, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(a, sv, [{ op: 'start', title: 'Auf A' }, { op: 'weight', ex: 0, set: 0, w: 61 }, { op: 'note', ex: 0, text: 'A-Notiz' }]);
+  run(b, sv, [{ op: 'wait', ms: 20 }, { op: 'start', title: 'Auf B' }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  const s = server(sv)!;
+  const there = s.sessions.some((x) => x.title === 'Auf A') || (s.trash ?? []).some((t) => t.session.title === 'Auf A');
+  return { confirmed: !there, detail: `Training „Auf A“ (61 kg, Notiz) nach Abgleich: ${there ? 'erhalten (Trainings oder Papierkorb)' : 'SPURLOS weg'}` };
+});
+probe('M1', '„Tag vollständig“ und Schlaf zurückgesetzt → kommen vom anderen Gerät zurück', () => {
+  const a = dir('m1a');
+  const b = dir('m1b');
+  const sv = join(a, 'sv.json');
+  run(a, sv, [{ op: 'seed' }, { op: 'complete', date: '2026-12-10', v: true }, { op: 'sleep', date: '2026-12-10', h: 7 }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(a, sv, [{ op: 'wait', ms: 20 }, { op: 'complete', date: '2026-12-10', v: false }, { op: 'sleep', date: '2026-12-10' }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  const n = server(sv)!.nutrition['2026-12-10'];
+  return { confirmed: !!n?.complete || n?.sleep != null, detail: `Endstand: vollständig ${!!n?.complete}, Schlaf ${n?.sleep ?? '–'} (beides zurückgesetzt erwartet)` };
 });
 
 // ── Punkt 7 (simulierte Serverfehler, Verhalten der App): lokale Daten bleiben unverändert, Fehler sichtbar, danach gleicher Stand ──

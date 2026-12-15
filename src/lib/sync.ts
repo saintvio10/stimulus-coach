@@ -1,8 +1,41 @@
 import { useEffect } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { exportData, migrate, useStore } from './store';
+import { clearLocalCopies, defaultData, exportData, migrate, stashLocal, useStore } from './store';
 import { sameContent, syncMerge } from './merge';
+import { fieldKeys } from './fields';
+import { reportSync, useSaveStatus } from './saveStatus';
 import type { AppData } from './types';
+
+/** Fehlerart beim Abgleich – bestimmt Status und Meldung (P1-2) */
+export type SyncErrorKind = 'offline' | 'auth' | 'notSignedIn' | 'account' | 'server' | 'busy';
+export class SyncError extends Error {
+  constructor(
+    public kind: SyncErrorKind,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+const MSG: Record<SyncErrorKind, string> = {
+  offline: 'Keine Verbindung – lokal gespeichert, Abgleich folgt automatisch.',
+  auth: 'Anmeldung abgelaufen – bitte im Profil neu anmelden. Lokale Daten sind gespeichert.',
+  notSignedIn: 'Nicht angemeldet.',
+  account: 'Die Daten auf diesem Gerät gehören zu einem anderen Konto – bitte manuell hoch- oder herunterladen.',
+  server: 'Server-Fehler beim Abgleich – lokal gespeichert, erneuter Versuch folgt.',
+  busy: 'Server-Stand ändert sich gerade laufend – später erneut versuchen.',
+};
+const isNetwork = (e: unknown) => {
+  const m = `${(e as { name?: string })?.name ?? ''} ${(e as { message?: string })?.message ?? ''}`;
+  return (typeof navigator !== 'undefined' && navigator.onLine === false) || /fetch|network|load failed|timeout|ECONN|offline/i.test(m);
+};
+/** Antwortfehler des Servers einordnen: Netz → offline, 401/abgelaufenes Token → Anmeldung, sonst Serverfehler */
+function classify(e: unknown): SyncError {
+  if (e instanceof SyncError) return e;
+  if (isNetwork(e)) return new SyncError('offline', MSG.offline);
+  const m = `${(e as { message?: string })?.message ?? ''} ${(e as { code?: string })?.code ?? ''} ${(e as { status?: number })?.status ?? ''}`;
+  if (/jwt|401|PGRST30|expired|invalid.*token|not authenticated/i.test(m)) return new SyncError('auth', MSG.auth);
+  return new SyncError('server', `${MSG.server} (${((e as { message?: string })?.message ?? String(e)).slice(0, 120)})`);
+}
 
 /**
  * Optionale geräteübergreifende Synchronisation über Supabase.
@@ -39,6 +72,25 @@ export async function currentUser() {
   return data.user ?? null;
 }
 
+/**
+ * Angemeldeter Nutzer – oder eine eingeordnete Fehlerart: offline (Netz), Anmeldung abgelaufen (dieses Gerät war
+ * angemeldet, die Sitzung gilt nicht mehr) bzw. nie angemeldet.
+ */
+async function requireUser() {
+  const c = await getClient();
+  if (!c) throw new SyncError('notSignedIn', MSG.notSignedIn);
+  let res: Awaited<ReturnType<typeof c.auth.getUser>>;
+  try {
+    res = await c.auth.getUser();
+  } catch (e) {
+    throw classify(e);
+  }
+  if (res.data.user) return { c, user: res.data.user };
+  if (isNetwork(res.error)) throw new SyncError('offline', MSG.offline);
+  if (ls.get(LS_USER)) throw new SyncError('auth', MSG.auth);
+  throw new SyncError('notSignedIn', MSG.notSignedIn);
+}
+
 export async function signIn(email: string, password: string, register = false) {
   const c = await getClient();
   if (!c) throw new Error('Supabase-URL und Anon-Key fehlen.');
@@ -50,6 +102,7 @@ export async function signIn(email: string, password: string, register = false) 
 export async function signOut() {
   const c = await getClient();
   await c?.auth.signOut();
+  reportSync('off');
 }
 
 function payload(): AppData {
@@ -71,6 +124,13 @@ const ls = {
   set: (k: string, v: string) => {
     try {
       localStorage.setItem(k, v);
+    } catch {
+      /* ignore */
+    }
+  },
+  del: (k: string) => {
+    try {
+      localStorage.removeItem(k);
     } catch {
       /* ignore */
     }
@@ -102,26 +162,54 @@ function applyLocal(merged: AppData) {
  */
 export async function syncNow(opts: { allowOtherAccount?: boolean } = {}): Promise<'synced' | 'uploaded' | 'downloaded' | 'unchanged'> {
   if (useStore.getState().demoMode) throw new Error('Im Beispielmodus ist der Abgleich pausiert.');
-  const c = await getClient();
-  const user = await currentUser();
-  if (!c || !user) throw new Error('Nicht angemeldet.');
-  if (!opts.allowOtherAccount && otherAccount(user.id)) throw new Error('Die Daten auf diesem Gerät gehören zu einem anderen Konto – bitte manuell hoch- oder herunterladen.');
+  reportSync('syncing');
+  try {
+    const r = await syncOnce(opts);
+    reportSync('ok');
+    return r;
+  } catch (e) {
+    const err = classify(e);
+    reportSync(err.kind === 'offline' ? 'offline' : err.kind === 'auth' ? 'auth' : err.kind === 'notSignedIn' ? 'off' : 'error', err.message);
+    throw err;
+  }
+}
+
+async function syncOnce(opts: { allowOtherAccount?: boolean }): Promise<'synced' | 'uploaded' | 'downloaded' | 'unchanged'> {
+  const { c, user } = await requireUser();
+  if (!opts.allowOtherAccount && otherAccount(user.id)) throw new SyncError('account', MSG.account);
   for (let attempt = 0; attempt < 4; attempt++) {
     const { data: row, error } = await c.from('app_state').select('data, updated_at').eq('user_id', user.id).maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw classify(error);
     const local = payload();
     if (!row) {
       const { error: e2 } = await c.from('app_state').insert({ user_id: user.id, data: local, updated_at: local.updatedAt });
       if (e2) {
         if (/duplicate|conflict/i.test(e2.message)) continue; // anderes Gerät war schneller → neu lesen
-        throw new Error(e2.message);
+        throw classify(e2);
       }
       ls.set(LS_USER, user.id);
       ls.set(LS_SYNCED, String(local.updatedAt));
       return 'uploaded';
     }
+    if (!row.data || typeof row.data !== 'object' || !Array.isArray((row.data as AppData).sessions)) throw new SyncError('server', `${MSG.server} (Serverdaten unlesbar)`);
     const remote = migrate(row.data as AppData);
-    const merged = syncMerge(local, remote);
+    const lg = local.generation ?? 0;
+    const rg = remote.generation ?? 0;
+    if (rg > lg) {
+      // Auf einem anderen Gerät wurden alle Daten gelöscht (neuere Datengeneration). Den Stand dieses Geräts NICHT
+      // hochladen (sonst kämen die gelöschten Inhalte zurück), sondern lokal zurücklegen – exportierbar, nicht verloren.
+      const hadData = local.sessions.length + local.body.length + Object.keys(local.nutrition).length > 0;
+      if (hadData) {
+        await stashLocal(JSON.stringify({ app: 'stimulus', exportedAt: new Date().toISOString(), data: local }));
+        useSaveStatus.setState({ wipedElsewhere: { at: Date.now(), sessions: local.sessions.length } });
+      }
+      applyLocal({ ...remote, settings: { ...remote.settings, supabase: { ...local.settings.supabase } }, updatedAt: row.updated_at });
+      ls.set(LS_USER, user.id);
+      ls.set(LS_SYNCED, String(row.updated_at));
+      return 'downloaded';
+    }
+    // lokal neuere Generation (Server-Stand stammt von vor einer globalen Löschung) → lokalen Stand verwenden, nicht mischen
+    const merged = lg > rg ? structuredClone(local) : syncMerge(local, remote);
     const localChanged = !sameContent(merged, local);
     const remoteChanged = !sameContent(merged, remote);
     if (localChanged) applyLocal(merged);
@@ -130,15 +218,111 @@ export async function syncNow(opts: { allowOtherAccount?: boolean } = {}): Promi
       const ts = Math.max(merged.updatedAt, row.updated_at + 1);
       merged.updatedAt = ts;
       const { data: upd, error: e3 } = await c.from('app_state').update({ data: { ...merged, timer: null }, updated_at: ts }).eq('user_id', user.id).eq('updated_at', row.updated_at).select('updated_at');
-      if (e3) throw new Error(e3.message);
+      if (e3) throw classify(e3);
       if (!upd?.length) continue; // zwischenzeitlich geändert → erneut zusammenführen
-      useStore.setState({ updatedAt: ts });
+      if (useStore.getState().updatedAt < ts) useStore.setState({ updatedAt: ts });
     }
     ls.set(LS_USER, user.id);
     ls.set(LS_SYNCED, String(useStore.getState().updatedAt));
     return localChanged && remoteChanged ? 'synced' : remoteChanged ? 'uploaded' : localChanged ? 'downloaded' : 'unchanged';
   }
-  throw new Error('Server-Stand ändert sich gerade laufend – später erneut versuchen.');
+  throw new SyncError('busy', MSG.busy);
+}
+
+// ───── Alle Daten löschen (P1-5) ─────
+
+/** frischer Stand ohne Trainings-/App-Daten; gerätebezogene Zugangsdaten bleiben */
+function emptyState(generation: number): AppData {
+  const d = defaultData();
+  const cur = useStore.getState().settings.supabase;
+  d.settings.supabase = { ...cur };
+  d.generation = generation;
+  return d;
+}
+
+/**
+ * Option A – nur auf diesem Gerät: lokale Daten und Sicherungsstände vollständig entfernen, Gerät abmelden (Abgleich
+ * getrennt). Die Cloud bleibt unverändert; nach einer späteren bewussten Anmeldung können ihre Daten wieder geladen werden.
+ */
+export async function wipeThisDevice(): Promise<void> {
+  try {
+    await signOut();
+  } catch {
+    /* offline: Sitzung wird lokal trotzdem verworfen */
+  }
+  try {
+    localStorage.removeItem('stimulus-auth');
+  } catch {
+    /* ignore */
+  }
+  ls.del(LS_USER);
+  ls.del(LS_SYNCED);
+  await clearLocalCopies();
+  useStore.getState().replaceAll(emptyState(useStore.getState().generation ?? 0));
+  useSaveStatus.setState({ wipedElsewhere: null });
+  reportSync('off');
+}
+
+/**
+ * Option B – auf allen Geräten: neue Datengeneration mit leerem Stand auf den Server schreiben, das Ergebnis durch erneutes
+ * Lesen prüfen und erst dann lokal löschen. Geräte mit älterer Generation laden ihren Stand danach nicht mehr hoch.
+ * Zusätzlich Löschmarken für alle bisherigen Einträge – schützt auch gegen noch nicht aktualisierte App-Versionen.
+ * Das Benutzerkonto selbst bleibt bestehen.
+ */
+export async function wipeEverywhere(): Promise<{ generation: number; verified: true }> {
+  if (useStore.getState().demoMode) throw new Error('Im Beispielmodus nicht möglich – bitte zuerst beenden.');
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new SyncError('offline', 'Keine Verbindung – auf allen Geräten löschen ist nur online möglich. Es wurde nichts gelöscht.');
+  const { c, user } = await requireUser();
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data: row, error } = await c.from('app_state').select('data, updated_at').eq('user_id', user.id).maybeSingle();
+    if (error) throw classify(error);
+    const local = payload();
+    const remote = row?.data ? migrate(row.data as AppData) : null;
+    const generation = Math.max(local.generation ?? 0, remote?.generation ?? 0) + 1;
+    const fresh = emptyState(generation);
+    // Löschmarken für alles Bisherige (beider Stände) – ältere App-Versionen ohne Generation respektieren sie
+    const ids = [local, remote].filter((x): x is AppData => !!x).flatMap((x) => [
+      ...x.sessions.map((y) => y.id),
+      ...x.body.map((y) => y.id),
+      ...(x.activities ?? []).map((y) => y.id),
+      ...(x.trips ?? []).map((y) => y.id),
+      ...(x.foods ?? []).map((y) => y.id),
+      ...Object.values(x.nutrition).flatMap((n) => n.entries.map((e) => e.id)),
+    ]);
+    const now = Date.now();
+    fresh.deleted = Object.fromEntries(ids.map((id) => [id, now]));
+    // jede Einstellung / jeder Eintrag (bisherige beider Stände und die neuen Standardwerte) gilt ab jetzt als bewusst
+    // zurückgesetzt – sonst brächte ein Gerät mit älterer App-Version seine Einstellungen zurück (Zeitpunkte, Befund N3)
+    const keys = new Set([...[local, remote].flatMap((x) => (x ? [...Object.keys(x.fieldAt ?? {}), ...fieldKeys(x)] : [])), ...fieldKeys(fresh)]);
+    fresh.fieldAt = Object.fromEntries([...keys].sort().map((k) => [k, Math.max(now, (local.fieldAt?.[k] ?? 0) + 1, (remote?.fieldAt?.[k] ?? 0) + 1)]));
+    const ts = Math.max(now, (row?.updated_at ?? 0) + 1);
+    fresh.updatedAt = ts;
+    const body = { ...fresh, timer: null, settings: { ...fresh.settings, supabase: { url: '', anonKey: '', autoSync: false } } };
+    if (!row) {
+      const { error: e2 } = await c.from('app_state').insert({ user_id: user.id, data: body, updated_at: ts });
+      if (e2) {
+        if (/duplicate|conflict/i.test(e2.message)) continue;
+        throw classify(e2);
+      }
+    } else {
+      const { data: upd, error: e3 } = await c.from('app_state').update({ data: body, updated_at: ts }).eq('user_id', user.id).eq('updated_at', row.updated_at).select('updated_at');
+      if (e3) throw classify(e3);
+      if (!upd?.length) continue;
+    }
+    // Erfolg auf dem Server prüfen – erst dann lokal löschen
+    const { data: check, error: e4 } = await c.from('app_state').select('data, updated_at').eq('user_id', user.id).maybeSingle();
+    if (e4) throw classify(e4);
+    const cd = check?.data as AppData | undefined;
+    if (!cd || cd.generation !== generation || cd.sessions.length) throw new SyncError('server', 'Löschung auf dem Server konnte nicht bestätigt werden. Lokal wurde nichts gelöscht.');
+    await clearLocalCopies();
+    useStore.getState().replaceAll({ ...fresh, updatedAt: ts });
+    useStore.setState({ updatedAt: ts });
+    ls.set(LS_USER, user.id);
+    ls.set(LS_SYNCED, String(ts));
+    reportSync('ok');
+    return { generation, verified: true };
+  }
+  throw new SyncError('busy', MSG.busy);
 }
 
 /** Manuell: lokalen Stand hochladen (führt trotzdem pro Datensatz zusammen – nichts geht verloren) */
@@ -153,10 +337,8 @@ export async function pushState(): Promise<number> {
  */
 export async function pullState(force = false): Promise<'updated' | 'local-newer' | 'empty'> {
   if (useStore.getState().demoMode) throw new Error('Im Beispielmodus ist der Abgleich pausiert.');
-  const c = await getClient();
-  const user = await currentUser();
-  if (!c || !user) throw new Error('Nicht angemeldet.');
   if (force) {
+    const { c, user } = await requireUser();
     const { data, error } = await c.from('app_state').select('data, updated_at').eq('user_id', user.id).maybeSingle();
     if (error) throw new Error(error.message);
     if (!data) return 'empty';
@@ -185,17 +367,26 @@ export function useSupabaseAutoSync() {
     let cancelled = false;
     const run = async () => {
       if (cancelled || running) return;
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      // nur die schreibende Instanz gleicht ab (mehrere Tabs, P1-1)
+      if (useSaveStatus.getState().readOnly) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        reportSync('offline', MSG.offline); // Abgleich folgt beim Ereignis „online“
+        return;
+      }
       running = true;
       try {
-        if (await currentUser()) await syncNow();
+        await syncNow();
         backoff = 30_000;
         clearTimeout(retry);
-      } catch {
-        // offline / Server nicht erreichbar → später erneut
+      } catch (e) {
+        const kind = (e as SyncError).kind;
         clearTimeout(retry);
-        retry = setTimeout(run, backoff);
-        backoff = Math.min(backoff * 2, 10 * 60_000);
+        // nicht angemeldet / Anmeldung abgelaufen / anderes Konto: nicht wiederholt anfragen (erst nach neuer Anmeldung
+        // bzw. beim Zurückkehren in die App); offline / Serverfehler: mit wachsendem Abstand erneut
+        if (kind !== 'notSignedIn' && kind !== 'auth' && kind !== 'account') {
+          retry = setTimeout(run, backoff);
+          backoff = Math.min(backoff * 2, 10 * 60_000);
+        }
       } finally {
         running = false;
       }

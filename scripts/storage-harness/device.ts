@@ -40,6 +40,15 @@ type Op =
   | { op: 'backfill'; date: string }
   | { op: 'resetAll' }
   | { op: 'history'; weeks: number; spw?: number }
+  | { op: 'delUndo'; title: string }
+  | { op: 'undo' }
+  | { op: 'complete'; date: string; v: boolean }
+  | { op: 'sleep'; date: string; h?: number }
+  | { op: 'wipeLocal' }
+  | { op: 'wipeAll' }
+  | { op: 'login' }
+  | { op: 'pending' }
+  | { op: 'stash' }
   | { op: 'sync' }
   | { op: 'pull' }
   | { op: 'wait'; ms: number }
@@ -172,6 +181,49 @@ for (const o of program) {
       st().finishSession(id, []);
       break;
     }
+    case 'delUndo': {
+      // wie im Verlauf: löschen mit „Rückgängig“-Hinweis
+      const { withUndo } = (await import(`${root}/src/lib/undo.ts`)) as typeof import('../../src/lib/undo');
+      const id = st().sessions.find((x) => x.title === o.title)!.id;
+      withUndo('Training gelöscht', ['sessions'], () => st().deleteSession(id));
+      break;
+    }
+    case 'undo': {
+      const { useToast } = (await import(`${root}/src/lib/hooks.ts`)) as typeof import('../../src/lib/hooks');
+      (useToast.getState() as unknown as { action?: { run: () => void } }).action?.run();
+      break;
+    }
+    case 'wipeLocal':
+    case 'wipeAll': {
+      const m = (await import(`${root}/src/lib/sync.ts`)) as typeof import('../../src/lib/sync');
+      try {
+        if (o.op === 'wipeLocal') await m.wipeThisDevice();
+        else out.push({ wipe: await m.wipeEverywhere() });
+      } catch (e) {
+        out.push({ wipe: 'error', message: (e as Error).message });
+      }
+      break;
+    }
+    case 'login': {
+      const m = (await import(`${root}/src/lib/sync.ts`)) as typeof import('../../src/lib/sync');
+      await m.signIn('test@example.invalid', 'x');
+      break;
+    }
+    case 'pending': {
+      const m = (await import(`${root}/src/lib/sync.ts`)) as typeof import('../../src/lib/sync');
+      out.push({ pending: m.syncPending() });
+      break;
+    }
+    case 'stash': {
+      out.push({ stash: await storeMod.readStash() });
+      break;
+    }
+    case 'complete':
+      st().setDayComplete(o.date, o.v);
+      break;
+    case 'sleep':
+      st().setSleep(o.date, o.h);
+      break;
     case 'history': {
       // echte Trainingshistorie aus der Planungslogik (Beispieldaten-Generator), als eigene Daten übernommen
       const { generateDemo } = (await import(`${root}/src/lib/demo.ts`)) as typeof import('../../src/lib/demo');

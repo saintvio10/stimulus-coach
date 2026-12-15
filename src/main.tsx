@@ -30,6 +30,10 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
 // iOS Safari zeigt :active (Druck-Feedback) erst, wenn irgendwo ein touchstart-Listener hängt
 document.addEventListener('touchstart', () => {}, { passive: true });
 import App from './App';
+import { startWriterLock } from './lib/tabLock';
+
+// nur eine schreibende Instanz (mehrere Tabs/Fenster) – vor dem ersten Rendern
+startWriterLock();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

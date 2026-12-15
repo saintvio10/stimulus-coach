@@ -475,6 +475,8 @@ export interface AppData {
   updatedAt: number;
   /** Änderungszeitpunkt je Einstellung bzw. Eintrag (z. B. „settings.defaultMinutes“, „availability:2026-12-20“) – für den Abgleich */
   fieldAt?: Record<string, number>;
+  /** Datengeneration des Kontos: steigt bei „Auf allen Geräten löschen“; ältere Stände werden danach nicht mehr hochgeladen */
+  generation?: number;
   /** Stand vor dem Laden der Beispieldaten – „Beispieldaten entfernen“ stellt ihn wieder her */
   /** Beispielmodus: getrennter Datenbestand; deine echten Daten liegen gesichert unter einem eigenen Speicherschlüssel */
   demoMode?: boolean;

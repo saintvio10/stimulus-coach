@@ -11,15 +11,17 @@ export const backupFilename = () => `stimulus-backup-${dateKey()}.json`;
  * sonst als Download. Die Datei enthält alles (Trainings, Übungen, Einstellungen) und lässt sich unter
  * Profil → Daten wieder importieren (zusammenführen oder ersetzen).
  */
-export async function backupNow(): Promise<BackupResult> {
-  const text = backupJson();
+export async function backupNow(opts: { text?: string; filename?: string } = {}): Promise<BackupResult> {
+  const text = opts.text ?? backupJson();
+  const name = opts.filename ?? backupFilename();
   const mark = () =>
+    !opts.text &&
     useStore.getState().mutate((d) => {
       d.settings.lastBackupAt = Date.now();
       d.settings.backupSnoozeUntil = undefined;
     });
   try {
-    const file = new File([text], backupFilename(), { type: 'application/json' });
+    const file = new File([text], name, { type: 'application/json' });
     if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file], title: 'Stimulus Sicherung' });
       mark();
@@ -29,7 +31,7 @@ export async function backupNow(): Promise<BackupResult> {
     if ((e as Error).name === 'AbortError') return 'cancelled';
   }
   try {
-    downloadFile(backupFilename(), text);
+    downloadFile(name, text);
     mark();
     return 'downloaded';
   } catch {
