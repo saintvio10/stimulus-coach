@@ -5,7 +5,7 @@ import { muscleGrowth } from '../src/engine/growth';
 import { computeVolumeAdjust } from '../src/engine/adapt';
 import { muscleStrength } from '../src/engine/strength';
 import type { AppData, Session, SetLog } from '../src/lib/types';
-import { defaultData as dd, migrate, idbStorage } from '../src/lib/store';
+import { defaultData as dd, migrate, idbStorage, useStore } from '../src/lib/store';
 import { weekTargets, weekSnapshot, isReached, TARGET_REACHED } from '../src/engine/targets';
 import { personalTarget } from '../src/engine/planner';
 import { weekReview, exerciseComparison, compareSet } from '../src/engine/sessionStats';
@@ -137,10 +137,13 @@ function session(id: string, date: string, items: { ex: string; sets: [number, n
 
 // ─── Befund 7: Speicherfehler sichtbar ───
 await (async () => {
-  // im Testlauf gibt es weder IndexedDB noch LocalStorage → beide Schreibversuche schlagen fehl
+  // im Testlauf gibt es weder IndexedDB noch LocalStorage. Geschrieben wird erst nach dem Laden (vorher bewusst nicht,
+  // sonst könnte der Anfangsstand gespeicherte Daten überschreiben) – dann ist das Schreiben gesperrt und das wird gemeldet.
+  // „Beide Speicher scheitern beim Schreiben“ prüft der Speicher-Prüfstand (storage-scenarios-test, Z5).
+  await new Promise<void>((r) => (useStore.persist.hasHydrated() ? r() : useStore.persist.onFinishHydration(() => r())));
   await idbStorage.setItem('stimulus-data', '{}');
   const st = useSaveStatus.getState();
-  ok(!!st.error && /LocalStorage/.test(st.error), `Speicherfehler wird gemeldet statt verschluckt („${st.error?.slice(0, 60)}…“)`);
+  ok(!!st.error && /nicht geladen|LocalStorage/.test(st.error), `Speicherfehler wird gemeldet statt verschluckt („${st.error?.slice(0, 60)}…“)`);
   let threw = false;
   try {
     await idbStorage.setItem('stimulus-real-backup', '{}');

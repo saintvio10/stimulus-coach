@@ -1,4 +1,4 @@
-import type { AppData, BodyEntry, Session, SetLog } from './types';
+import type { AppData, BodyEntry, Session, SessionExercise, SetLog } from './types';
 
 /** Abweichung zwischen vorhandenem und importiertem Stand desselben Satzes bzw. derselben Messung */
 export interface MergeConflict {
@@ -49,6 +49,12 @@ function decide(lt: number | undefined, it: number | undefined, policy: Conflict
 }
 
 const doneSets = (s: Session) => s.exercises.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0);
+/** Inhalt eines Trainings ohne Kennungen: Übungen mit ihren erledigten Sätzen */
+const doneSignature = (s: Session) =>
+  JSON.stringify(s.exercises.map((e) => [e.exerciseId, e.sets.filter((x) => x.done).map((x) => [x.weight, x.reps, x.repsL ?? null, x.repsR ?? null])]).filter(([, sets]) => (sets as unknown[]).length));
+/** dasselbe Training unter zwei Kennungen (z. B. doppelt importiert)? */
+const sameTraining = (a: Session, b: Session) =>
+  a.status === 'done' && b.status === 'done' && a.date === b.date && Math.abs(a.startedAt - b.startedAt) < 60_000 && doneSets(a) > 0 && doneSignature(a) === doneSignature(b);
 
 /**
  * Führt einen Export (auch aus älteren App-Versionen) mit den lokalen Daten zusammen.
@@ -215,34 +221,69 @@ export type Tombstones = Record<string, number>;
 // Löschmarker: so lange bleibt eine Löschung wirksam, auch wenn ein anderes Gerät lange offline war
 const TOMBSTONE_DAYS = 365;
 
-/** letzter Zeitpunkt, an dem ein Satz erledigt ODER nachträglich korrigiert wurde */
+/** letzter Zeitpunkt, an dem ein Satz erledigt, korrigiert oder das Abhaken zurückgenommen wurde */
 const setTime = (x: SetLog) => Math.max(x.doneAt ?? 0, x.editedAt ?? 0);
 const lastActivity = (s: Session) => Math.max(s.endedAt ?? 0, s.startedAt, ...s.exercises.flatMap((e) => e.sets.map(setTime)));
+/** Änderungszeitpunkt eines Trainings bzw. einer Übung (ältere Daten ohne Zeitpunkt: letzter erledigter/korrigierter Satz) */
+const sessionTime = (s: Session) => Math.max(s.modifiedAt ?? 0, lastActivity(s));
+const exerciseTime = (e: SessionExercise) => Math.max(e.modifiedAt ?? 0, ...e.sets.map(setTime));
 
-/** Zwei Stände derselben Einheit zusammenführen: Übungen per uid, Sätze per id – erledigt schlägt offen, neuer schlägt älter */
-function mergeSession(a: Session, b: Session): Session {
-  const [base, other] = lastActivity(a) >= lastActivity(b) ? [a, b] : [b, a];
-  const out: Session = structuredClone(base);
-  // Offene (noch nicht erledigte) Sätze kommen nur vom zuletzt aktiven Gerät – dort entfernte/gekürzte Sätze
-  // tauchen so nicht wieder auf. Erledigte Sätze des anderen Geräts gehen nie verloren.
-  for (const oe of other.exercises) {
-    const be = out.exercises.find((e) => e.uid === oe.uid);
-    const doneOther = oe.sets.filter((x) => x.done);
-    if (!be) {
-      if (doneOther.length) out.exercises.push({ ...structuredClone(oe), sets: structuredClone(doneOther) });
+/**
+ * Welche von zwei Fassungen ist neuer? Zuerst der Änderungszeitpunkt, bei Gleichstand (z. B. ältere Daten ohne Zeitpunkt)
+ * der neuere Gesamtstand, zuletzt ein fester Vergleich des Inhalts. Das Ergebnis hängt nicht davon ab, welches Gerät
+ * zusammenführt – beide Geräte kommen so zum selben Stand (kein gegenseitiges Überschreiben).
+ */
+function newerFirst<T>(a: T, b: T, ta: number, tb: number, ua: number, ub: number): [T, T, boolean] {
+  if (ta !== tb) return ta > tb ? [a, b, true] : [b, a, false];
+  if (ua !== ub) return ua > ub ? [a, b, true] : [b, a, false];
+  return JSON.stringify(a) >= JSON.stringify(b) ? [a, b, true] : [b, a, false];
+}
+
+/** Satz nach dem letzten Abhaken/Korrigieren gelöscht (Löschmarke)? */
+const deletedAfter = (x: SetLog, tomb: Tombstones) => tomb[x.id] != null && tomb[x.id] >= setTime(x);
+
+/**
+ * Zwei Fassungen derselben Übung: Grundlage ist die zuletzt geänderte (Reihenfolge, offene Sätze, Werte, Notiz).
+ * Pro Satz gilt der zuletzt abgehakte/korrigierte/zurückgenommene Stand; erledigte Sätze der älteren Fassung gehen nie
+ * verloren – außer sie wurden danach ausdrücklich gelöscht.
+ */
+function mergeExercise(newer: SessionExercise, older: SessionExercise, tomb: Tombstones): SessionExercise {
+  const out: SessionExercise = structuredClone(newer);
+  out.sets = out.sets.filter((x) => !deletedAfter(x, tomb));
+  for (const os of older.sets) {
+    const i = out.sets.findIndex((x) => x.id === os.id);
+    if (i < 0) {
+      if (os.done && !deletedAfter(os, tomb) && !newer.sets.some((x) => x.id === os.id)) out.sets.push(structuredClone(os));
       continue;
     }
-    for (const os of doneOther) {
-      const i = be.sets.findIndex((x) => x.id === os.id);
-      if (i < 0) be.sets.push(structuredClone(os));
-      else {
-        const bs = be.sets[i];
-        // neuer = später erledigt oder später korrigiert (sonst ginge eine nachträgliche Korrektur verloren)
-        const better = (os.done && !bs.done) || (os.done && bs.done && setTime(os) > setTime(bs));
-        if (better) be.sets[i] = structuredClone(os);
-      }
-    }
+    const bs = out.sets[i];
+    const to = setTime(os);
+    const tb = setTime(bs);
+    // neuer abgehakt/korrigiert/zurückgenommen – ohne Zeitpunkte (ältere Daten) schlägt „erledigt“ „offen“
+    if (to > tb || (to === tb && to === 0 && os.done && !bs.done)) out.sets[i] = structuredClone(os);
   }
+  return out;
+}
+
+/**
+ * Zwei Stände derselben Einheit zusammenführen. Training und Übungen: die zuletzt geänderte Fassung gilt (auch für
+ * entfernte Übungen, offene Sätze, Notizen, Reihenfolge); Übungen, die nur ein Gerät hinzugefügt hat, bleiben erhalten;
+ * Sätze: siehe mergeExercise. ua/ub = Zeitpunkt des jeweiligen Gesamtstands (nur bei gleichem Änderungszeitpunkt).
+ */
+function mergeSession(a: Session, b: Session, ua: number, ub: number, tomb: Tombstones): Session {
+  const [base, other, aIsBase] = newerFirst(a, b, sessionTime(a), sessionTime(b), ua, ub);
+  const [uBase, uOther] = aIsBase ? [ua, ub] : [ub, ua];
+  const out: Session = structuredClone(base);
+  out.exercises = base.exercises.map((be) => {
+    const oe = other.exercises.find((e) => e.uid === be.uid);
+    if (!oe) return mergeExercise(be, be, tomb);
+    const [ne, oldE] = newerFirst(be, oe, exerciseTime(be), exerciseTime(oe), uBase, uOther);
+    return mergeExercise(ne, oldE, tomb);
+  });
+  // nur auf dem anderen Gerät hinzugefügte Übungen (auch noch ohne erledigten Satz) gehen nicht verloren
+  for (const oe of other.exercises) if (!out.exercises.some((e) => e.uid === oe.uid)) out.exercises.push(mergeExercise(oe, oe, tomb));
+  out.modifiedAt = Math.max(a.modifiedAt ?? 0, b.modifiedAt ?? 0) || undefined;
+  if (out.modifiedAt === undefined) delete out.modifiedAt;
   // Bewertung „Wie war's?“: die zuletzt abgegebene gilt
   const rated = [a, b].filter((x) => x.rpe != null).sort((x, y) => (y.rpeAt ?? 0) - (x.rpeAt ?? 0))[0];
   if (rated) {
@@ -282,15 +323,21 @@ export function syncMerge(local: AppData, remote: AppData, now = Date.now()): Ap
 
   // Trainings
   const byId = new Map<string, Session>();
-  for (const s of [...(local.sessions ?? []), ...(remote.sessions ?? [])]) {
+  for (const s of local.sessions ?? []) if (alive(s.id)) byId.set(s.id, structuredClone(s));
+  for (const s of remote.sessions ?? []) {
     if (!alive(s.id)) continue;
     const cur = byId.get(s.id);
-    byId.set(s.id, cur ? mergeSession(cur, s) : structuredClone(s));
+    byId.set(s.id, cur ? mergeSession(cur, s, local.updatedAt ?? 0, remote.updatedAt ?? 0, tomb) : structuredClone(s));
   }
   let sessions = [...byId.values()];
   // Duplikate mit anderer ID (gleicher Tag, Start < 1 min auseinander) – z. B. doppelter Import
-  sessions.sort((a, b) => a.startedAt - b.startedAt);
-  sessions = sessions.filter((s, i) => !sessions.some((o, j) => j !== i && o.id !== s.id && o.date === s.date && Math.abs(o.startedAt - s.startedAt) < 60_000 && (doneSets(o) > doneSets(s) || (doneSets(o) === doneSets(s) && o.id < s.id))));
+  // (feste Reihenfolge auch bei gleicher Startzeit: Ergebnis unabhängig davon, welches Gerät zusammenführt)
+  const byStart = (a: Session, b: Session) => a.startedAt - b.startedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  sessions.sort(byStart);
+  // Nur echte Duplikate entfernen: abgeschlossen, gleicher Tag, Start < 1 min auseinander UND inhaltsgleich (dieselben
+  // Übungen und erledigten Sätze). Vorher reichte die Startzeit – ein direkt nach dem letzten gestartetes Training wurde
+  // beim Abgleich als „Duplikat“ gelöscht (samt Sätzen), ebenso ein abgeschlossenes bei gleicher Satzzahl (Befund N4).
+  sessions = sessions.filter((s, i) => !sessions.some((o, j) => j !== i && o.id !== s.id && sameTraining(o, s) && o.id < s.id));
   // höchstens ein laufendes Training
   const active = sessions.filter((s) => s.status === 'active').sort((a, b) => lastActivity(b) - lastActivity(a));
   for (const s of active.slice(1)) {
@@ -302,7 +349,7 @@ export function syncMerge(local: AppData, remote: AppData, now = Date.now()): Ap
     s.endedAt = lastActivity(s);
     s.exercises = s.exercises.map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) })).filter((e) => e.sets.length || e.skipped);
   }
-  d.sessions = sessions.sort((a, b) => a.startedAt - b.startedAt);
+  d.sessions = sessions.sort(byStart);
 
   // Körperdaten: per ID; gleicher Tag mit anderer ID → Eintrag des neueren Stands
   const body = new Map<string, AppData['body'][number]>();

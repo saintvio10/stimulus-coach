@@ -179,6 +179,8 @@ export interface SessionExercise {
   liveDismissed?: string;
   /** Bewertung nach der Übung */
   feedback?: 'easy' | 'ok' | 'hard';
+  /** letzte Änderung an dieser Übung (Sätze, Werte, Notiz …) – entscheidet beim Abgleich zwischen Geräten, welche Fassung neuer ist */
+  modifiedAt?: number;
 }
 
 export interface Session {
@@ -210,6 +212,8 @@ export interface Session {
   /** zuletzt bewusst gewählte Übung (uid) und wann – „was mache ich gerade?“, unabhängig von der Reihenfolge */
   pickUid?: string;
   pickAt?: number;
+  /** letzte Änderung an diesem Training (jede Art) – entscheidet beim Abgleich zwischen Geräten, welche Fassung neuer ist */
+  modifiedAt?: number;
 }
 
 export type Availability = 'yes' | 'no' | 'maybe';

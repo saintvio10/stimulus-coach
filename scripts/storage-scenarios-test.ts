@@ -1,0 +1,436 @@
+// Speicher-Prüfstand (Befund N2): Datenintegrität bei sofortigem Schließen, Absturz, Neuladen, Offline-Betrieb und
+// Abgleich zwischen Geräten. Jedes „Gerät“ ist ein eigener Prozess (Neustart = neuer Prozess). IndexedDB, LocalStorage
+// und Cloud sind Nachbauten mit einstellbarer Schreibverzögerung – „crash“ beendet den Prozess sofort nach der
+// Änderung, verzögerte IndexedDB-Schreibvorgänge kommen dann nie an. Dadurch deterministisch, ohne Zufall.
+// ROOT=<Pfad> prüft einen anderen Quellstand (z. B. den Stand vor der Korrektur).
+// @ts-expect-error – Node-Typen sind im Projekt nicht installiert
+import { spawnSync } from 'node:child_process';
+// @ts-expect-error – Node-Typen sind im Projekt nicht installiert
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// @ts-expect-error – Node-Typen sind im Projekt nicht installiert
+import { tmpdir } from 'node:os';
+// @ts-expect-error – Node-Typen sind im Projekt nicht installiert
+import { join } from 'node:path';
+import type { AppData, Session } from '../src/lib/types';
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const process = (globalThis as any).process as { env: Record<string, string | undefined>; argv: string[]; execPath: string; exitCode?: number; exit: (c: number) => never };
+
+const repo = new URL('..', import.meta.url).pathname;
+const H = join(repo, 'scripts/storage-harness');
+const tmp = mkdtempSync(join(tmpdir(), 'stimulus-storage-'));
+let fails = 0;
+const results: { id: string; ok: boolean; text: string }[] = [];
+const ok = (id: string, c: boolean, m: string) => {
+  if (!c) fails++;
+  results.push({ id, ok: c, text: m });
+  console.log(`${c ? '✓' : '✗'} [${id}] ${m}`);
+};
+
+type Op = Record<string, unknown> & { op: string };
+type Out = { dump?: AppData; sync?: string; message?: string; pull?: string; status?: { error?: string | null; ok?: boolean } }[];
+let n = 0;
+/** neues Gerät (leerer Speicher) bzw. neuer Server für ein Szenario */
+const newDir = (name: string) => {
+  const d = join(tmp, `${++n}-${name}`);
+  spawnSync('mkdir', ['-p', d]);
+  return d;
+};
+function run(dir: string, server: string, program: Op[], env: Record<string, string> = {}): Out {
+  const r = spawnSync(process.execPath, ['--import', 'tsx', '--import', join(H, 'register.mjs'), '--import', join(H, 'ls-shim.mjs'), join(H, 'device.ts'), JSON.stringify(program)], {
+    cwd: repo,
+    encoding: 'utf8',
+    env: { ...process.env, DEV_DIR: dir, SERVER: server, ...env },
+  });
+  if (r.status !== 0) throw new Error(`Gerät ${dir} beendet mit ${r.status}: ${r.stderr.slice(-1500)}`);
+  const line = r.stdout.trim().split('\n').pop() ?? '[]';
+  return JSON.parse(line) as Out;
+}
+/** jeder ausgelesene Stand: keine doppelten Trainings, Übungen oder Sätze */
+let dupes = 0;
+function noDuplicates(d: AppData, where: string) {
+  const ids = (xs: string[]) => xs.length !== new Set(xs).size;
+  const bad = ids(d.sessions.map((s) => s.id)) || d.sessions.some((s) => ids(s.exercises.map((e) => e.uid)) || s.exercises.some((e) => ids(e.sets.map((x) => x.id))));
+  if (bad) {
+    dupes++;
+    console.log(`✗ Duplikat in ${where}`);
+  }
+}
+const dump = (dir: string, server: string, env: Record<string, string> = {}): AppData => {
+  const d = run(dir, server, [{ op: 'dump' }], env)[0].dump!;
+  noDuplicates(d, dir);
+  return d;
+};
+const active = (d: AppData): Session | undefined => d.sessions.find((s) => s.status === 'active');
+const serverData = (server: string): AppData | null => (existsSync(server) ? (JSON.parse(readFileSync(server, 'utf8')).rows['user-1']?.data ?? null) : null);
+/** Trainingsinhalt ohne Zeitstempel-Metadaten (für „gleicher Stand auf allen Geräten“) */
+const content = (d: AppData | null) =>
+  JSON.stringify(
+    (d?.sessions ?? []).map((s) => ({
+      id: s.id,
+      status: s.status,
+      ex: s.exercises.map((e) => ({ uid: e.uid, id: e.exerciseId, note: e.note, skipped: e.skipped, sets: e.sets.map((x) => [x.id, x.weight, x.reps, x.done, x.note]) })),
+    })),
+  );
+const BASE: Op[] = [{ op: 'seed' }, { op: 'start' }, { op: 'flush' }];
+
+function scenario(id: string, title: string, fn: () => void) {
+  try {
+    fn();
+  } catch (e) {
+    ok(id, false, `${title}: Abbruch – ${(e as Error).message.slice(0, 300)}`);
+  }
+}
+
+// 1 Übung hinzufügen und sofort schließen
+scenario('1', 'Übung hinzufügen', () => {
+  const a = newDir('s1');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  run(a, sv, [{ op: 'addEx', id: 'lat-pulldown' }, { op: 'crash' }]);
+  const d = dump(a, sv);
+  ok('1', !!active(d)?.exercises.some((e) => e.exerciseId === 'lat-pulldown'), `Übung hinzugefügt, App sofort beendet → nach Neustart vorhanden (${active(d)?.exercises.map((e) => e.exerciseId).join(', ')})`);
+});
+
+// 2 Übung entfernen („Entfernen“ = heute auslassen) und sofort schließen
+scenario('2', 'Übung entfernen', () => {
+  const a = newDir('s2a');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  run(a, sv, [{ op: 'miss', ex: 0 }, { op: 'crash' }]);
+  const d = dump(a, sv);
+  ok('2', active(d)?.exercises[0].skipped === true, `Übung ohne erledigte Sätze entfernt → bleibt entfernt (ausgelassen: ${active(d)?.exercises[0].skipped})`);
+  const b = newDir('s2b');
+  run(b, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'flush' }]);
+  run(b, sv, [{ op: 'miss', ex: 0 }, { op: 'crash' }]);
+  const e = active(dump(b, sv))?.exercises[0];
+  ok('2', e?.sets.length === 1 && e.sets[0].done, `Übung mit 1 erledigtem Satz entfernt → offene Sätze bleiben weg (${e?.sets.length} Satz/Sätze)`);
+});
+
+// 3 Gewicht oder Wiederholungen ändern und sofort neu laden
+scenario('3', 'Gewicht/Wdh. ändern', () => {
+  const a = newDir('s3');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  run(a, sv, [{ op: 'weight', ex: 0, set: 1, w: 62.5 }, { op: 'reps', ex: 0, set: 1, r: 7 }, { op: 'crash' }]);
+  const s1 = active(dump(a, sv))?.exercises[0].sets[1];
+  ok('3', s1?.weight === 62.5 && s1.reps === 7, `offener Satz 62,5 kg × 7 eingetragen → nach Neustart ${s1?.weight} kg × ${s1?.reps}`);
+  run(a, sv, [{ op: 'done', ex: 0, set: 0 }, { op: 'flush' }]);
+  run(a, sv, [{ op: 'reps', ex: 0, set: 0, r: 9 }, { op: 'crash' }]);
+  const s0 = active(dump(a, sv))?.exercises[0].sets[0];
+  ok('3', s0?.reps === 9 && s0.done, `erledigten Satz auf 9 Wdh. korrigiert → nach Neustart ${s0?.reps} Wdh.`);
+});
+
+// 4 Satz hinzufügen oder entfernen
+scenario('4', 'Satz hinzufügen/entfernen', () => {
+  const a = newDir('s4');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  run(a, sv, [{ op: 'addSet', ex: 0 }, { op: 'crash' }]);
+  ok('4', active(dump(a, sv))?.exercises[0].sets.length === 4, `Satz hinzugefügt → ${active(dump(a, sv))?.exercises[0].sets.length} Sätze (erwartet 4)`);
+  run(a, sv, [{ op: 'flush' }]);
+  const before4 = active(dump(a, sv))?.exercises[0].sets.length ?? 0;
+  run(a, sv, [{ op: 'removeSet', ex: 0, set: -1 }, { op: 'crash' }]);
+  ok('4', active(dump(a, sv))?.exercises[0].sets.length === before4 - 1, `offenen Satz entfernt → ${active(dump(a, sv))?.exercises[0].sets.length} Sätze (erwartet ${before4 - 1})`);
+  run(a, sv, [{ op: 'done', ex: 0, set: 0 }, { op: 'flush' }]);
+  run(a, sv, [{ op: 'removeSet', ex: 0, set: 0 }, { op: 'crash' }]);
+  const sets = active(dump(a, sv))?.exercises[0].sets ?? [];
+  ok('4', sets.length === before4 - 2 && !sets.some((x) => x.done), `erledigten Satz gelöscht → bleibt gelöscht (${sets.length} Sätze, ${sets.filter((x) => x.done).length} erledigt)`);
+});
+
+// 5 Satz abhaken oder nachträglich korrigieren (inkl. Abhaken rückgängig)
+scenario('5', 'Satz abhaken/korrigieren', () => {
+  const a = newDir('s5');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  run(a, sv, [{ op: 'done', ex: 0, set: 0 }, { op: 'crash' }]);
+  ok('5', !!active(dump(a, sv))?.exercises[0].sets[0].done, 'Satz abgehakt → nach Neustart abgehakt');
+  run(a, sv, [{ op: 'flush' }]);
+  run(a, sv, [{ op: 'weight', ex: 0, set: 0, w: 45 }, { op: 'crash' }]);
+  ok('5', active(dump(a, sv))?.exercises[0].sets[0].weight === 45, `abgehakten Satz auf 45 kg korrigiert → ${active(dump(a, sv))?.exercises[0].sets[0].weight} kg`);
+  run(a, sv, [{ op: 'flush' }]);
+  run(a, sv, [{ op: 'undone', ex: 0, set: 0 }, { op: 'crash' }]);
+  ok('5', active(dump(a, sv))?.exercises[0].sets[0].done === false, `Abhaken rückgängig gemacht → bleibt offen (erledigt: ${active(dump(a, sv))?.exercises[0].sets[0].done})`);
+});
+
+// 6 Notizen ändern
+scenario('6', 'Notizen', () => {
+  const a = newDir('s6');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  run(a, sv, [{ op: 'exNote', ex: 0, text: 'Sitz Stufe 4' }, { op: 'setNote', ex: 0, set: 1, text: 'Griff eng' }, { op: 'crash' }]);
+  const e = active(dump(a, sv))?.exercises[0];
+  ok('6', e?.note === 'Sitz Stufe 4' && e.sets[1].note === 'Griff eng', `Übungs- und Satznotiz → „${e?.note}“ / „${e?.sets[1].note}“`);
+});
+
+// 7 App während eines laufenden Speichervorgangs beenden (IndexedDB braucht 400 ms, Absturz nach 100 ms)
+scenario('7', 'Beenden während Speichervorgang', () => {
+  const a = newDir('s7');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  run(a, sv, [{ op: 'addEx', id: 'lat-pulldown' }, { op: 'wait', ms: 100 }, { op: 'crash' }], { IDB_WRITE_MS: '400' });
+  const idb = JSON.parse(JSON.parse(readFileSync(join(a, 'idb.json'), 'utf8'))['stimulus-data']) as { state: AppData };
+  const idbHas = !!active(idb.state)?.exercises.some((e) => e.exerciseId === 'lat-pulldown');
+  const d = dump(a, sv);
+  ok('7', !idbHas && !!active(d)?.exercises.some((e) => e.exerciseId === 'lat-pulldown'), `IndexedDB-Schreibvorgang lief noch (dort fehlt die Übung: ${!idbHas}) → nach Neustart vorhanden`);
+});
+
+// 8 Mehrere Änderungen unmittelbar hintereinander
+scenario('8', 'Mehrere Änderungen', () => {
+  const a = newDir('s8');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  run(a, sv, [
+    { op: 'addEx', id: 'lat-pulldown' },
+    { op: 'weight', ex: 0, set: 2, w: 55 },
+    { op: 'addSet', ex: 0 },
+    { op: 'exNote', ex: 1, text: 'neu' },
+    { op: 'done', ex: 0, set: 0 },
+    { op: 'crash' },
+  ]);
+  const s = active(dump(a, sv));
+  const e0 = s?.exercises[0];
+  const good = !!s && s.exercises.length === 2 && s.exercises[1].note === 'neu' && e0!.sets.length === 4 && e0!.sets[2].weight === 55 && e0!.sets[0].done;
+  ok('8', good, `5 Änderungen direkt hintereinander, dann beendet → alle erhalten (${s?.exercises.length} Übungen, ${e0?.sets.length} Sätze, Notiz „${s?.exercises[1]?.note ?? '–'}“)`);
+});
+
+// 9 Training offline beginnen und später synchronisieren
+scenario('9', 'Offline → später synchronisieren', () => {
+  const a = newDir('s9');
+  const sv = join(a, 'server.json');
+  const o1 = run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'done', ex: 0, set: 1 }, { op: 'sync' }], { OFFLINE: '1' });
+  ok('9', o1[0]?.sync === 'error' && !serverData(sv), `offline: Abgleich scheitert sichtbar (${o1[0]?.message}), nichts auf dem Server`);
+  run(a, sv, [{ op: 'finish' }, { op: 'crash' }], { OFFLINE: '1' });
+  run(a, sv, [{ op: 'sync' }]);
+  const srv = serverData(sv);
+  const done = srv?.sessions.find((s) => s.title === 'Test');
+  ok('9', done?.status === 'done' && done.exercises[0].sets.filter((x) => x.done).length === 2, `später online: Training mit 2 erledigten Sätzen auf dem Server (${done?.status})`);
+});
+
+// 10 Dieselbe Einheit auf zwei Geräten bearbeiten
+scenario('10', 'Zwei Geräte, gleiche Einheit', () => {
+  const a = newDir('s10a');
+  const b = newDir('s10b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(a, sv, [{ op: 'addEx', id: 'lat-pulldown' }, { op: 'done', ex: 0, set: 0 }, { op: 'wait', ms: 20 }]);
+  run(b, sv, [{ op: 'exNote', ex: 0, text: 'von B' }, { op: 'done', ex: 0, set: 1 }, { op: 'addSet', ex: 0 }]);
+  run(a, sv, [{ op: 'sync' }]);
+  run(b, sv, [{ op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  const da = dump(a, sv);
+  const db = dump(b, sv);
+  const s = active(da);
+  const e0 = s?.exercises[0];
+  ok('10', content(da) === content(db) && content(da) === content(serverData(sv)), 'beide Geräte und Server haben danach denselben Stand');
+  ok('10', !!s?.exercises.some((e) => e.exerciseId === 'lat-pulldown'), `Übung von Gerät A erhalten (${s?.exercises.map((e) => e.exerciseId).join(', ')})`);
+  ok('10', !!e0 && e0.sets[0].done && e0.sets[1].done && e0.sets.length === 4 && e0.note === 'von B', `Satz von A, Satz + Zusatzsatz + Notiz von B erhalten (${e0?.sets.filter((x) => x.done).length} erledigt, ${e0?.sets.length} Sätze, Notiz „${e0?.note}“)`);
+});
+
+// 11 Gerät mit veraltetem Datenstand erneut verbinden
+scenario('11', 'Veraltetes Gerät', () => {
+  const a = newDir('s11a');
+  const b = newDir('s11b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'finish' }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(b, sv, [{ op: 'body', date: '2026-12-02', weight: 81 }], { OFFLINE: '1' });
+  run(a, sv, [{ op: 'deleteSession', title: 'Test' }, { op: 'body', date: '2026-12-01', weight: 80 }, { op: 'settings', defaultMinutes: 75 }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  const db = dump(b, sv);
+  const srv = serverData(sv)!;
+  ok('11', !db.sessions.some((s) => s.title === 'Test') && !srv.sessions.some((s) => s.title === 'Test'), 'auf A gelöschtes Training kommt vom veralteten Gerät B nicht zurück');
+  ok('11', db.body.length === 2 && srv.body.length === 2, `Körpergewicht von A (neu) und B (offline erfasst) erhalten (${srv.body.map((x) => x.weight).join(', ')})`);
+});
+
+// 12 Konflikte zwischen LocalStorage, IndexedDB und Cloud
+scenario('12', 'LocalStorage/IndexedDB/Cloud', () => {
+  const a = newDir('s12a');
+  const b = newDir('s12b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(b, sv, [{ op: 'exNote', ex: 0, text: 'von B' }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'addEx', id: 'lat-pulldown' }, { op: 'crash' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  const da = dump(a, sv);
+  const s = active(da);
+  ok('12', !!s?.exercises.some((e) => e.exerciseId === 'lat-pulldown') && s.exercises[0].note === 'von B', `A: Übung nur in LocalStorage (Absturz) + Notiz von B aus der Cloud → beides erhalten (${s?.exercises.length} Übungen, Notiz „${s?.exercises[0].note}“)`);
+  ok('12', content(da) === content(serverData(sv)), 'Server danach auf demselben Stand');
+});
+
+// 13 Gelöschte Datensätze synchronisieren – keine unbeabsichtigte Wiederherstellung
+scenario('13', 'Löschungen synchronisieren', () => {
+  const a = newDir('s13a');
+  const b = newDir('s13b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'done', ex: 0, set: 1 }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(a, sv, [{ op: 'removeSet', ex: 0, set: 0 }, { op: 'undone', ex: 0, set: 0 }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  const sets = active(dump(a, sv))?.exercises[0].sets ?? [];
+  const setsB = active(dump(b, sv))?.exercises[0].sets ?? [];
+  ok('13', sets.filter((x) => x.done).length === 0 && setsB.filter((x) => x.done).length === 0, `A: erledigten Satz gelöscht + zweiten Satz wieder geöffnet; B hatte beide erledigt → bleiben gelöscht/offen (A: ${sets.filter((x) => x.done).length}, B: ${setsB.filter((x) => x.done).length} erledigt)`);
+  ok('13', sets.length === 2 && setsB.length === 2, `keine Duplikate, gelöschter Satz nicht zurück (A: ${sets.length}, B: ${setsB.length} Sätze)`);
+  // zurückgenommener Haken bleibt offen, auch wenn das andere Gerät dieselbe Übung danach anderweitig ändert (Notiz)
+  const c = newDir('s13c');
+  const e = newDir('s13e');
+  const sv2 = join(c, 'server.json');
+  run(c, sv2, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'sync' }]);
+  run(e, sv2, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(c, sv2, [{ op: 'undone', ex: 0, set: 0 }]);
+  run(e, sv2, [{ op: 'wait', ms: 20 }, { op: 'exNote', ex: 0, text: 'später von B' }, { op: 'sync' }]);
+  run(c, sv2, [{ op: 'sync' }]);
+  run(e, sv2, [{ op: 'sync' }]);
+  const x0 = active(dump(c, sv2))?.exercises[0];
+  ok('13', x0?.sets[0].done === false && x0.note === 'später von B', `A nimmt Haken zurück, B ändert danach die Notiz derselben Übung → Satz bleibt offen (${x0?.sets[0].done ? 'erledigt' : 'offen'}), Notiz „${x0?.note}“`);
+});
+
+// 14 Bestehende Trainingsdaten aus älteren App-Versionen
+scenario('14', 'Ältere App-Versionen', () => {
+  const a = newDir('s14a');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  const legacy = JSON.parse(JSON.parse(readFileSync(join(a, 'ls.json'), 'utf8'))['stimulus-data']) as { state: AppData; version: number };
+  // Format älterer Versionen: nur { state, version }, keine Revisions- und Änderungszeitpunkte
+  const strip = (st: AppData) => {
+    const c = structuredClone(st) as AppData & Record<string, unknown>;
+    for (const s of c.sessions as (Session & Record<string, unknown>)[]) {
+      delete s.modifiedAt;
+      for (const e of s.exercises as unknown as Record<string, unknown>[]) delete e.modifiedAt;
+    }
+    return c;
+  };
+  const old = strip(legacy.state);
+  const withEx = structuredClone(old);
+  active(withEx)!.exercises.push({ ...structuredClone(active(withEx)!.exercises[0]), uid: 'legacy-x', exerciseId: 'lat-pulldown' });
+  withEx.updatedAt = old.updatedAt + 1000;
+  const b = newDir('s14b');
+  writeFileSync(join(b, 'idb.json'), JSON.stringify({ 'stimulus-data': JSON.stringify({ state: old, version: 5 }) }));
+  writeFileSync(join(b, 'ls.json'), JSON.stringify({ 'stimulus-data': JSON.stringify({ state: withEx, version: 5 }) }));
+  const d = dump(b, sv);
+  ok('14', !!active(d)?.exercises.some((e) => e.uid === 'legacy-x'), 'alte Version: neuere Ersatzkopie (Übung ergänzt) gegenüber IndexedDB → Übung erhalten');
+  const c = newDir('s14c');
+  writeFileSync(join(c, 'idb.json'), JSON.stringify({ 'stimulus-data': JSON.stringify({ state: old, version: 5 }) }));
+  writeFileSync(join(c, 'ls.json'), JSON.stringify({ 'stimulus-data': JSON.stringify({ state: old, version: 5 }) }));
+  const dc = dump(c, sv);
+  ok('14', content(dc) === content(old), 'alte Version, beide Kopien gleich → unverändert geladen');
+  // echter Export (nur lokal vorhanden, nie im Repository)
+  const fx = join(repo, 'fixtures/export.json');
+  if (existsSync(fx)) {
+    const raw = JSON.parse(readFileSync(fx, 'utf8'));
+    const st = (raw.data ?? raw.state ?? raw) as AppData;
+    const e = newDir('s14e');
+    writeFileSync(join(e, 'idb.json'), JSON.stringify({ 'stimulus-data': JSON.stringify({ state: st, version: 5 }) }));
+    const de = dump(e, sv);
+    ok('14', de.sessions.length === st.sessions.length && content(de) === content({ ...st, sessions: [...st.sessions].sort((x, y) => x.startedAt - y.startedAt) } as AppData), `echter Export (${st.sessions.length} Trainings) unverändert geladen`);
+  } else console.log('  (fixtures/export.json fehlt – Teilprüfung mit echtem Export NICHT ausgeführt)');
+});
+
+// Zusatz: Schreibversuch vor Abschluss des Ladens darf den gespeicherten Stand nicht überschreiben
+scenario('Z1', 'Schreiben während des Ladens', () => {
+  const a = newDir('z1');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  run(a, sv, [{ op: 'mutateDuringLoad' }], { IDB_READ_MS: '150' });
+  const d = dump(a, sv);
+  ok('Z1', d.settings.onboarded === true && !!active(d), `Änderung während des Ladens → Profil/Einstellungen nicht durch den Anfangsstand ersetzt (eingerichtet: ${d.settings.onboarded}, Training: ${!!active(d)})`);
+});
+
+// Zusatz: IndexedDB fällt aus (iOS „Connection lost“) – Ersatzkopie trägt
+scenario('Z2', 'IndexedDB fällt aus', () => {
+  const a = newDir('z2');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  run(a, sv, [{ op: 'addEx', id: 'lat-pulldown' }, { op: 'flush' }], { IDB_FAIL: '1' });
+  const d = dump(a, sv);
+  ok('Z2', !!active(d)?.exercises.some((e) => e.exerciseId === 'lat-pulldown'), 'IndexedDB-Schreiben scheitert, LocalStorage klappt → nach Neustart vorhanden');
+});
+
+// Zusatz: LocalStorage voll – IndexedDB trägt (sofortiger Absturz ist dann nicht abgesichert, siehe Bericht)
+scenario('Z3', 'LocalStorage voll', () => {
+  const a = newDir('z3');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  run(a, sv, [{ op: 'addEx', id: 'lat-pulldown' }, { op: 'flush' }], { LS_QUOTA: '1000' });
+  const d = dump(a, sv);
+  ok('Z3', !!active(d)?.exercises.some((e) => e.exerciseId === 'lat-pulldown'), 'LocalStorage voll, IndexedDB abgeschlossen → nach Neustart vorhanden (neuerer Stand aus IndexedDB)');
+});
+
+// Zusatz: beide Speicher scheitern beim Schreiben (IndexedDB weg, LocalStorage voll) – sichtbare Meldung statt Verschlucken
+scenario('Z5', 'Beide Speicher scheitern', () => {
+  const a = newDir('z5');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  const o = run(a, sv, [{ op: 'addEx', id: 'lat-pulldown' }, { op: 'status' }], { IDB_FAIL: '1', LS_QUOTA: '1000' });
+  const err = o.find((x) => x.status)?.status?.error ?? '';
+  ok('Z5', /IndexedDB/.test(err) && /LocalStorage/.test(err), `Speicherfehler wird gemeldet („${err.slice(0, 70)}…“)`);
+});
+
+// Zusatz (Befund N4): Training beenden und direkt (< 1 min) ein neues starten – der Abgleich darf das neue nicht als
+// „Duplikat“ löschen (die Duplikat-Regel ist für doppelt importierte, inhaltsgleiche Trainings gedacht)
+scenario('Z6', 'Neues Training direkt nach dem letzten', () => {
+  const a = newDir('z6');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'finish' }, { op: 'start', title: 'Zweites' }, { op: 'done', ex: 0, set: 0 }, { op: 'sync' }, { op: 'sync' }]);
+  const d = dump(a, sv);
+  const srv = serverData(sv)!;
+  const has = (x: AppData) => x.sessions.some((s) => s.title === 'Zweites' && s.status === 'active') && x.sessions.some((s) => s.title === 'Test' && s.status === 'done');
+  ok('Z6', has(d) && has(srv), `beendetes + direkt danach gestartetes Training nach Abgleich: Gerät ${d.sessions.map((s) => s.title + '/' + s.status).join(', ')} · Server ${srv.sessions.map((s) => s.title + '/' + s.status).join(', ')}`);
+});
+
+// Zusatz: Löschungen ohne eigene Löschmarke (z. B. Verfügbarkeit zurückgesetzt) – nach Absturz nicht wieder da
+scenario('Z7', 'Löschung ohne Löschmarke', () => {
+  const a = newDir('z7');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'avail', date: '2026-12-20', value: 'yes' }, { op: 'flush' }]);
+  run(a, sv, [{ op: 'avail', date: '2026-12-20', value: null }, { op: 'crash' }]);
+  const d = dump(a, sv);
+  ok('Z7', d.availability['2026-12-20'] === undefined, `Verfügbarkeit zurückgesetzt, sofort beendet → bleibt zurückgesetzt (${d.availability['2026-12-20'] ?? 'leer'})`);
+});
+
+// Zusatz: eine Kopie mit, eine ohne Revisionsnummer (z. B. alte, zwischengespeicherte App-Version schrieb die Ersatzkopie):
+// Reihenfolge nicht belegbar → zusammenführen statt raten; das nur in der Ersatzkopie liegende Training bleibt, mit Hinweis
+scenario('Z8', 'Kopie ohne Revisionsnummer', () => {
+  const a = newDir('z8');
+  const sv = join(a, 'server.json');
+  run(a, sv, BASE);
+  const lsAll = JSON.parse(readFileSync(join(a, 'ls.json'), 'utf8'));
+  const cur = JSON.parse(lsAll['stimulus-data']) as { state: AppData; version: number };
+  const extra = structuredClone(active(cur.state)!);
+  Object.assign(extra, { id: 'nur-ersatzkopie', title: 'Gestern', status: 'done', startedAt: extra.startedAt - 86_400_000, endedAt: extra.startedAt - 82_800_000, date: '2026-12-01' });
+  extra.exercises[0].sets[0] = { ...extra.exercises[0].sets[0], done: true, doneAt: extra.startedAt + 60_000 };
+  cur.state.sessions.push(extra);
+  cur.state.updatedAt += 1000;
+  lsAll['stimulus-data'] = JSON.stringify({ state: cur.state, version: cur.version });
+  writeFileSync(join(a, 'ls.json'), JSON.stringify(lsAll));
+  const o = run(a, sv, [{ op: 'dump' }, { op: 'status' }]);
+  const d = o[0].dump!;
+  const rec = (o[1].status as { recovered?: { sessions: number } } | undefined)?.recovered;
+  ok('Z8', d.sessions.some((x) => x.id === 'nur-ersatzkopie') && !!active(d), `Training nur in der Ersatzkopie (ohne Nummer) bleibt erhalten, laufendes Training ebenso (Hinweis: ${rec?.sessions ?? 0} wiederhergestellt)`);
+});
+
+// Zusatz: neues Gerät verbindet sich per „Vom Server laden“ (zusammenführen) – Profil/Einstellungen des Kontos bleiben
+scenario('Z4', 'Neues Gerät verbindet sich', () => {
+  const a = newDir('z4a');
+  const b = newDir('z4b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'settings', defaultMinutes: 75 }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }]);
+  run(b, sv, [{ op: 'sync' }]);
+  const srv = serverData(sv)!;
+  // BEKANNT (Befund N3, nicht Teil von N2, nicht behoben): Einstellungen/Profil folgen dem neueren Gesamtstand – ein frisch
+  // eingerichtetes Gerät ist „neuer“. Wird hier nur ausgewiesen, damit es sichtbar bleibt; Trainings sind nicht betroffen.
+  console.log(`ℹ [Z4] BEKANNT (N3): Konto-Einstellung 75 min → nach Verbinden eines frisch eingerichteten Geräts ${srv.settings.defaultMinutes} min`);
+  ok('Z4', srv.sessions.some((x) => x.title === 'Test'), 'neues Gerät verbindet sich: Trainings des Kontos bleiben erhalten');
+});
+
+ok('Dup', dupes === 0, `in keinem ausgelesenen Stand doppelte Trainings, Übungen oder Sätze (${dupes} Funde)`);
+rmSync(tmp, { recursive: true, force: true });
+const byId = new Map<string, boolean>();
+for (const r of results) byId.set(r.id, (byId.get(r.id) ?? true) && r.ok);
+console.log(`\nSzenarien: ${[...byId.values()].filter(Boolean).length}/${byId.size} bestanden · Einzelprüfungen ${results.length - fails}/${results.length}`);
+console.log(fails ? `${fails} FEHLER` : 'Alle Prüfungen bestanden');
+if (fails) process.exitCode = 1;

@@ -3,7 +3,7 @@
 // beim nächsten Öffnen wurde nur die ältere IndexedDB gelesen. Jetzt: beide Kopien zusammenführen, Laden-Fehler sperren das
 // Schreiben, verworfene Trainings landen im Papierkorb.
 import 'fake-indexeddb/auto';
-import { set as idbSet, del as idbDel } from 'idb-keyval';
+import { set as idbSet, del as idbDel, get as idbGet } from 'idb-keyval';
 
 const mem = new Map<string, string>();
 (globalThis as unknown as { localStorage: Storage }).localStorage = {
@@ -15,7 +15,7 @@ const mem = new Map<string, string>();
   length: 0,
 } as Storage;
 
-const { defaultData, idbStorage, useStore } = await import('../src/lib/store');
+const { defaultData, idbStorage, useStore, revOf } = await import('../src/lib/store');
 const { useSaveStatus } = await import('../src/lib/saveStatus');
 // erst die Start-Hydrierung des Stores abwarten (sie schreibt einmal den leeren Anfangsstand)
 await new Promise<void>((r) => (useStore.persist.hasHydrated() ? r() : useStore.persist.onFinishHydration(() => r())));
@@ -68,7 +68,10 @@ ok(!raw2.state.sessions.some((x) => x.id === 'zombie'), 'uralte Ersatzkopie brin
 
 // Schreiben spiegelt in beide Speicher
 await idbStorage.setItem('stimulus-data', wrap(idbState));
-ok(mem.get('stimulus-data') === wrap(idbState), 'jede Speicherung landet zusätzlich in LocalStorage (zweite Kopie)');
+// (gespeichert wird mit angehängter Revisionsnummer: {"state":…,"version":5,"rev":N} – in beiden Speichern dieselbe)
+const lsVal = mem.get('stimulus-data') ?? '';
+const idbVal = (await idbGet<string>('stimulus-data')) ?? '';
+ok(lsVal.startsWith(wrap(idbState).slice(0, -1)) && lsVal === idbVal && revOf(lsVal) != null, `jede Speicherung landet zusätzlich in LocalStorage (zweite Kopie, gleiche Revision ${revOf(lsVal)})`);
 
 // IndexedDB leer + LocalStorage leer = neue Installation (kein Fehler)
 await idbDel('stimulus-data');

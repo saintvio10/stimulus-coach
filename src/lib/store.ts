@@ -111,6 +111,31 @@ let readFailed = false;
 let lastSnapDay = '';
 
 type Persisted = { state: Partial<AppData>; version?: number };
+
+// ───── Revisionsnummer des gespeicherten Gesamtstands ─────
+// Beide Speicher (LocalStorage sofort, IndexedDB kurz danach) erhalten bei jedem Speichern denselben Stand mit derselben,
+// streng steigenden Nummer – auch über Neustarts hinweg (beim Laden wird mit der höchsten vorhandenen weitergezählt).
+// Weichen die Kopien ab (z. B. App beendet, bevor IndexedDB fertig geschrieben hat), ist die höhere Revision der spätere
+// Stand derselben Geräte-Historie und enthält alle früheren Änderungen einschließlich Löschungen. Nicht die Art des
+// Speichers entscheidet, sondern welcher Stand tatsächlich neuer ist.
+let rev = 0;
+/** Die Nummer steht am Ende des gespeicherten Texts: {"state":…,"version":5,"rev":123} (ältere Versionen: ohne) */
+const REV_TAIL = /,"rev":(\d+)\}$/;
+export const revOf = (x: string | null | undefined): number | null => {
+  const m = x ? REV_TAIL.exec(x.slice(-32)) : null;
+  return m ? Number(m[1]) : null;
+};
+const withRev = (value: string, r: number) => (value.endsWith('}') ? `${value.slice(0, -1)},"rev":${r}}` : value);
+const readable = (x: string | null): x is string => {
+  if (!x) return false;
+  try {
+    return !!(JSON.parse(x) as Persisted)?.state;
+  } catch {
+    return false;
+  }
+};
+/** Laden läuft: Schreibversuche bis dahin würden nur den leeren Anfangsstand speichern (das Laden ersetzt ihn ohnehin) */
+let loadingMain = false;
 const sessionsWithSets = (st: Partial<AppData>) => (st.sessions ?? []).filter((x) => x.exercises?.some((e) => e.sets?.some((y) => y.done))).length;
 
 /**
@@ -118,6 +143,22 @@ const sessionsWithSets = (st: Partial<AppData>) => (st.sessions ?? []).filter((x
  * Verbindung während des Trainings verloren ging), gehen dessen Einträge nicht mehr verloren – Eintrag für Eintrag
  * zusammengeführt wie beim Abgleich zweier Geräte (nichts wird gelöscht, was nicht ausdrücklich gelöscht wurde).
  */
+/** Hinweis „aus der Ersatzkopie wiederhergestellt“: was ist nur in b (LocalStorage), nicht in a (IndexedDB)? */
+function countGained(pa: Partial<AppData>, merged: Partial<AppData>) {
+  const ids = new Set((pa.sessions ?? []).map((x) => x.id));
+  const gained = (merged.sessions ?? []).filter((x) => !ids.has(x.id) && x.exercises.some((e) => e.sets.some((y) => y.done))).length;
+  const fids = new Set(Object.values(pa.nutrition ?? {}).flatMap((d) => (d.entries ?? []).map((e) => e.id)));
+  const gainedFood = Object.values(merged.nutrition ?? {}).flatMap((d) => d.entries ?? []).filter((e) => !fids.has(e.id)).length;
+  if (gained > 0 || gainedFood > 0) reportRecovered(Math.max(0, gained), Math.max(0, gainedFood));
+}
+function reportGained(a: string, b: string) {
+  try {
+    countGained((JSON.parse(a) as Persisted).state ?? {}, (JSON.parse(b) as Persisted).state ?? {});
+  } catch {
+    /* nur Hinweis */
+  }
+}
+
 export function combine(a: string, b: string): string {
   try {
     const pa = JSON.parse(a) as Persisted;
@@ -126,11 +167,7 @@ export function combine(a: string, b: string): string {
     if (!pb?.state) return a;
     const merged = syncMerge(migrate(pa.state), migrate(pb.state));
     // gezählt gegenüber der Hauptspeicherung (a = IndexedDB): was kommt nur dank der Ersatzkopie zurück?
-    const ids = new Set((pa.state.sessions ?? []).map((x) => x.id));
-    const gained = merged.sessions.filter((x) => !ids.has(x.id) && x.exercises.some((e) => e.sets.some((y) => y.done))).length;
-    const fids = new Set(Object.values(pa.state.nutrition ?? {}).flatMap((d) => (d.entries ?? []).map((e) => e.id)));
-    const gainedFood = Object.values(merged.nutrition ?? {}).flatMap((d) => d.entries ?? []).filter((e) => !fids.has(e.id)).length;
-    if (gained > 0 || gainedFood > 0) reportRecovered(Math.max(0, gained), Math.max(0, gainedFood));
+    countGained(pa.state, merged);
     return JSON.stringify({ state: merged, version: Math.max(pa.version ?? 0, pb.version ?? 0) || DATA_VERSION });
   } catch {
     return a;
@@ -139,80 +176,19 @@ export function combine(a: string, b: string): string {
 
 export const idbStorage: StateStorage = {
   getItem: async (name) => {
-    let fromIdb: string | null = null;
-    let idbFailed = false;
+    if (name !== MAIN) return readItem(name);
+    loadingMain = true;
     try {
-      fromIdb = (await withIdb((s) => idbGet<string>(name, s))) ?? null;
-    } catch {
-      idbFailed = true;
+      return await readItem(name);
+    } finally {
+      loadingMain = false;
     }
-    let fromLs: string | null = null;
-    try {
-      fromLs = localStorage.getItem(name);
-    } catch {
-      /* LocalStorage nicht verfügbar */
-    }
-    if (name !== MAIN) return fromIdb ?? fromLs;
-    if (idbFailed && !fromLs) {
-      // weder IndexedDB lesbar noch Ersatzkopie: NICHT als „leer“ behandeln, sonst würden Schreibvorgänge alles überschreiben
-      readFailed = true;
-      reportLoadFailed();
-      return null;
-    }
-    if (fromIdb && fromLs && fromIdb !== fromLs) {
-      // nur eine aktuelle Ersatzkopie einbeziehen (neuer oder höchstens 14 Tage älter) – ein uralter Stand
-      // könnte sonst längst gelöschte Einträge zurückbringen
-      const at = (x: string) => {
-        try {
-          return (JSON.parse(x) as Persisted).state?.updatedAt ?? 0;
-        } catch {
-          return 0;
-        }
-      };
-      if (at(fromLs) >= at(fromIdb) - 14 * 86_400_000) return combine(fromIdb, fromLs);
-    }
-    return fromIdb ?? fromLs;
   },
   setItem: async (name, value) => {
     if (name === MAIN && readFailed) return reportSave(false, 'Gespeicherte Daten konnten nicht geladen werden – Schreiben gesperrt, damit nichts überschrieben wird.');
-    // Hauptdaten zuerst synchron in LocalStorage (sofort sicher, auch wenn iOS den Tab gleich danach beendet) …
-    let lsOk = false;
-    let lsErr = '';
-    if (name === MAIN) {
-      try {
-        localStorage.setItem(name, value);
-        lsOk = true;
-      } catch (e) {
-        lsErr = (e as Error)?.message ?? String(e);
-      }
-    }
-    // … dann IndexedDB (bei Verbindungsverlust einmal neu verbinden)
-    let idbOk = false;
-    let idbErr = '';
-    try {
-      await withIdb((s) => idbSet(name, value, s));
-      idbOk = true;
-    } catch (e) {
-      idbErr = (e as Error)?.message ?? String(e);
-    }
-    if (name !== MAIN) {
-      if (idbOk) return;
-      try {
-        localStorage.setItem(name, value);
-        return;
-      } catch (e) {
-        throw new Error(`IndexedDB: ${idbErr || '–'} · LocalStorage: ${(e as Error)?.message ?? String(e)}`);
-      }
-    }
-    const ok = idbOk || lsOk;
-    // beide Speicher fehlgeschlagen: nicht still schlucken – sichtbarer Hinweis + Export möglich
-    reportSave(ok, ok ? undefined : `IndexedDB: ${idbErr || '–'} · LocalStorage: ${lsErr || '–'}`);
-    // täglicher Wiederherstellungspunkt (die letzten 7 Tage), unabhängig vom laufenden Stand
-    const day = dateKey();
-    if (idbOk && lastSnapDay !== day) {
-      lastSnapDay = day;
-      void saveSnapshot(day, value);
-    }
+    if (name === MAIN && loadingMain) return;
+    if (name === MAIN) value = withRev(value, ++rev);
+    return writeItem(name, value);
   },
   removeItem: async (name) => {
     try {
@@ -227,6 +203,95 @@ export const idbStorage: StateStorage = {
     }
   },
 };
+
+async function readItem(name: string): Promise<string | null> {
+  let fromIdb: string | null = null;
+  let idbFailed = false;
+  try {
+    fromIdb = (await withIdb((s) => idbGet<string>(name, s))) ?? null;
+  } catch {
+    idbFailed = true;
+  }
+  let fromLs: string | null = null;
+  try {
+    fromLs = localStorage.getItem(name);
+  } catch {
+    /* LocalStorage nicht verfügbar */
+  }
+  if (name !== MAIN) return fromIdb ?? fromLs;
+  if (idbFailed && !fromLs) {
+    // weder IndexedDB lesbar noch Ersatzkopie: NICHT als „leer“ behandeln, sonst würden Schreibvorgänge alles überschreiben
+    readFailed = true;
+    reportLoadFailed();
+    return null;
+  }
+  const ri = revOf(fromIdb);
+  const rl = revOf(fromLs);
+  // weiterzählen ab der höchsten vorhandenen Revision (auch wenn die Kopie gleich verworfen wird)
+  rev = Math.max(rev, ri ?? 0, rl ?? 0);
+  if (fromIdb && fromLs && fromIdb !== fromLs) {
+    if (ri != null && rl != null && ri !== rl) {
+      // höhere Revision = späterer Gesamtstand derselben Geräte-Historie → gilt vollständig (inkl. Löschungen)
+      const [newer, older] = rl > ri ? [fromLs, fromIdb] : [fromIdb, fromLs];
+      if (!readable(newer)) return older;
+      if (newer === fromLs) reportGained(fromIdb, fromLs);
+      return newer;
+    }
+    // Reihenfolge nicht belegbar – gleiche Nummer mit anderem Inhalt (z. B. zwei gleichzeitig geöffnete Tabs) oder eine
+    // Kopie ohne Nummer (ältere App-Version): pro Datensatz zusammenführen, damit nichts verloren geht. Nur eine aktuelle Ersatzkopie einbeziehen (neuer oder höchstens 14 Tage älter) –
+    // ein uralter Stand könnte sonst längst gelöschte Einträge zurückbringen
+    const at = (x: string) => {
+      try {
+        return (JSON.parse(x) as Persisted).state?.updatedAt ?? 0;
+      } catch {
+        return 0;
+      }
+    };
+    if (at(fromLs) >= at(fromIdb) - 14 * 86_400_000) return combine(fromIdb, fromLs);
+  }
+  return fromIdb ?? fromLs;
+}
+
+async function writeItem(name: string, value: string): Promise<void> {
+  // Hauptdaten zuerst synchron in LocalStorage (sofort sicher, auch wenn iOS den Tab gleich danach beendet) …
+  let lsOk = false;
+  let lsErr = '';
+  if (name === MAIN) {
+    try {
+      localStorage.setItem(name, value);
+      lsOk = true;
+    } catch (e) {
+      lsErr = (e as Error)?.message ?? String(e);
+    }
+  }
+  // … dann IndexedDB (bei Verbindungsverlust einmal neu verbinden)
+  let idbOk = false;
+  let idbErr = '';
+  try {
+    await withIdb((s) => idbSet(name, value, s));
+    idbOk = true;
+  } catch (e) {
+    idbErr = (e as Error)?.message ?? String(e);
+  }
+  if (name !== MAIN) {
+    if (idbOk) return;
+    try {
+      localStorage.setItem(name, value);
+      return;
+    } catch (e) {
+      throw new Error(`IndexedDB: ${idbErr || '–'} · LocalStorage: ${(e as Error)?.message ?? String(e)}`);
+    }
+  }
+  const ok = idbOk || lsOk;
+  // beide Speicher fehlgeschlagen: nicht still schlucken – sichtbarer Hinweis + Export möglich
+  reportSave(ok, ok ? undefined : `IndexedDB: ${idbErr || '–'} · LocalStorage: ${lsErr || '–'}`);
+  // täglicher Wiederherstellungspunkt (die letzten 7 Tage), unabhängig vom laufenden Stand
+  const day = dateKey();
+  if (idbOk && lastSnapDay !== day) {
+    lastSnapDay = day;
+    void saveSnapshot(day, value);
+  }
+}
 
 async function saveSnapshot(day: string, value: string) {
   try {
@@ -471,15 +536,52 @@ const binSession = (d: AppData, sess: Session | undefined) => {
   d.trash = [{ session: structuredClone(plain), at: now }, ...(d.trash ?? []).filter((t) => t.session.id !== sess.id && now - t.at < TRASH_DAYS * 86_400_000)].slice(0, 20);
 };
 
+/**
+ * Änderungszeitpunkte je Training und je Übung setzen – für jede Art von Änderung (Übung hinzufügen/entfernen, Sätze,
+ * Werte, Notizen, Reihenfolge …), ohne dass jede Aktion daran denken muss. Grundlage für das Zusammenführen zwischen
+ * Geräten: die zuletzt geänderte Fassung gilt, erledigte Sätze beider Geräte bleiben erhalten. Streng steigend je
+ * Datensatz, auch wenn die Geräteuhr zurückspringt. Nur inhaltlich Geändertes wird markiert (z. B. nicht bei Rückgängig
+ * auf identischen Inhalt).
+ */
+function stampChanged(prev: AppData, next: AppData): AppData {
+  if (prev.sessions === next.sessions) return next;
+  const before = new Map(prev.sessions.map((s) => [s.id, s]));
+  const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+  const changes: { i: number; ex: number[] }[] = [];
+  next.sessions.forEach((s, i) => {
+    const old = before.get(s.id);
+    if (old && same(old, s)) return;
+    const oldEx = new Map((old?.exercises ?? []).map((e) => [e.uid, e]));
+    changes.push({ i, ex: s.exercises.flatMap((e, j) => (oldEx.has(e.uid) && same(oldEx.get(e.uid), e) ? [] : [j])) });
+  });
+  if (!changes.length) return next;
+  const now = Date.now();
+  return produce(next, (d) => {
+    for (const { i, ex } of changes) {
+      const s = d.sessions[i];
+      const old = before.get(s.id);
+      s.modifiedAt = Math.max(now, (old?.modifiedAt ?? 0) + 1);
+      for (const j of ex) {
+        const e = s.exercises[j];
+        const oe = old?.exercises.find((x) => x.uid === e.uid);
+        e.modifiedAt = Math.max(now, (oe?.modifiedAt ?? 0) + 1);
+      }
+    }
+  });
+}
+
 export const useStore = create<Store>()(
   persist(
     (set, get) => {
       const mutate = (fn: Mut) =>
         set((s) =>
-          produce(s, (draft) => {
-            fn(draft as unknown as AppData);
-            draft.updatedAt = Date.now();
-          }),
+          stampChanged(
+            s as unknown as AppData,
+            produce(s, (draft) => {
+              fn(draft as unknown as AppData);
+              draft.updatedAt = Date.now();
+            }) as unknown as AppData,
+          ) as unknown as Store,
         );
       const mutSession = (id: string, fn: (s: Session) => void) =>
         mutate((d) => {
@@ -578,7 +680,9 @@ export const useStore = create<Store>()(
             if (patch.done === true && !st.done) st.doneAt = s.backfill ? undefined : Date.now();
             if (patch.done === false) st.doneAt = undefined;
             Object.assign(st, patch);
-            if (st.done) st.editedAt = Date.now();
+            // Zeitpunkt auch beim Zurücknehmen des Abhakens – sonst brächte ein älterer „erledigt“-Stand eines anderen
+            // Geräts den Satz beim Abgleich wieder zurück
+            if (st.done || patch.done === false) st.editedAt = Date.now();
           }),
         setWeightFrom: (sid, xu, setId, weight) =>
           mutSession(sid, (s) => {
@@ -598,9 +702,12 @@ export const useStore = create<Store>()(
             se.sets.push({ id: uid(), weight: last?.weight ?? se.recWeight, reps: last?.reps ?? null, repsL: last?.repsL, repsR: last?.repsR, rir: last?.rir ?? se.targetRir, failure: false, done: false, note: '' });
           }),
         removeSet: (sid, xu, setId) =>
-          mutSession(sid, (s) => {
-            const se = s.exercises.find((e) => e.uid === xu);
-            if (se) se.sets = se.sets.filter((x) => x.id !== setId);
+          mutate((d) => {
+            const se = d.sessions.find((x) => x.id === sid)?.exercises.find((e) => e.uid === xu);
+            if (!se) return;
+            // gelöschter erledigter Satz: Löschmarke, damit ihn ein anderes Gerät beim Abgleich nicht zurückbringt
+            if (se.sets.some((x) => x.id === setId && x.done)) tombstone(d, setId);
+            se.sets = se.sets.filter((x) => x.id !== setId);
           }),
         patchExercise: (sid, xu, patch) =>
           mutSession(sid, (s) => {
