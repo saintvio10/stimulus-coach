@@ -1,3 +1,4 @@
+import { memo, memo2 } from './memo';
 import type { Activity, AppData, MuscleId } from '../lib/types';
 import { HOUR, dateKey, parseKey } from '../lib/utils';
 import { eventsFromSessions, type StimulusEvent } from './fatigue';
@@ -76,11 +77,12 @@ export function activityEvents(activities: Activity[], now = Date.now()): Stimul
 }
 
 /** Alle Reize: Trainings (Volumen + Ermüdung) und Aktivitäten (nur Ermüdung) */
+const NO_ACTIVITIES: Activity[] = Object.freeze([]) as unknown as Activity[];
 export function allEvents(data: Pick<AppData, 'sessions' | 'exercises' | 'activities'>, now = Date.now()): StimulusEvent[] {
-  return eventsFromSessions(
-    data.sessions.filter((s) => s.status === 'done' || s.status === 'active'),
-    data.exercises,
-  ).concat(activityEvents(data.activities ?? [], now));
+  // im Berechnungslauf je Datenstand und Zeitpunkt nur einmal (siehe memo.ts) – gleiche Liste, gleiche Reihenfolge
+  const counted = memo('countedSessions', data.sessions, '', () => data.sessions.filter((s) => s.status === 'done' || s.status === 'active'));
+  const ev = eventsFromSessions(counted, data.exercises);
+  return memo2('allEvents', ev, data.activities ?? NO_ACTIVITIES, String(now), () => ev.concat(activityEvents(data.activities ?? [], now)));
 }
 
 export function activityLabel(a: Activity): string {

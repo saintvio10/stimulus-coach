@@ -48,8 +48,23 @@ export const SUPABASE_SQL = `create table if not exists public.app_state (
   updated_at bigint not null
 );
 alter table public.app_state enable row level security;
+drop policy if exists "own state" on public.app_state;
 create policy "own state" on public.app_state
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);`;
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+-- „Auf allen Geräten löschen“ serverseitig absichern: Uploads mit älterer Datengeneration
+-- (veraltetes Gerät, auch ältere App-Version) werden abgewiesen. Mehrfach ausführbar.
+create or replace function public.app_state_generation_guard() returns trigger
+language plpgsql as $$
+begin
+  if coalesce((new.data->>'generation')::int, 0) < coalesce((old.data->>'generation')::int, 0) then
+    raise exception 'stale_generation' using errcode = 'P0001',
+      hint = 'Daten wurden auf einem anderen Gerät gelöscht';
+  end if;
+  return new;
+end $$;
+drop trigger if exists app_state_generation_guard on public.app_state;
+create trigger app_state_generation_guard before update on public.app_state
+  for each row execute function public.app_state_generation_guard();`;
 
 let client: SupabaseClient | null = null;
 let clientKey = '';
@@ -218,6 +233,8 @@ async function syncOnce(opts: { allowOtherAccount?: boolean }): Promise<'synced'
       const ts = Math.max(merged.updatedAt, row.updated_at + 1);
       merged.updatedAt = ts;
       const { data: upd, error: e3 } = await c.from('app_state').update({ data: { ...merged, timer: null }, updated_at: ts }).eq('user_id', user.id).eq('updated_at', row.updated_at).select('updated_at');
+      // Server lehnt ältere Datengeneration ab (globale Löschung dazwischen) → neu lesen; die Generation wird dann übernommen
+      if (e3 && /stale_generation/.test(e3.message ?? '')) continue;
       if (e3) throw classify(e3);
       if (!upd?.length) continue; // zwischenzeitlich geändert → erneut zusammenführen
       if (useStore.getState().updatedAt < ts) useStore.setState({ updatedAt: ts });

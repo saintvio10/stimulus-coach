@@ -1,3 +1,5 @@
+import { occurrences } from './occurrences';
+import { memo } from './memo';
 import { readinessScore } from './readiness';
 import type { CheckIn, Exercise, ProgressionAdvice, Session, SetLog, Settings } from '../lib/types';
 import { e1rm, fmtNum, fmtShortDay, nextWeight, prevWeight, weightSteps } from '../lib/utils';
@@ -22,11 +24,15 @@ export interface Exposure {
 
 /** Vergangene Durchgänge einer Übung, neueste zuerst */
 export function exposures(exerciseId: string, sessions: Session[]): Exposure[] {
+  // je Datenstand und Übung nur einmal (unveränderliche Daten, siehe memo.ts); Kopie der Liste, da Aufrufer sie umdrehen
+  return memo('exposures', sessions, exerciseId, () => exposuresOf(exerciseId, sessions)).slice();
+}
+function exposuresOf(exerciseId: string, sessions: Session[]): Exposure[] {
   const out: Exposure[] = [];
-  for (const s of sessions) {
+  for (const [s, se] of occurrences(sessions, exerciseId)) {
     if (s.status !== 'done') continue;
-    for (const se of s.exercises) {
-      if (se.exerciseId !== exerciseId || se.skipped || se.excluded) continue;
+    {
+      if (se.skipped || se.excluded) continue;
       // Sätze ohne Gewicht zählen nur bei Körpergewicht (Gewicht = 0); sonst kann ohne Gewicht gar nicht gespeichert werden
       const sets = se.sets.filter((x) => x.done && x.reps != null && x.reps > 0).map((x) => (x.weight == null ? { ...x, weight: 0 } : x));
       if (!sets.length) continue;

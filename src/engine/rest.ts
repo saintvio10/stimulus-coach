@@ -1,3 +1,5 @@
+import { occurrences } from './occurrences';
+import { memo2 } from './memo';
 import type { Exercise, Session, SessionExercise, SetLog } from '../lib/types';
 import { e1rm } from '../lib/utils';
 
@@ -68,12 +70,23 @@ export interface LearnedRest {
  * Verlängern ab 2, Verkürzen erst ab 3 auswertbaren Einheiten; ein einzelner Ausreißer ändert nichts.
  */
 export function learnedRest(ex: Exercise, sessions: Session[]): LearnedRest {
+  // je Datenstand und Übung nur einmal (siehe memo.ts); Kopie zurückgeben
+  return { ...memo2('learnedRest', sessions, ex, '', () => learnedRestOf(ex, sessions)) };
+}
+function learnedRestOf(ex: Exercise, sessions: Session[]): LearnedRest {
   const base = ex.restSec;
   const obs: { gap: number; drop: number; maxDrop: number; planned: number }[] = [];
-  const done = sessions.filter((s) => s.status === 'done').sort((a, b) => (b.endedAt ?? b.startedAt) - (a.endedAt ?? a.startedAt));
-  for (const s of done) {
-    for (const se of s.exercises) {
-      if (se.exerciseId !== ex.id || se.skipped || se.excluded || se.superset) continue;
+  // Vorkommen der Übung in erledigten Trainings, neueste zuerst (stabile Sortierung: wie zuvor Training für Training)
+  const done = occurrences(sessions, ex.id)
+    .filter(([s]) => s.status === 'done')
+    .sort(([a], [b]) => (b.endedAt ?? b.startedAt) - (a.endedAt ?? a.startedAt));
+  let prev: Session | null = null;
+  for (const [s, se] of done) {
+    // wie zuvor: erst nach einem vollständig ausgewerteten Training abbrechen
+    if (s !== prev && obs.length >= 4) break;
+    prev = s;
+    {
+      if (se.skipped || se.excluded || se.superset) continue;
       const sets = se.sets.filter((x) => x.done && x.reps && x.doneAt);
       const w0 = sets[0]?.weight;
       const same = sets.filter((x) => x.weight === w0);
@@ -88,7 +101,6 @@ export function learnedRest(ex: Exercise, sessions: Session[]): LearnedRest {
       const drop = r[0] - r.slice(1).reduce((a, b) => a + b, 0) / (r.length - 1);
       obs.push({ gap, drop, maxDrop: r[0] - Math.min(...r.slice(1)), planned: se.restSec });
     }
-    if (obs.length >= 4) break;
   }
   if (obs.length < 2) return { sec: base, delta: 0, reason: null };
   const avgDrop = obs.reduce((a, o) => a + o.drop, 0) / obs.length;

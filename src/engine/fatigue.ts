@@ -2,6 +2,7 @@ import { MUSCLE, MUSCLE_IDS, type RecoveryColor } from '../lib/muscles';
 import type { CheckIn, Exercise, MuscleId, Session } from '../lib/types';
 import { DAY, HOUR, clamp, dateKey } from '../lib/utils';
 import { confirmedRir } from './style';
+import { canMemo, markImmutable, memo, memo2 } from './memo';
 
 /** Ein Trainingsreiz für einen Muskel (aus einem oder mehreren Sätzen) */
 export interface StimulusEvent {
@@ -38,6 +39,11 @@ export function sessionTime(s: Session): number {
 }
 
 export function eventsFromSessions(sessions: Session[], exercises: Exercise[]): StimulusEvent[] {
+  // innerhalb eines Berechnungslaufs nur einmal je Trainingsliste (Ergebnis unveränderlich, siehe memo.ts)
+  return memo2('events', sessions, exercises, '', () => buildEvents(sessions, exercises));
+}
+
+function buildEvents(sessions: Session[], exercises: Exercise[]): StimulusEvent[] {
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   const out: StimulusEvent[] = [];
   for (const s of sessions) {
@@ -116,6 +122,70 @@ export function volumeCutoffs(at: number): { from7: number; from14: number } {
   return { from7: from7.getTime(), from14: from14.getTime() };
 }
 
+/**
+ * Ereignisse eines Muskels in der ursprünglichen Reihenfolge (gleiche Summanden in gleicher Reihenfolge wie beim Durchlauf
+ * aller Ereignisse → bitgleiche Ergebnisse). Im Berechnungslauf einmal je Ereignisliste für alle Muskeln aufgeteilt.
+ */
+export function muscleEvents(events: StimulusEvent[], m: MuscleId): StimulusEvent[] {
+  if (!canMemo(events)) return events.filter((e) => e.muscle === m);
+  const idx = memo('byMuscle', events, '', () => {
+    const map = new Map<MuscleId, StimulusEvent[]>();
+    for (const e of events) {
+      let l = map.get(e.muscle);
+      if (!l) map.set(e.muscle, (l = []));
+      l.push(e);
+    }
+    for (const l of map.values()) markImmutable(l);
+    return map;
+  });
+  return idx.get(m) ?? [];
+}
+
+/**
+ * Ereignisliste = Historie (unveränderlich, zwischengespeichert ausgewertet) + angehängte geplante Reize (Wochenplanung).
+ * Der Planer hängt pro geplantem Tag Reize an; statt jedes Mal die ganze Historie neu auszuwerten, wird der Historienteil
+ * je Muskel und Zeitpunkt einmal berechnet und die angehängten Reize in derselben Reihenfolge weiter aufaddiert – dieselben
+ * Rechenschritte in derselben Reihenfolge wie beim Durchlauf über die ganze Liste, daher bitgleiche Ergebnisse.
+ */
+const extended = new WeakMap<StimulusEvent[], { base: StimulusEvent[]; extra: StimulusEvent[] }>();
+export function extendEvents(base: StimulusEvent[], extra: StimulusEvent[]): StimulusEvent[] {
+  const inner = extended.get(base);
+  const root = inner ? inner.base : base;
+  const all = inner ? [...inner.extra, ...extra] : [...extra];
+  const arr = base.concat(extra);
+  extended.set(arr, { base: root, extra: all });
+  return arr;
+}
+const partsOf = (events: StimulusEvent[]) => extended.get(events) ?? { base: events, extra: [] as StimulusEvent[] };
+
+/** Ereignisse mit lo < t ≤ hi in der ursprünglichen Reihenfolge (Historie über einen Zeitindex, angehängte direkt) */
+export function eventsInRange(events: StimulusEvent[], lo: number, hi: number): StimulusEvent[] {
+  const { base, extra } = partsOf(events);
+  const inRange = (e: StimulusEvent) => e.t > lo && e.t <= hi;
+  let head: StimulusEvent[];
+  if (!canMemo(base)) head = base.filter(inRange);
+  else {
+    const idx = memo('byTime', base, '', () => {
+      const pos = base.map((_, i) => i).sort((a, b) => base[a].t - base[b].t || a - b);
+      return { pos, ts: pos.map((i) => base[i].t) };
+    });
+    // erste Position mit t > lo, letzte mit t ≤ hi (binäre Suche), dann zurück in die ursprüngliche Reihenfolge
+    let a = 0;
+    let b = idx.ts.length;
+    while (a < b) {
+      const c = (a + b) >> 1;
+      if (idx.ts[c] > lo) b = c;
+      else a = c + 1;
+    }
+    const sel: number[] = [];
+    for (let k = a; k < idx.ts.length && idx.ts[k] <= hi; k++) sel.push(idx.pos[k]);
+    sel.sort((x, y) => x - y);
+    head = sel.map((i) => base[i]);
+  }
+  const tail = extra.filter(inRange);
+  return tail.length ? head.concat(tail) : head;
+}
+
 function decayed(events: StimulusEvent[], m: MuscleId, at: number): number {
   const tau = MUSCLE[m].tau * HOUR;
   let f = 0;
@@ -128,40 +198,94 @@ function decayed(events: StimulusEvent[], m: MuscleId, at: number): number {
 
 export function computeMuscleState(
   m: MuscleId,
-  events: StimulusEvent[],
+  allEv: StimulusEvent[],
   at: number,
   checkIns: Record<string, CheckIn> = {},
 ): MuscleState {
-  let vol7 = 0,
-    vol14 = 0,
-    direct7 = 0,
-    indirect7 = 0,
-    direct14 = 0,
-    indirect14 = 0,
-    load7 = 0;
-  let lastDirect: number | null = null;
-  let lastAny: number | null = null;
-  // Volumen nach Kalendertagen: ein Training zählt am Trainingstag und den 6 Tagen danach (7 Tage), bzw. 14 Tage.
-  // So lässt sich genau sagen, welche Tage gezählt werden und wann Sätze wieder herausfallen (vorher: 7 × 24 h ab jetzt).
-  const { from7, from14 } = volumeCutoffs(at);
-  for (const e of events) {
+  // im Berechnungslauf: gleicher Muskel, gleiche Ereignisse, gleicher Zeitpunkt → gleiches Ergebnis (Kopie zurückgeben)
+  if (canMemo(allEv) && canMemo(checkIns)) return { ...memo2('muscleState', allEv, checkIns, `${m}|${at}`, () => stateFromParts(m, allEv, at, checkIns)) };
+  return stateFromParts(m, allEv, at, checkIns);
+}
+
+interface Acc {
+  vol7: number;
+  vol14: number;
+  direct7: number;
+  indirect7: number;
+  direct14: number;
+  indirect14: number;
+  load7: number;
+  lastDirect: number | null;
+  lastAny: number | null;
+  /** abklingende Ermüdung (Summe in Ereignisreihenfolge) */
+  f: number;
+}
+/** dieselben Schritte wie zuvor je Ereignis (Volumen-Fenster, letzte Belastung, abklingende Ermüdung) */
+function accumulate(acc: Acc, list: StimulusEvent[], m: MuscleId, at: number, from7: number, from14: number, tau: number) {
+  for (const e of list) {
     if (e.muscle !== m || e.t > at) continue;
     if (e.t >= from7) {
-      vol7 += e.sets;
-      load7 += e.load;
-      if (e.direct) direct7 += e.sets;
-      else indirect7 += e.sets;
+      acc.vol7 += e.sets;
+      acc.load7 += e.load;
+      if (e.direct) acc.direct7 += e.sets;
+      else acc.indirect7 += e.sets;
     }
     if (e.t >= from14) {
-      vol14 += e.sets;
-      if (e.direct) direct14 += e.sets;
-      else indirect14 += e.sets;
+      acc.vol14 += e.sets;
+      if (e.direct) acc.direct14 += e.sets;
+      else acc.indirect14 += e.sets;
     }
-    if (e.direct && (lastDirect == null || e.t > lastDirect)) lastDirect = e.t;
-    if (lastAny == null || e.t > lastAny) lastAny = e.t;
+    if (e.direct && (acc.lastDirect == null || e.t > acc.lastDirect)) acc.lastDirect = e.t;
+    if (acc.lastAny == null || e.t > acc.lastAny) acc.lastAny = e.t;
+    acc.f += e.fatigue * Math.exp(-(at - e.t) / tau);
   }
-  const lastSets = lastAny == null ? 0 : events.filter((e) => e.muscle === m && e.t === lastAny).reduce((a, e) => a + e.sets, 0);
-  const fatigue = decayed(events, m, at);
+}
+function stateFromParts(m: MuscleId, allEv: StimulusEvent[], at: number, checkIns: Record<string, CheckIn>): MuscleState {
+  const { base, extra } = partsOf(allEv);
+  const { from7, from14 } = volumeCutoffs(at);
+  const tau = MUSCLE[m].tau * HOUR;
+  const baseList = muscleEvents(base, m);
+  const fresh = (): Acc => ({ vol7: 0, vol14: 0, direct7: 0, indirect7: 0, direct14: 0, indirect14: 0, load7: 0, lastDirect: null, lastAny: null, f: 0 });
+  // Historienteil je Muskel und Zeitpunkt nur einmal (unveränderliche Historie bzw. innerhalb eines Berechnungslaufs)
+  const head = canMemo(base)
+    ? memo('stateHead', base, `${m}|${at}`, () => {
+        const a = fresh();
+        accumulate(a, baseList, m, at, from7, from14, tau);
+        return a;
+      })
+    : (() => {
+        const a = fresh();
+        accumulate(a, baseList, m, at, from7, from14, tau);
+        return a;
+      })();
+  const acc: Acc = { ...head };
+  if (extra.length) accumulate(acc, extra, m, at, from7, from14, tau);
+  // Sätze der letzten Belastung: Summe in Ereignisreihenfolge (Historie, dann angehängte Reize)
+  let lastSets = 0;
+  if (acc.lastAny != null) {
+    const t = acc.lastAny;
+    const groups = canMemo(base)
+      ? memo('setsAtTime', baseList, '', () => {
+          const g = new Map<number, number[]>();
+          baseList.forEach((e, i) => {
+            const l = g.get(e.t);
+            if (l) l.push(i);
+            else g.set(e.t, [i]);
+          });
+          return g;
+        })
+      : null;
+    if (groups) for (const i of groups.get(t) ?? []) lastSets += baseList[i].sets;
+    else for (const e of baseList) if (e.t === t) lastSets += e.sets;
+    for (const e of extra) if (e.muscle === m && e.t === t) lastSets += e.sets;
+  }
+  return finishState(m, acc, lastSets, at, checkIns);
+}
+
+/** Abschluss: Muskelkater, Erholung, Farbe und Zeitpunkt „wieder erholt“ – unverändert */
+function finishState(m: MuscleId, acc: Acc, lastSets: number, at: number, checkIns: Record<string, CheckIn>): MuscleState {
+  const { vol7, vol14, direct7, indirect7, direct14, indirect14, load7, lastDirect, lastAny } = acc;
+  const fatigue = acc.f;
   const soreness = sorenessFor(m, at, checkIns);
   const fatigueEff = fatigue + soreness * 1.2;
   const recovery = Math.round(100 * clamp((F_RED + 0.5 - fatigueEff) / (F_RED + 0.5 - 1.0), 0, 1));

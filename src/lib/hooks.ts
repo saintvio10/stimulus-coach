@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { memoStore } from '../engine/memo';
 import { create } from 'zustand';
 import { useStore } from './store';
 import type { AppData, MuscleId } from './types';
@@ -48,7 +49,7 @@ export function usePlan() {
   const b = bucket(now);
   const deps = [s.sessions, s.availability, s.planOptions, s.exercises, s.settings, s.profile, s.checkIns, s.activities, s.awayDays, b];
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => planCache(deps, () => buildPlan(s as unknown as AppData, Date.now())), deps);
+  return useMemo(() => planCache(deps, () => memoStore(() => buildPlan(s as unknown as AppData, Date.now()))), deps);
 }
 
 export function useMuscleStates() {
@@ -59,8 +60,10 @@ export function useMuscleStates() {
   return useMemo(
     () =>
       statesCache(deps, () => {
-        const events = allEvents(s as unknown as AppData);
-        return { events, states: computeAllStates(events, Date.now(), s.checkIns) };
+        return memoStore(() => {
+          const events = allEvents(s as unknown as AppData);
+          return { events, states: computeAllStates(events, Date.now(), s.checkIns) };
+        });
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     deps,

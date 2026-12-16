@@ -1,3 +1,4 @@
+import { memo, memo2, memoScope } from './memo';
 import { JOINT_LABEL, painConflict } from './joints';
 import { REGION_LABEL } from '../data/exercises';
 import { MUSCLE, MUSCLE_IDS, priorityWeight, weeklyTarget, GROUP_LABEL, frequencyFactor, isTopPriority, prioText, allEqualPriority, topGroupsLabel, sessionCapOf } from '../lib/muscles';
@@ -5,7 +6,7 @@ import type { TripGear } from '../lib/types';
 import type { AppData, Exercise, HomeFocusValue, MuscleId, ProgressionAdvice, Session } from '../lib/types';
 import { focusLabel, focusMuscles } from './homeFocus';
 import { DAY, HOUR, addDays, clamp, dateKey, diffDays, endOfWeek, fmtDate, fmtNum, parseKey, relDayLabel, startOfWeek, weekdayOf, minutesFor, fmtMin, homeFeasible } from '../lib/utils';
-import { computeAllStates, eventsFromSessions, F_GREEN, type MuscleState, type StimulusEvent, recoveryInfo } from './fatigue';
+import { computeAllStates, eventsFromSessions, eventsInRange, extendEvents, F_GREEN, type MuscleState, type StimulusEvent, recoveryInfo } from './fatigue';
 import { ACTIVITY_TYPES, activityLoad, activityMuscles, allEvents } from './activities';
 import { activityCounts, tripHomeMode, tripOn, tripRange } from './trips';
 import { adviseExercise, exposures, bestE1rm, maxedOut } from './progression';
@@ -269,7 +270,7 @@ export function buildSession(o: BuildOpts): PlannedSession {
   const nextT = o.nextDates[0] ? parseKey(o.nextDates[0]).getTime() + 17 * HOUR : at + 7 * DAY;
   const windowStart = Math.max(at - 7 * DAY, nextT - 7 * DAY);
   const carry: Partial<Record<MuscleId, number>> = {};
-  for (const e of o.events) if (e.t > windowStart && e.t <= at) carry[e.muscle] = (carry[e.muscle] ?? 0) + e.sets;
+  for (const e of eventsInRange(o.events, windowStart, at)) carry[e.muscle] = (carry[e.muscle] ?? 0) + e.sets;
   const scores = scoreMuscles(states, tpl.mask, data, at, o.sessionsPerWeek, carry);
   // Sporttermin in den nächsten 2 Tagen (z. B. Skifahren): stark beanspruchte Muskeln vorher schonen, damit sie frisch sind –
   // am Vortag kaum, zwei Tage vorher nur moderat (Muskelkater nach hartem Training klingt meist erst nach ~48 h ab)
@@ -369,17 +370,25 @@ export function buildSession(o: BuildOpts): PlannedSession {
 
   // Bereichs-Rotation: jeder Bereich eines Muskels (z. B. Bizeps: Brachialis via Hammer Curls) soll regelmäßig drankommen.
   // Moderate Variation über die Woche → mehr regionales Wachstum; dieselben Übungen kehren wöchentlich wieder (Progression bleibt messbar).
-  const regionLast = new Map<string, number>();
-  const noteRegion = (id: string, tt: number) => {
-    const e = data.exercises.find((x) => x.id === id);
+  // zuletzt trainierte Bereiche aus der Historie: je Datenstand einmal (Höchstwerte – Reihenfolge ohne Einfluss)
+  const exOf = memo('exerciseById', data.exercises, '', () => new Map(data.exercises.map((x) => [x.id, x])));
+  const noteRegionIn = (map: Map<string, number>, id: string, tt: number) => {
+    const e = exOf.get(id);
     if (!e?.region) return;
     const k = `${e.primary}:${e.region}`;
-    if ((regionLast.get(k) ?? 0) < tt) regionLast.set(k, tt);
+    if ((map.get(k) ?? 0) < tt) map.set(k, tt);
   };
-  for (const s of data.sessions) {
-    if (s.status === 'done' || s.status === 'active')
-      for (const se of s.exercises) if (se.sets.some((x) => x.done)) noteRegion(se.exerciseId, s.startedAt);
-  }
+  const regionLast = new Map(
+    memo2('regionLast', data.sessions, data.exercises, '', () => {
+      const map = new Map<string, number>();
+      for (const s of data.sessions) {
+        if (s.status === 'done' || s.status === 'active')
+          for (const se of s.exercises) if (se.sets.some((x) => x.done)) noteRegionIn(map, se.exerciseId, s.startedAt);
+      }
+      return map;
+    }),
+  );
+  const noteRegion = (id: string, tt: number) => noteRegionIn(regionLast, id, tt);
   for (const p of o.prevPlanned ?? []) if (p.t < at) noteRegion(p.id, p.t);
   const regionsOf = new Map<MuscleId, Set<string>>();
   for (const e of candidates) if (e.region) regionsOf.set(e.primary, (regionsOf.get(e.primary) ?? new Set()).add(e.region));
@@ -993,7 +1002,7 @@ export interface PlanOpts {
   home?: HomeMode;
 }
 
-export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}): Plan {
+function buildPlanImpl(data: AppData, now = Date.now(), opts: PlanOpts = {}): Plan {
   const today = dateKey(now);
   const doneSessions = data.sessions.filter((s) => s.status === 'done');
   // Laufendes Training zählt als heutige Einheit: die Folgetage rechnen mit seinen erledigten + noch offenen Sätzen
@@ -1238,7 +1247,10 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
   );
 
   const runPass = (noExtraByDate?: Map<string, Set<MuscleId>>): PlannedSession[] => {
-    let events = allEvents(data, now);
+    // Historie (unveränderlich) + angehängte geplante Reize – siehe extendEvents: gleiche Reihenfolge wie zuvor, aber
+    // die Historie wird nicht für jeden angehängten Reiz neu kopiert und ausgewertet
+    const baseEvents = allEvents(data, now);
+    const extra: StimulusEvent[] = [];
     if (activeToday) {
       const exById0 = new Map(data.exercises.map((e) => [e.id, e]));
       for (const se of activeToday.exercises) {
@@ -1246,9 +1258,10 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
         const ex = exById0.get(se.exerciseId);
         if (!open || !ex) continue;
         for (const [m, c] of Object.entries(ex.muscles) as [MuscleId, number][])
-          events = events.concat({ t: now + HOUR, muscle: m, sets: c * open, fatigue: c * open, direct: c >= 0.75, load: 0, virtual: true });
+          extra.push({ t: now + HOUR, muscle: m, sets: c * open, fatigue: c * open, direct: c >= 0.75, load: 0, virtual: true });
       }
     }
+    let events = extendEvents(baseEvents, extra);
     const exById = new Map(data.exercises.map((e) => [e.id, e]));
     const sessions: PlannedSession[] = [];
     const awaySet = new Set(data.awayDays ?? []);
@@ -1350,17 +1363,33 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
         const ex = exById.get(p.exerciseId);
         if (!ex) continue;
         for (const [m, c] of Object.entries(ex.muscles) as [MuscleId, number][]) {
-          events = events.concat({ t: vt, muscle: m, sets: c * p.sets, fatigue: c * p.sets, direct: c >= 0.75, load: 0, virtual: true });
+          extra.push({ t: vt, muscle: m, sets: c * p.sets, fatigue: c * p.sets, direct: c >= 0.75, load: 0, virtual: true });
         }
       }
+      events = extendEvents(baseEvents, extra);
     }
     return sessions;
   };
   // 2. Durchgang: Zusatzsätze (4./5.) nur, wenn der Muskel im rollierenden 7-Tage-Fenster – mit ALLEN dort geplanten
   // Einheiten – sein Ziel mit 3 Sätzen je Übung noch nicht erreicht (Top-2-Prioritäten: ~110 %). Sonst wird neu geplant und
   // die freie Zeit geht an Muskeln mit offenem Bedarf oder die Einheit wird kürzer.
+  // echte Reize je Muskel, nur im Zeitfenster der geplanten Tage (±7 Tage) – Reihenfolge wie in der Gesamtliste, daher
+  // dieselben Summen; ältere Reize können in keinem der 7-Tage-Fenster liegen und werden daher nicht mehr durchsucht
+  const realByMuscle = (plan: PlannedSession[]) => {
+    // genau die Grenzen der Fenster unten: frühester Beginn (Tag − 6) bis spätestes Ende (Tag + 7 × 24 h)
+    const lo = Math.min(...plan.map((ps) => parseKey(addDays(ps.date, -6)).getTime()));
+    const hi = Math.max(...plan.map((ps) => parseKey(ps.date).getTime() + 7 * DAY));
+    const map = new Map<MuscleId, StimulusEvent[]>();
+    for (const e of allEvents(data, now)) {
+      if (e.virtual || e.t < lo || e.t >= hi) continue;
+      let l = map.get(e.muscle);
+      if (!l) map.set(e.muscle, (l = []));
+      l.push(e);
+    }
+    return map;
+  };
   const extraCaps = (plan: PlannedSession[], actual = false, prev?: Map<string, Set<MuscleId>>) => {
-    const real = allEvents(data, now).filter((e) => !e.virtual);
+    const real = realByMuscle(plan);
     const exM = new Map(data.exercises.map((e) => [e.id, e]));
     const top2 = (m: MuscleId) => isTopPriority(MUSCLE[m].group, data.profile);
     const baseOf = plan.map((ps) => {
@@ -1381,7 +1410,7 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
         for (let k = 0; k < 7; k++) {
           const from = parseKey(addDays(ps.date, -k)).getTime();
           const to = from + 7 * DAY;
-          let v = real.filter((e) => e.muscle === m && e.t >= from && e.t < to).reduce((a, e) => a + e.sets, 0);
+          let v = (real.get(m) ?? []).filter((e) => e.t >= from && e.t < to).reduce((a, e) => a + e.sets, 0);
           plan.forEach((p2, j) => {
             if (p2.at >= from && p2.at < to) v += baseOf[j][m] ?? 0;
           });
@@ -1419,7 +1448,7 @@ export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}):
 }
 
 /** Plan für ein spontanes Training heute (auch wenn nicht eingeplant) */
-export function planToday(data: AppData, minutes?: number, now = Date.now()): PlannedSession | null {
+function planTodayImpl(data: AppData, minutes?: number, now = Date.now()): PlannedSession | null {
   const plan = buildPlan(data, now);
   const today = dateKey(now);
   const m = minutes ?? minutesFor(data, today);
@@ -1436,7 +1465,7 @@ export function planHome(data: AppData, minutes: number, mode: HomeMode, now = D
 }
 
 /** Wie planHome, plus die nächste Einheit danach (rechnet schon mit diesem Training) */
-export function planHomeWithNext(data: AppData, minutes: number, mode: HomeMode, now = Date.now(), focus?: HomeFocusValue): { session: PlannedSession | null; next: PlannedSession | null } {
+function planHomeWithNextImpl(data: AppData, minutes: number, mode: HomeMode, now = Date.now(), focus?: HomeFocusValue): { session: PlannedSession | null; next: PlannedSession | null } {
   const today = dateKey(now);
   const withToday: AppData = {
     ...data,
@@ -1493,7 +1522,7 @@ export function planTemplate(data: AppData, templateId: TemplateId, minutes: num
  * Optimale Satzzahl für eine manuell hinzugefügte Übung: deckt den restlichen Wochenbedarf des Zielmuskels,
  * ohne die sinnvolle Obergrenze pro Einheit zu überschreiten (2–4 Sätze).
  */
-export function optimalSetsFor(data: AppData, ex: Exercise, sessionId?: string): { sets: number; reason: string } {
+function optimalSetsForImpl(data: AppData, ex: Exercise, sessionId?: string): { sets: number; reason: string } {
   const now = Date.now();
   const events = allEvents(data);
   const st = computeAllStates(events, now, data.checkIns)[ex.primary];
@@ -1534,7 +1563,7 @@ export function personalTarget(data: AppData, m: MuscleId, sessionsPerWeek: numb
  * die passenden Muskeln ihr sinnvolles Pensum für diesen Tag haben (Obergrenzen pro Muskel und Einheit).
  * „full“ = alles Geplante (auf 15 min aufgerundet), „core“ = kürzeste Dauer mit ≥ 85 % der Sätze (das Wichtigste).
  */
-export function recommendMinutes(data: AppData, date: string, now = Date.now()): { full: number; core: number; fullSets: number; coreSets: number } | null {
+function recommendMinutesImpl(data: AppData, date: string, now = Date.now()): { full: number; core: number; fullSets: number; coreSets: number } | null {
   const today = dateKey(now);
   const at = (m: number) => {
     const po = data.planOptions;
@@ -1564,4 +1593,21 @@ export function recommendMinutes(data: AppData, date: string, now = Date.now()):
     }
   }
   return { full, core, fullSets: max.sets, coreSets };
+}
+
+// ── Einstiege: jeweils ein Berechnungslauf mit Zwischenspeicher (siehe memo.ts) – gleiche Ergebnisse, weniger Rechenaufwand ──
+export function buildPlan(data: AppData, now = Date.now(), opts: PlanOpts = {}): Plan {
+  return memoScope(() => buildPlanImpl(data, now, opts));
+}
+export function planToday(data: AppData, minutes?: number, now = Date.now()): PlannedSession | null {
+  return memoScope(() => planTodayImpl(data, minutes, now));
+}
+export function planHomeWithNext(data: AppData, minutes: number, mode: HomeMode, now = Date.now(), focus?: HomeFocusValue): { session: PlannedSession | null; next: PlannedSession | null } {
+  return memoScope(() => planHomeWithNextImpl(data, minutes, mode, now, focus));
+}
+export function optimalSetsFor(data: AppData, ex: Exercise, sessionId?: string): { sets: number; reason: string } {
+  return memoScope(() => optimalSetsForImpl(data, ex, sessionId));
+}
+export function recommendMinutes(data: AppData, date: string, now = Date.now()): { full: number; core: number; fullSets: number; coreSets: number } | null {
+  return memoScope(() => recommendMinutesImpl(data, date, now));
 }

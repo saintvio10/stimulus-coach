@@ -1,4 +1,5 @@
 import { confirmedRir } from '../engine/style';
+import { memoStore, without } from '../engine/memo';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Minus, Plus, X } from 'lucide-react';
 import { useStore } from '../lib/store';
@@ -186,7 +187,7 @@ export function RestTimer() {
   // Ziel-Wdh. für den nächsten Satz – dieselbe Regel wie im Training (heutige Leistung, letztes Mal, Reserve)
   const nextGoal = (() => {
     if (!nextSe || !nextEx || !nextSet || !activeSession) return null;
-    const hist = exposures(nextEx.id, allSessions.filter((x) => x.id !== activeSession.id));
+    const hist = memoStore(() => exposures(nextEx.id, without(allSessions, activeSession.id)));
     const le = hist[0]?.sets[nextIdx];
     const last = le ? { w: le.weight ?? 0, r: le.repsL != null && le.repsR != null ? Math.min(le.repsL, le.repsR) : le.reps ?? 0, rir: confirmedRir(le, hist[0].targetRir) } : null;
     const capacity = robustCapacity(hist.map((h) => ({ date: h.date, sets: h.sets, targetRir: h.targetRir })), { repMin: nextSe.repMin, repMax: nextSe.repMax }).C || undefined;

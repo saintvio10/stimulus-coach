@@ -11,7 +11,8 @@ const USER = { id: process.env.FAKE_USER || 'user-1' };
 const net = (fn) => new Promise((res) => setTimeout(() => res(offline() ? { data: null, error: { message: 'Failed to fetch' } } : fn()), 5));
 function query(op, payload) {
   const filters = [];
-  const match = (row, id) => filters.every(([k, v]) => (k === 'user_id' ? id === v : row[k] === v));
+  // wie Row Level Security: nur die eigene Zeile ist sichtbar bzw. änderbar
+  const match = (row, id) => id === USER.id && filters.every(([k, v]) => (k === 'user_id' ? id === v : row[k] === v));
   const q = {
     eq(k, v) {
       filters.push([k, v]);
@@ -32,6 +33,9 @@ function query(op, payload) {
         const out = [];
         for (const [id, row] of Object.entries(d.rows))
           if (match(row, id)) {
+            // wie der Trigger aus SUPABASE_SQL (FAKE_GUARD=0: Server ohne Trigger, z. B. SQL noch nicht aktualisiert)
+            const gen = (x) => Number(x?.generation ?? 0) || 0;
+            if (process.env.FAKE_GUARD !== '0' && gen(payload.data) < gen(row.data)) return { data: null, error: { message: 'stale_generation', code: 'P0001' } };
             Object.assign(row, JSON.parse(JSON.stringify(payload)));
             out.push({ updated_at: row.updated_at });
           }
@@ -40,6 +44,13 @@ function query(op, payload) {
         return { data: out, error: null };
       }),
   };
+  // Lesen ohne maybeSingle (alle sichtbaren Zeilen) – nur bei select, nie bei update
+  if (op === 'select')
+    q.then = (res, rej) =>
+      net(() => {
+        const d = load();
+        return { data: Object.entries(d.rows).filter(([id, row]) => match(row, id)).map(([id, row]) => ({ ...JSON.parse(JSON.stringify(row)), user_id: id })), error: null };
+      }).then(res, rej);
   return q;
 }
 export function createClient() {
@@ -54,7 +65,8 @@ export function createClient() {
         return { data: { user: USER }, error: null };
       },
       signInWithPassword: async () => (globalThis.localStorage?.removeItem('fake-signed-out'), { data: { user: USER }, error: null }),
-      signUp: async () => ({ data: { user: USER }, error: null }),
+      // wie ein Testprojekt mit ausgeschalteter E-Mail-Bestätigung: Anmeldung sofort aktiv
+      signUp: async () => (globalThis.localStorage?.removeItem('fake-signed-out'), { data: { user: USER, session: { access_token: 'fake' } }, error: null }),
       signOut: async () => (globalThis.localStorage?.setItem('fake-signed-out', '1'), {}),
     },
     from: () => ({

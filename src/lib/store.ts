@@ -1,9 +1,10 @@
 import { applyCalorieChange, autoCalorieChange } from '../engine/stats';
 import { create } from 'zustand';
-import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
-import { current, isDraft, produce } from 'immer';
-import { createStore, get as idbGet, set as idbSet, del as idbDel, keys as idbKeys, type UseStore } from 'idb-keyval';
-import { setMergeDefaults, syncMerge } from './merge';
+import { persist, type PersistStorage, type StateStorage } from 'zustand/middleware';
+import { current, freeze, isDraft, produce } from 'immer';
+import { createStore, get as idbGet, set as idbSet, del as idbDel, keys as idbKeys, promisifyRequest, type UseStore } from 'idb-keyval';
+import { EX_GROUPS, PLAN_KEYS, SESSION_GROUPS, exStructure, mergeTombstones, setMergeDefaults, syncMerge } from './merge';
+import { jsonText } from './jsonText';
 import { stampFields } from './fields';
 import { entryFrom, recipeItem, upsertFood } from './foods';
 import type { Activity, AppData, Availability, BodyEntry, CheckIn, Exercise, FoodEntry, Session, SessionExercise, SetLog, Trip, FoodItem } from './types';
@@ -147,11 +148,50 @@ export function setWriteGate(fn: () => boolean) {
 export function noteRevision(r: number | null) {
   if (r != null && r > rev) rev = r;
 }
+/** zuletzt geschriebene Revision (klein, synchron lesbar) – ein veralteter Tab erkennt daran, dass er nicht mehr schreiben darf */
+const REV_KEY = 'stimulus-rev';
+const IDB_REV = 'stimulus-data-rev';
+const storedRev = () => {
+  try {
+    return Number(localStorage.getItem(REV_KEY) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+};
+/** veraltete Instanz erkannt (ein anderer Tab hat inzwischen neuer geschrieben) – Rückmeldung an die Tab-Sperre */
+let onStale: () => void = () => {};
+export function setStaleHandler(fn: () => void) {
+  onStale = fn;
+}
+/**
+ * Hauptstand in IndexedDB nur schreiben, wenn dort keine gleich neue oder neuere Revision steht – Prüfung und Schreiben in
+ * EINER Transaktion. So kann ein Schreibvorgang eines alten (z. B. eingefrorenen) Tabs, der erst nach der Übernahme
+ * ankommt, den neueren Stand nicht überschreiben.
+ */
+function idbPutIfNewer(name: string, value: string, r: number): Promise<boolean> {
+  kv ??= createStore('keyval-store', 'keyval');
+  return kv('readwrite', (os) =>
+    new Promise<boolean>((res, rej) => {
+      const q = os.get(IDB_REV);
+      q.onsuccess = () => {
+        if ((Number(q.result ?? -1) || 0) >= r) return res(false);
+        os.put(value, name);
+        os.put(r, IDB_REV);
+        res(true);
+      };
+      q.onerror = () => rej(q.error);
+    }).then((ok) => (ok ? promisifyRequest(os.transaction).then(() => ok) : ok)),
+  );
+}
 export const MAIN_KEY = 'stimulus-data';
 const STASH_KEY = 'stimulus-before-wipe';
 
 /** alle lokalen Kopien und Sicherungsstände entfernen (Hauptstand wird danach neu geschrieben) */
 export async function clearLocalCopies() {
+  // noch ausstehenden Hauptstand verwerfen und laufenden Schreibvorgang abwarten – sonst könnte er danach einen
+  // Sicherungspunkt mit den gelöschten Daten anlegen
+  idbQueue = null;
+  await flushIdb();
   try {
     const keys = (await withIdb((s) => idbKeys(s))).map(String);
     for (const k of keys) if (k.startsWith(SNAP_PREFIX) || k === STASH_KEY || k === 'stimulus-real-backup') await withIdb((s) => idbDel(k, s));
@@ -231,8 +271,11 @@ export const idbStorage: StateStorage = {
     if (name === MAIN && loadingMain) return;
     // diese Instanz ist nicht die schreibende (App in einem anderen Tab/Fenster geöffnet) – nie überschreiben (P1-1)
     if (name === MAIN && !canWrite()) return;
-    if (name === MAIN) value = withRev(value, ++rev);
-    return writeItem(name, value);
+    if (name !== MAIN) return writeItem(name, value);
+    // fortlaufende Revision dieser Instanz; hat ein anderer Tab inzwischen eine gleich hohe oder höhere geschrieben,
+    // ist diese Instanz veraltet (writeItem prüft und schreibt dann nicht)
+    rev += 1;
+    return writeItem(name, withRev(value, rev), rev);
   },
   removeItem: async (name) => {
     try {
@@ -246,6 +289,145 @@ export const idbStorage: StateStorage = {
       /* ignore */
     }
   },
+};
+
+/** gespeicherter Hauptstand (neueste Revision aus IndexedDB/Ersatzkopie); setzt die Revision dieser Instanz darüber */
+export async function readStoredMain(): Promise<string | null> {
+  return readItem(MAIN);
+}
+
+/**
+ * Gespeicherter Text des Gesamtstands, zusammengesetzt aus zwischengespeicherten Teilstücken: Ein Training, ein Tag, ein
+ * Eintrag wird nur neu in Text umgewandelt, wenn er sich geändert hat (der Store ist unveränderlich – geänderte Daten sind
+ * neue Objekte). Ergebnis identisch zu JSON.stringify (im Entwicklungsmodus und im Prüfstand bei jedem Speichern geprüft).
+ */
+/**
+ * Geladener bzw. übernommener Stand wird – wie jeder von immer erzeugte Stand nach einer Änderung – tief eingefroren
+ * (unveränderlich). Erst dann dürfen Auswertungen zu diesen Objekten dauerhaft zwischengespeichert werden (engine/memo.ts);
+ * bis dahin wird wie bisher gerechnet. Im Leerlauf in kleinen Portionen, damit Start und Eingaben nicht blockiert werden.
+ */
+let freezeRun = 0;
+function freezeLater() {
+  const st = useStore.getState() as unknown as Record<string, unknown>;
+  if (typeof window === 'undefined') {
+    for (const v of Object.values(st)) if (v && typeof v === 'object') freeze(v, true);
+    return;
+  }
+  const run = ++freezeRun;
+  const items: object[] = [];
+  const containers: object[] = [];
+  for (const v of Object.values(st)) {
+    if (!v || typeof v !== 'object') continue;
+    containers.push(v);
+    if (Array.isArray(v)) for (const x of v) x && typeof x === 'object' && items.push(x);
+    else for (const x of Object.values(v)) x && typeof x === 'object' && items.push(x);
+  }
+  let i = 0;
+  const idle = (window as unknown as { requestIdleCallback?: (f: (d: { timeRemaining: () => number }) => void) => void }).requestIdleCallback;
+  const step = (deadline?: { timeRemaining: () => number }) => {
+    if (run !== freezeRun) return; // neuer Stand übernommen – dessen Durchlauf übernimmt
+    const until = performance.now() + Math.max(4, Math.min(12, deadline?.timeRemaining() ?? 8));
+    while (i < items.length && performance.now() < until) freeze(items[i++], true);
+    if (i < items.length) return void (idle ? idle(step) : setTimeout(step, 16));
+    for (const c of containers) freeze(c, false);
+  };
+  setTimeout(() => (idle ? idle(step) : step()), 1000);
+}
+
+/**
+ * Nach dem Start im Leerlauf in kleinen Portionen vorbereiten (je Training/Tag/Eintrag den Text), damit schon die erste
+ * Eingabe nicht den ganzen Stand umwandeln muss. Rein vorbereitend: ändert nichts und blockiert keine Eingabe.
+ */
+function warmPersistCache() {
+  if (typeof window === 'undefined') return;
+  const st = useStore.getState() as unknown as Record<string, unknown>;
+  const items: object[] = [];
+  for (const v of Object.values(st)) {
+    if (Array.isArray(v)) for (const x of v) x && typeof x === 'object' && items.push(x);
+    else if (v && typeof v === 'object') for (const x of Object.values(v)) x && typeof x === 'object' && items.push(x);
+  }
+  let i = 0;
+  const idle = (window as unknown as { requestIdleCallback?: (f: (d: { timeRemaining: () => number }) => void) => void }).requestIdleCallback;
+  const step = (deadline?: { timeRemaining: () => number }) => {
+    const until = performance.now() + Math.max(4, Math.min(12, deadline?.timeRemaining() ?? 8));
+    while (i < items.length && performance.now() < until) {
+      const x = items[i++];
+      depth3Text(x);
+    }
+    if (i < items.length) (idle ? idle(step) : setTimeout(step, 16));
+  };
+  setTimeout(() => (idle ? idle(step) : step()), 2000);
+}
+/** Text eines Teilstücks: zwischengespeichert, solange sich das Objekt nicht ändert (der Store ist unveränderlich; noch
+ * nicht eingefrorene Objekte werden hier zusätzlich gemerkt – sie werden von der App nie an Ort und Stelle verändert) */
+const localText = new WeakMap<object, string>();
+function depth3Text(v: object): string {
+  let c = localText.get(v);
+  if (c === undefined) {
+    c = jsonText(v);
+    localText.set(v, c);
+  }
+  return c;
+}
+/** Teilstücke in eine Liste schreiben und einmal zusammenfügen (statt auf jeder Ebene neu zu kopieren) */
+function enc(v: unknown, depth: number, out: string[]): boolean {
+  if (v === null || typeof v !== 'object') {
+    const p = JSON.stringify(v);
+    if (p === undefined) return false;
+    out.push(p);
+    return true;
+  }
+  if (depth >= 3) {
+    out.push(depth3Text(v));
+    return true;
+  }
+  if (Array.isArray(v)) {
+    out.push('[');
+    v.forEach((x, i) => {
+      if (i) out.push(',');
+      if (!enc(x, depth + 1, out)) out.push('null');
+    });
+    out.push(']');
+    return true;
+  }
+  out.push('{');
+  let first = true;
+  for (const k of Object.keys(v)) {
+    const val = (v as Record<string, unknown>)[k];
+    if (val === undefined || typeof val === 'function' || typeof val === 'symbol') continue;
+    out.push(first ? JSON.stringify(k) + ':' : ',' + JSON.stringify(k) + ':');
+    first = false;
+    enc(val, depth + 1, out);
+  }
+  out.push('}');
+  return true;
+}
+export function persistJSON(value: unknown): string {
+  const out: string[] = [];
+  return enc(value, 0, out) ? out.join('') : 'null';
+}
+const verifyJSON = () =>
+  !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV || !!(globalThis as unknown as { __verifyPersist?: boolean }).__verifyPersist;
+/** zuletzt geschriebener bzw. geladener Stand (Bereiche als Objekte – der Store ist unveränderlich, gleich = identisch) */
+let lastPersisted: Record<string, unknown> | null = null;
+/** beim Laden fehlte die Ersatzkopie oder wich ab → erster Schreibvorgang soll sie in jedem Fall erneuern */
+let mirrorStale = false;
+const persistedFields = (s: object) => Object.fromEntries(Object.entries(s).filter(([k, v]) => k !== 'hydrated' && typeof v !== 'function'));
+const persistStorage: PersistStorage<Store> = {
+  getItem: async (name) => {
+    const str = await idbStorage.getItem(name);
+    return str == null ? null : JSON.parse(str);
+  },
+  setItem: (name, value) => {
+    // Daten unverändert (z. B. nur die Markierung „geladen“ gesetzt): nicht erneut den ganzen Stand schreiben
+    const st = value.state as unknown as Record<string, unknown>;
+    if (lastPersisted && Object.keys(st).length === Object.keys(lastPersisted).length && Object.keys(st).every((k) => st[k] === lastPersisted![k])) return;
+    lastPersisted = { ...st };
+    const json = persistJSON(value);
+    if (verifyJSON() && json !== JSON.stringify(value)) throw new Error('Speichertext weicht von JSON.stringify ab (Zwischenspeicher veraltet)');
+    return idbStorage.setItem(name, json);
+  },
+  removeItem: (name) => idbStorage.removeItem(name),
 };
 
 async function readItem(name: string): Promise<string | null> {
@@ -269,10 +451,11 @@ async function readItem(name: string): Promise<string | null> {
     reportLoadFailed();
     return null;
   }
+  mirrorStale = !fromLs || (fromIdb != null && fromIdb !== fromLs);
   const ri = revOf(fromIdb);
   const rl = revOf(fromLs);
   // weiterzählen ab der höchsten vorhandenen Revision (auch wenn die Kopie gleich verworfen wird)
-  rev = Math.max(rev, ri ?? 0, rl ?? 0);
+  rev = Math.max(rev, ri ?? 0, rl ?? 0, storedRev());
   if (fromIdb && fromLs && fromIdb !== fromLs) {
     if (ri != null && rl != null && ri !== rl) {
       // höhere Revision = späterer Gesamtstand derselben Geräte-Historie → gilt vollständig (inkl. Löschungen)
@@ -296,29 +479,16 @@ async function readItem(name: string): Promise<string | null> {
   return fromIdb ?? fromLs;
 }
 
-async function writeItem(name: string, value: string): Promise<void> {
-  // Hauptdaten zuerst synchron in LocalStorage (sofort sicher, auch wenn iOS den Tab gleich danach beendet) …
-  let lsOk = false;
-  let lsErr = '';
-  if (name === MAIN) {
-    try {
-      localStorage.setItem(name, value);
-      lsOk = true;
-    } catch (e) {
-      lsErr = (e as Error)?.message ?? String(e);
-    }
-  }
-  // … dann IndexedDB (bei Verbindungsverlust einmal neu verbinden)
-  let idbOk = false;
-  let idbErr = '';
-  try {
-    await withIdb((s) => idbSet(name, value, s));
-    idbOk = true;
-  } catch (e) {
-    idbErr = (e as Error)?.message ?? String(e);
-  }
+async function writeItem(name: string, value: string, r = 0): Promise<void> {
   if (name !== MAIN) {
-    if (idbOk) return;
+    // Nebenstände (Sicherungspunkte, zurückgelegter Stand): IndexedDB, sonst LocalStorage
+    let idbErr = '';
+    try {
+      await withIdb((s) => idbSet(name, value, s));
+      return;
+    } catch (e) {
+      idbErr = (e as Error)?.message ?? String(e);
+    }
     try {
       localStorage.setItem(name, value);
       return;
@@ -326,6 +496,83 @@ async function writeItem(name: string, value: string): Promise<void> {
       throw new Error(`IndexedDB: ${idbErr || '–'} · LocalStorage: ${(e as Error)?.message ?? String(e)}`);
     }
   }
+  // hat inzwischen ein anderer Tab neuer geschrieben? Dann ist diese Instanz veraltet → nichts überschreiben
+  if (storedRev() >= r) {
+    onStale();
+    return;
+  }
+  // Hauptdaten zuerst synchron in LocalStorage (sofort sicher, auch wenn iOS den Tab gleich danach beendet) …
+  let lsOk = false;
+  let lsErr = '';
+  try {
+    localStorage.setItem(REV_KEY, String(r));
+  } catch {
+    /* Vermerk passt fast immer; sonst gilt die Prüfung in IndexedDB */
+  }
+  // Ersatzkopie zuletzt wegen Speichergrenze gescheitert und der Stand ist nicht kleiner geworden: erneuter Versuch kostet
+  // nur Zeit (ganzer Stand wird kopiert) und scheitert wieder – Hinweis „eingeschränkt“ bleibt bestehen
+  if (lsTooBig && value.length >= lsTooBig) lsErr = lsQuotaMsg;
+  else
+    try {
+      localStorage.setItem(MAIN, value);
+      lsOk = true;
+      lsTooBig = 0;
+    } catch (e) {
+      lsErr = (e as Error)?.message ?? String(e);
+      if (/quota/i.test(lsErr) || (e as Error)?.name === 'QuotaExceededError') {
+        lsTooBig = value.length;
+        lsQuotaMsg = lsErr || 'QuotaExceededError';
+      }
+    }
+  // … dann IndexedDB: direkt nach der Darstellung (Eingaben reagieren sofort), schnelle Folgen zusammengefasst – nur der
+  // neueste Stand wird geschrieben. Ohne Ersatzkopie (LocalStorage voll) sofort, da IndexedDB dann die einzige Kopie ist.
+  idbQueue = { value, r, lsOk, lsErr };
+  if (!lsOk) await flushIdb();
+  else scheduleIdb();
+}
+
+let idbQueue: { value: string; r: number; lsOk: boolean; lsErr: string } | null = null;
+let lsTooBig = 0;
+let lsQuotaMsg = '';
+let idbTimer: ReturnType<typeof setTimeout> | null = null;
+let idbRunning: Promise<void> | null = null;
+function scheduleIdb() {
+  if (idbTimer) return;
+  idbTimer = setTimeout(() => {
+    idbTimer = null;
+    void flushIdb();
+  }, 0);
+}
+/** ausstehenden Hauptstand jetzt in IndexedDB schreiben (auch beim Verlassen der App) */
+export async function flushIdb(): Promise<void> {
+  if (idbTimer) {
+    clearTimeout(idbTimer);
+    idbTimer = null;
+  }
+  while (idbQueue || idbRunning) {
+    if (idbRunning) {
+      await idbRunning;
+      continue;
+    }
+    const job = idbQueue!;
+    idbQueue = null;
+    idbRunning = writeIdbJob(job).finally(() => (idbRunning = null));
+  }
+}
+async function writeIdbJob(job: { value: string; r: number; lsOk: boolean; lsErr: string }) {
+  // nur, wenn dort nichts Neueres steht (Prüfung und Schreiben in einer Transaktion); bei Verbindungsverlust neu verbinden
+  let idbOk = false;
+  let idbErr = '';
+  try {
+    if (!(await withIdb(() => idbPutIfNewer(MAIN, job.value, job.r)))) {
+      onStale();
+      return;
+    }
+    idbOk = true;
+  } catch (e) {
+    idbErr = (e as Error)?.message ?? String(e);
+  }
+  const { lsOk, lsErr } = job;
   const ok = idbOk || lsOk;
   // beide Speicher fehlgeschlagen: nicht still schlucken – sichtbarer Hinweis + Export möglich.
   // Nur eine Kopie geschrieben: gespeichert, aber eingeschränkt – ebenfalls sichtbar (vorher unbemerkt, Befund S1/S2)
@@ -340,8 +587,14 @@ async function writeItem(name: string, value: string): Promise<void> {
   const day = dateKey();
   if (idbOk && lastSnapDay !== day) {
     lastSnapDay = day;
-    void saveSnapshot(day, value);
+    void saveSnapshot(day, job.value);
   }
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void flushIdb();
+  });
+  window.addEventListener('pagehide', () => void flushIdb());
 }
 
 async function saveSnapshot(day: string, value: string) {
@@ -598,7 +851,8 @@ const binSession = (d: AppData, sess: Session | undefined) => {
  * Datensatz, auch wenn die Geräteuhr zurückspringt. Nur inhaltlich Geändertes wird markiert (z. B. nicht bei Rückgängig
  * auf identischen Inhalt).
  */
-function stampChanged(prev: AppData, next: AppData): AppData {
+/** Änderungszeitpunkte für geänderte Trainings, Übungen, Feldgruppen und Sätze setzen (exportiert für Tests) */
+export function stampChanged(prev: AppData, next: AppData, now = Date.now()): AppData {
   if (prev.sessions === next.sessions) return next;
   const before = new Map(prev.sessions.map((s) => [s.id, s]));
   const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -610,16 +864,86 @@ function stampChanged(prev: AppData, next: AppData): AppData {
     changes.push({ i, ex: s.exercises.flatMap((e, j) => (oldEx.has(e.uid) && same(oldEx.get(e.uid), e) ? [] : [j])) });
   });
   if (!changes.length) return next;
-  const now = Date.now();
+  // Zeitpunkt je Feldgruppe (feldgenauer Abgleich, siehe merge.ts) – immer später als der bisherige
+  const bump = (fa: Record<string, number>, g: string, oldFa?: Record<string, number>) => (fa[g] = Math.max(now, (oldFa?.[g] ?? 0) + 1, (fa[g] ?? 0) + 1));
+  const pick = <T extends object>(o: T | undefined, keys: readonly (keyof T)[]) => JSON.stringify(keys.map((k) => o?.[k] ?? null));
   return produce(next, (d) => {
     for (const { i, ex } of changes) {
       const s = d.sessions[i];
       const old = before.get(s.id);
       s.modifiedAt = Math.max(now, (old?.modifiedAt ?? 0) + 1);
+      // „fa“ vorhanden = dieses Training wird mit feldgenauen Zeitpunkten erfasst
+      s.fa = { ...(old?.fa ?? {}), ...(s.fa ?? {}) };
+      if (old && s.status === 'active') {
+        // Entferntes (offene Sätze, Übungen ohne erledigten Satz) unsichtbar mitführen und mit Zeitpunkt vermerken; wieder
+        // Hinzugefügtes (z. B. „Rückgängig“) als solches vermerken – so ist der Abgleich unabhängig von der Reihenfolge.
+        // Ausgangspunkt: beide Stände (eine wiederhergestellte Kopie darf die Vermerke der rückgängig gemachten Aktion nicht verlieren)
+        const rm = mergeTombstones(old.rm, s.rm);
+        const stamp = (id: string, sign: 1 | -1) => (rm[id] = sign * Math.max(now, Math.abs(rm[id] ?? 0) + 1));
+        const goneEx = new Map([...(old.gone ?? []), ...(s.gone ?? [])].map((e) => [e.uid, e as SessionExercise]));
+        const nowEx = new Map(s.exercises.map((e) => [e.uid, e]));
+        for (const oe of old.exercises) {
+          const ne = nowEx.get(oe.uid);
+          if (!ne) {
+            if (oe.sets.some((x) => x.done)) continue;
+            stamp(oe.uid, 1);
+            goneEx.set(oe.uid, oe as SessionExercise);
+            continue;
+          }
+          const goneSets = new Map([...(oe.gone ?? []), ...(ne.gone ?? [])].map((x) => [x.id, x as SetLog]));
+          const ids = new Set(ne.sets.map((x) => x.id));
+          for (const ox of oe.sets)
+            if (!ox.done && !ids.has(ox.id)) {
+              stamp(ox.id, 1);
+              goneSets.set(ox.id, ox as SetLog);
+            }
+          for (const x of ne.sets)
+            if (goneSets.has(x.id) || (rm[x.id] ?? 0) > 0) {
+              goneSets.delete(x.id);
+              if ((rm[x.id] ?? 0) > 0) stamp(x.id, -1);
+            }
+          if (goneSets.size) ne.gone = [...goneSets.values()].sort((x, y) => (x.id < y.id ? -1 : 1));
+          else delete ne.gone;
+        }
+        for (const e of s.exercises)
+          if (goneEx.has(e.uid) || (rm[e.uid] ?? 0) > 0) {
+            goneEx.delete(e.uid);
+            if ((rm[e.uid] ?? 0) > 0) stamp(e.uid, -1);
+          }
+        if (Object.keys(rm).length) s.rm = rm;
+        if (goneEx.size) s.gone = [...goneEx.values()].sort((x, y) => (x.uid < y.uid ? -1 : 1));
+        else delete s.gone;
+      }
+      // abgeschlossen: Entfernt-Vermerke überflüssig (es zählen nur erledigte Sätze)
+      if (s.status === 'done') {
+        delete s.rm;
+        delete s.gone;
+        for (const e of s.exercises) delete e.gone;
+      }
+      if (old) {
+        for (const [g, keys] of Object.entries(SESSION_GROUPS)) if (pick(old, keys) !== pick(s, keys)) bump(s.fa, g, old.fa);
+        const ids = (x: Session) => x.exercises.map((e) => e.uid);
+        const kept = ids(s).filter((u) => ids(old).includes(u));
+        // Umstellung (nicht bloßes Hinzufügen/Entfernen): Reihenfolge der weiterhin vorhandenen Übungen geändert
+        if (JSON.stringify(kept) !== JSON.stringify(ids(old).filter((u) => kept.includes(u)))) bump(s.fa, 'order', old.fa);
+      }
       for (const j of ex) {
         const e = s.exercises[j];
         const oe = old?.exercises.find((x) => x.uid === e.uid);
         e.modifiedAt = Math.max(now, (oe?.modifiedAt ?? 0) + 1);
+        if (!oe) continue;
+        const fa: Record<string, number> = { ...(oe.fa ?? {}), ...(e.fa ?? {}) };
+        for (const [g, keys] of Object.entries(EX_GROUPS)) if (pick(oe, keys) !== pick(e, keys)) bump(fa, g, oe.fa);
+        if (exStructure(oe as SessionExercise) !== exStructure(e as SessionExercise)) bump(fa, 's', oe.fa);
+        if (Object.keys(fa).length) e.fa = fa;
+        const oldSets = new Map(oe.sets.map((x) => [x.id, x]));
+        for (const x of e.sets) {
+          const ox = oldSets.get(x.id);
+          if (!ox) continue;
+          if ((ox.note ?? '') !== (x.note ?? '')) x.noteAt = Math.max(now, (ox.noteAt ?? 0) + 1);
+          // geplante Werte eines (weiterhin) offenen Satzes geändert
+          if (!x.done && !ox.done && pick(ox, PLAN_KEYS) !== pick(x, PLAN_KEYS)) x.planAt = Math.max(now, (ox.planAt ?? 0) + 1);
+        }
       }
     }
   });
@@ -650,7 +974,12 @@ export const useStore = create<Store>()(
         ...defaultData(),
         hydrated: false,
         mutate,
-        replaceAll: (data) => set({ ...migrate(data), updatedAt: Date.now() }),
+        // geladener/übernommener Stand ist – wie jeder von immer erzeugte Stand – unveränderlich (tief eingefroren); erst
+        // dadurch dürfen Auswertungen zu diesen Objekten gefahrlos zwischengespeichert werden (siehe engine/memo.ts)
+        replaceAll: (data) => {
+          set({ ...migrate(data), updatedAt: Date.now() });
+          freezeLater();
+        },
         setAvailability: (date, a) =>
           mutate((d) => {
             if (a == null) delete d.availability[date];
@@ -734,13 +1063,19 @@ export const useStore = create<Store>()(
             const se = s.exercises.find((e) => e.uid === xu);
             const st = se?.sets.find((x) => x.id === setId);
             if (!st) return;
+            // zuletzt gesehener Stand dieses Satzes (auch von einem anderen Gerät mit abweichender Uhr) – eine spätere
+            // Bearbeitung muss immer jünger sein, sonst verlöre eine Korrektur gegen ein Abhaken mit vorgehender Uhr
+            const seen = Math.max(st.doneAt ?? 0, st.editedAt ?? 0);
             // nachgetragenes Training: kein Zeitpunkt von heute (Dauer wird beim Speichern geschätzt)
             if (patch.done === true && !st.done) st.doneAt = s.backfill ? undefined : Date.now();
             if (patch.done === false) st.doneAt = undefined;
             Object.assign(st, patch);
             // Zeitpunkt auch beim Zurücknehmen des Abhakens – sonst brächte ein älterer „erledigt“-Stand eines anderen
             // Geräts den Satz beim Abgleich wieder zurück
-            if (st.done || patch.done === false) st.editedAt = Date.now();
+            // Nur die Notiz geändert: kein Leistungs-Änderungszeitpunkt (Notiz hat einen eigenen, siehe stampChanged) –
+            // sonst würde eine Notiz eine gleichzeitige Korrektur auf einem anderen Gerät überstimmen
+            const perf = Object.keys(patch).some((k) => k !== 'note');
+            if ((st.done && perf) || patch.done === false) st.editedAt = Math.max(Date.now(), seen + 1);
           }),
         setWeightFrom: (sid, xu, setId, weight) =>
           mutSession(sid, (s) => {
@@ -748,8 +1083,9 @@ export const useStore = create<Store>()(
             if (!se) return;
             const i = se.sets.findIndex((x) => x.id === setId);
             if (i < 0) return;
+            const seen = Math.max(se.sets[i].doneAt ?? 0, se.sets[i].editedAt ?? 0);
             se.sets[i].weight = weight;
-            if (se.sets[i].done) se.sets[i].editedAt = Date.now();
+            if (se.sets[i].done) se.sets[i].editedAt = Math.max(Date.now(), seen + 1);
             for (let k = i + 1; k < se.sets.length; k++) if (!se.sets[k].done) se.sets[k].weight = weight;
           }),
         addSet: (sid, xu) =>
@@ -847,8 +1183,10 @@ export const useStore = create<Store>()(
             const done = old.sets.filter((x) => x.done);
             const open = old.sets.filter((x) => !x.done);
             const oldName = get().exercises.find((e) => e.id === old.exerciseId)?.name;
+            // immer neue Kennungen: eine Kennung gehört genau einer Übung bzw. einem Satz (sonst könnte beim Abgleich die
+            // Leistung der alten Übung bei der neuen landen); die alte Übung ohne erledigten Satz wird entfernt (Vermerk)
             const fresh: SessionExercise = {
-              uid: done.length ? uid() : old.uid,
+              uid: uid(),
               exerciseId: exercise.id,
               superset: done.length ? undefined : old.superset,
               repMin: exercise.repMin,
@@ -866,6 +1204,7 @@ export const useStore = create<Store>()(
               // offene Sätze mit dem Gewicht vom letzten Mal (bzw. Empfehlung) und Ziel-Wiederholungen füllen
               sets: (open.length ? open : done.map(() => ({ id: uid(), weight: null, reps: null, rir: null, failure: false, done: false, note: '' }) as SetLog)).map((x) => ({
                 ...x,
+                id: uid(),
                 weight: adv.weight,
                 reps: adv.repTarget,
                 rir: tr,
@@ -878,6 +1217,7 @@ export const useStore = create<Store>()(
               old.sets = done;
               s.exercises.splice(i + 1, 0, fresh);
             } else s.exercises[i] = fresh;
+            if (s.pickUid === xu) s.pickUid = fresh.uid;
             outUid = fresh.uid;
           });
           return outUid;
@@ -949,6 +1289,8 @@ export const useStore = create<Store>()(
         runAdaptation: () => {
           const { map } = computeVolumeAdjust(get() as unknown as AppData);
           const kc = autoCalorieChange(get() as unknown as AppData);
+          // nichts zu ändern (häufigster Fall beim Start): nicht speichern – kein unnötiger Schreibvorgang, kein „geändert“
+          if (!kc && JSON.stringify(map) === JSON.stringify(get().volumeAdjust ?? {})) return;
           mutate((d) => {
             d.volumeAdjust = map;
             if (kc) applyCalorieChange(d, kc.delta, kc.reason, true);
@@ -1201,7 +1543,7 @@ export const useStore = create<Store>()(
       version: DATA_VERSION,
       // Ältere Speicherstände unverändert übernehmen – die eigentliche Migration passiert in merge()/migrate()
       migrate: (persisted) => persisted as Store,
-      storage: createJSONStorage(() => idbStorage),
+      storage: persistStorage,
       partialize: (s) => {
         const { hydrated, ...rest } = s;
         const out: Record<string, unknown> = {};
@@ -1210,7 +1552,11 @@ export const useStore = create<Store>()(
       },
       merge: (persisted, current) => ({ ...current, ...migrate((persisted ?? {}) as Partial<AppData>) }),
       onRehydrateStorage: () => () => {
+        // geladener Stand liegt schon in beiden Speichern – nicht sofort wieder schreiben (außer die Ersatzkopie fehlte)
+        if (!mirrorStale) lastPersisted = persistedFields(useStore.getState());
         useStore.setState({ hydrated: true });
+        freezeLater();
+        warmPersistCache();
       },
     },
   ),

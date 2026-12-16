@@ -113,6 +113,10 @@ export interface SetLog {
   sides?: 'linked' | 'split';
   /** beim Abhaken angezeigtes Satzziel (Wdh.) – bleibt fest, auch wenn später andere Sätze korrigiert werden */
   goal?: number;
+  /** letzte Änderung der Satznotiz (feldgenauer Abgleich: Notiz unabhängig von den Leistungswerten) */
+  noteAt?: number;
+  /** letzte Änderung der geplanten Werte eines noch offenen Satzes (zählt nie gegen „erledigt“) */
+  planAt?: number;
 }
 
 export type AdviceType = 'new' | 'increase' | 'extend' | 'hold' | 'decrease' | 'deload';
@@ -181,6 +185,10 @@ export interface SessionExercise {
   feedback?: 'easy' | 'ok' | 'hard';
   /** letzte Änderung an dieser Übung (Sätze, Werte, Notiz …) – entscheidet beim Abgleich zwischen Geräten, welche Fassung neuer ist */
   modifiedAt?: number;
+  /** Änderungszeitpunkte je Feldgruppe (feldgenauer Abgleich, siehe merge.ts: EX_GROUPS; „s“ = Aufbau) */
+  fa?: Record<string, number>;
+  /** laufendes Training: entfernte offene Sätze (unsichtbar mitgeführt, siehe Session.rm) */
+  gone?: SetLog[];
 }
 
 export interface Session {
@@ -214,6 +222,13 @@ export interface Session {
   pickAt?: number;
   /** letzte Änderung an diesem Training (jede Art) – entscheidet beim Abgleich zwischen Geräten, welche Fassung neuer ist */
   modifiedAt?: number;
+  /** Änderungszeitpunkte je Feldgruppe (Notizen, Reihenfolge). Vorhanden = mit feldgenauen Zeitpunkten erfasst. */
+  fa?: Record<string, number>;
+  /** laufendes Training: entfernte OFFENE Sätze bzw. Übungen ohne erledigten Satz (Kennung → Zeitpunkt; negativ = wieder
+   *  hinzugefügt, z. B. „Rückgängig“). Erledigtes wird nur über Löschmarken entfernt. Beim Abschließen geleert. */
+  rm?: Record<string, number>;
+  /** laufendes Training: entfernte Übungen (unsichtbar mitgeführt, damit der Abgleich unabhängig von der Reihenfolge ist) */
+  gone?: SessionExercise[];
 }
 
 export type Availability = 'yes' | 'no' | 'maybe';

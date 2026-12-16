@@ -74,8 +74,19 @@ export function fmtShortDay(key: string): string {
   return `${WEEKDAYS_SHORT[weekdayOf(key)]} ${fmtDate(key)}`;
 }
 
+const fmtCache = new Map<string, string>();
 export function fmtNum(n: number | null | undefined, digits = 1): string {
   if (n == null || Number.isNaN(n)) return '–';
+  // Zahlenformat (toLocaleString) ist teuer und wird beim Planen sehr oft mit denselben Werten aufgerufen – gleiche Ausgabe
+  const key = `${Object.is(n, -0) ? "-0" : n}|${digits}`;
+  const hit = fmtCache.get(key);
+  if (hit !== undefined) return hit;
+  if (fmtCache.size > 5000) fmtCache.clear();
+  const out = fmtNumRaw(n, digits);
+  fmtCache.set(key, out);
+  return out;
+}
+function fmtNumRaw(n: number, digits: number): string {
   // Viertel-Kilos (1,25 · 3,75 kg an Gewichtsblöcken/Hantelscheiben) nicht auf „3,8“ runden
   const quarter = digits === 1 && Math.abs(n * 4 - Math.round(n * 4)) < 1e-9 && Math.abs(n * 2 - Math.round(n * 2)) > 1e-9;
   return n.toLocaleString('de-DE', { maximumFractionDigits: quarter ? 2 : digits, minimumFractionDigits: 0 });

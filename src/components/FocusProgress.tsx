@@ -1,4 +1,5 @@
 import { confirmedRir } from '../engine/style';
+import { memoStore, without } from '../engine/memo';
 import { useMemo } from 'react';
 import type { Exercise, ProgressionAdvice, Session, SessionExercise } from '../lib/types';
 import { exposures, repGoal } from '../engine/progression';
@@ -21,7 +22,7 @@ interface SetGoal {
  */
 /** Sätze vom letzten Mal (für Satzziele) – RIR nur, wenn bestätigt */
 export function lastSetsFor(exerciseId: string, prior: Session[]): { w: number; r: number; rir: number | null }[] | null {
-  const lastExp = exposures(exerciseId, prior)[0];
+  const lastExp = memoStore(() => exposures(exerciseId, prior)[0]);
   return lastExp ? lastExp.sets.map((x) => ({ w: x.weight ?? 0, r: x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0, rir: confirmedRir(x, lastExp.targetRir) })) : null;
 }
 
@@ -64,7 +65,7 @@ export function FocusProgress({
 }) {
   const hist = useMemo(
     () =>
-      exposures(ex.id, sessions.filter((s) => s.id !== sessionId))
+      memoStore(() => exposures(ex.id, without(sessions, sessionId)))
         .slice(0, 6)
         .reverse()
         .map((e) => ({ date: e.date, sets: e.sets.map((x) => ({ w: x.weight ?? 0, r: x.repsL != null && x.repsR != null ? Math.min(x.repsL, x.repsR) : x.reps ?? 0, rir: confirmedRir(x, e.targetRir) })) })),

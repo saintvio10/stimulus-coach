@@ -593,6 +593,103 @@ scenario('P4b', 'Zweites laufendes Training ohne Haken', () => {
   ok('P4b', content(dump(a, sv)) === content(srv) && content(dump(b, sv)) === content(srv), 'beide Geräte und Server danach gleich');
 });
 
+// ───── Feldgenauer Abgleich (12.5) über die echte App-Logik und den Abgleich ─────
+scenario('F1', 'Übungsnotiz (A) und geplantes Gewicht (B)', () => {
+  const a = newDir('f1a');
+  const b = newDir('f1b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(a, sv, [{ op: 'note', ex: 0, text: 'Notiz A' }]);
+  run(b, sv, [{ op: 'wait', ms: 20 }, { op: 'weight', ex: 0, set: 2, w: 55 }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  run(b, sv, [{ op: 'sync' }]);
+  const e = active(serverData(sv)!)?.exercises[0];
+  ok('F1', e?.note === 'Notiz A' && e.sets[2].weight === 55, `beide Änderungen erhalten (Notiz „${e?.note}“, Satz 3 ${e?.sets[2].weight} kg)`);
+  ok('F1', content(dump(a, sv)) === content(serverData(sv)) && content(dump(b, sv)) === content(serverData(sv)), 'beide Geräte und Server gleich');
+});
+scenario('F2', 'Korrektur (A) und Satznotiz (B) am selben erledigten Satz', () => {
+  const a = newDir('f2a');
+  const b = newDir('f2b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(a, sv, [{ op: 'reps', ex: 0, set: 0, r: 7 }]);
+  run(b, sv, [{ op: 'wait', ms: 20 }, { op: 'note', ex: 0, set: 0, text: 'Griff eng' }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  const x = active(serverData(sv)!)?.exercises[0].sets[0];
+  ok('F2', x?.reps === 7 && x.note === 'Griff eng' && x.done, `Korrektur und Notiz erhalten (${x?.reps} Wdh., „${x?.note}“)`);
+});
+scenario('F3', 'Übung auf A getauscht, auf B (offline) Satz der alten Übung abgehakt', () => {
+  const a = newDir('f3a');
+  const b = newDir('f3b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(a, sv, [{ op: 'swap', ex: 0, id: 'lat-pulldown' }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'wait', ms: 20 }, { op: 'done', ex: 0, set: 0 }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }]);
+  const s = active(serverData(sv)!)!;
+  const chest = s.exercises.filter((e) => e.exerciseId === 'chest-press');
+  const lat = s.exercises.filter((e) => e.exerciseId === 'lat-pulldown');
+  ok('F3', chest.length === 1 && chest[0].sets.filter((x) => x.done).length === 1 && lat.length === 1 && lat[0].sets.every((x) => !x.done), `erledigter Satz bleibt bei Brustpresse, getauschte Übung bleibt (Brustpresse ${chest.length}, erledigt ${chest[0]?.sets.filter((x) => x.done).length ?? 0}; Latzug ${lat.length})`);
+  const ids = s.exercises.flatMap((e) => e.sets.map((x) => x.id));
+  ok('F3', new Set(ids).size === ids.length && content(dump(a, sv)) === content(dump(b, sv)), 'eindeutige Satzkennungen, beide Geräte gleich');
+});
+scenario('F4', 'Offenen Satz entfernen, abgleichen, „Rückgängig“', () => {
+  const a = newDir('f4a');
+  const b = newDir('f4b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(a, sv, [{ op: 'rmSet', ex: 0, set: 2 }, { op: 'sync' }, { op: 'undo' }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'sync' }]);
+  ok('F4', active(serverData(sv)!)?.exercises[0].sets.length === 3 && active(dump(b, sv))?.exercises[0].sets.length === 3, `Satz nach Rückgängig überall wieder da (Server ${active(serverData(sv)!)?.exercises[0].sets.length}, Gerät B ${active(dump(b, sv))?.exercises[0].sets.length} Sätze)`);
+  // B hatte die Entfernung schon übernommen, bevor A „Rückgängig“ wählte
+  const c = newDir('f4c');
+  const d = newDir('f4d');
+  const sv2 = join(c, 'server.json');
+  run(c, sv2, [...BASE, { op: 'sync' }]);
+  run(d, sv2, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(c, sv2, [{ op: 'removeSet', ex: 0, set: 2 }, { op: 'sync' }]);
+  run(d, sv2, [{ op: 'sync' }]);
+  ok('F4', active(dump(d, sv2))?.exercises[0].sets.length === 2, 'entfernter offener Satz auch auf dem anderen Gerät entfernt');
+  run(d, sv2, [{ op: 'addSet', ex: 0 }, { op: 'sync' }]);
+  run(c, sv2, [{ op: 'sync' }]);
+  ok('F4', active(serverData(sv2)!)?.exercises[0].sets.length === 3 && content(dump(c, sv2)) === content(dump(d, sv2)), 'danach neu hinzugefügter Satz bleibt, beide Geräte gleich');
+});
+scenario('F5', 'Offenen Satz auf A entfernt, auf B (offline) schon abgehakt', () => {
+  const a = newDir('f5a');
+  const b = newDir('f5b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'sync' }]);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(b, sv, [{ op: 'done', ex: 0, set: 2 }]);
+  run(a, sv, [{ op: 'wait', ms: 20 }, { op: 'removeSet', ex: 0, set: 2 }, { op: 'sync' }]);
+  run(b, sv, [{ op: 'sync' }]);
+  const e = active(serverData(sv)!)?.exercises[0];
+  ok('F5', e?.sets.filter((x) => x.done).length === 1, `erledigte Leistung bleibt, obwohl das andere Gerät den (dort offenen) Satz später entfernte (${e?.sets.length} Sätze, erledigt ${e?.sets.filter((x) => x.done).length})`);
+});
+
+scenario('F6', 'Abweichende Geräteuhr: spätere Korrektur bzw. spätere Rücknahme gilt', () => {
+  const fast = { DEV_CLOCK_MS: String(2 * 3600_000) };
+  const a = newDir('f6a');
+  const b = newDir('f6b');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'sync' }], fast);
+  run(b, sv, [{ op: 'seed' }, { op: 'flush' }, { op: 'pull' }]);
+  run(a, sv, [{ op: 'done', ex: 0, set: 0 }, { op: 'sync' }], fast);
+  run(b, sv, [{ op: 'sync' }, { op: 'reps', ex: 0, set: 0, r: 6 }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }], fast);
+  ok('F6', active(serverData(sv)!)?.exercises[0].sets[0].reps === 6, `Uhr von A 2 h vor: B korrigiert danach → Korrektur gilt (${active(serverData(sv)!)?.exercises[0].sets[0].reps} Wdh.)`);
+  // A (Uhr vor) nimmt das Abhaken zurück, B hakt danach erneut ab → erledigt
+  run(a, sv, [{ op: 'sync' }, { op: 'undone', ex: 0, set: 1 }, { op: 'sync' }], fast);
+  run(a, sv, [{ op: 'done', ex: 0, set: 1 }, { op: 'sync' }, { op: 'undone', ex: 0, set: 1 }, { op: 'sync' }], fast);
+  run(b, sv, [{ op: 'sync' }, { op: 'done', ex: 0, set: 1 }, { op: 'sync' }]);
+  run(a, sv, [{ op: 'sync' }], fast);
+  ok('F6', active(serverData(sv)!)?.exercises[0].sets[1].done === true, 'Rücknahme auf Gerät mit vorgehender Uhr, danach Abhaken auf dem anderen → erledigt');
+});
+
 // ───── P1-2: Speicher- und Abgleichsstatus ─────
 const statusOf = (o: Out) => o.find((x) => x.status)?.status ?? {};
 scenario('P2', 'Speicher- und Abgleichsstatus', () => {

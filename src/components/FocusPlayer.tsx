@@ -1,4 +1,5 @@
 import { lastSetsFor, setGoals } from './FocusProgress';
+import { memoStore, without } from '../engine/memo';
 import { confirmedRir } from '../engine/style';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ExerciseVisual } from './ExerciseVisual';
@@ -54,9 +55,9 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
     if (seUid && seOpen) useStore.getState().pickExercise(session.id, seUid);
   }, [seUid]); // eslint-disable-line react-hooks/exhaustive-deps
   const ex = s.exercises.find((e) => e.id === se?.exerciseId);
-  const prior = useMemo(() => s.sessions.filter((x) => x.id !== session.id), [s.sessions, session.id]);
+  const prior = useMemo(() => without(s.sessions, session.id), [s.sessions, session.id]);
   const advice = useMemo(
-    () => (ex && se ? adviseExercise(ex, prior, { settings: s.settings, checkIns: s.checkIns }, se.repMin, se.repMax, se.targetRir) : null),
+    () => (ex && se ? memoStore(() => adviseExercise(ex, prior, { settings: s.settings, checkIns: s.checkIns }, se.repMin, se.repMax, se.targetRir)) : null),
     [ex, se, prior, s.settings, s.checkIns],
   );
   const setIndex = se ? se.sets.findIndex((x) => !x.done) : -1;
@@ -106,7 +107,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
     const lastDone = [...se.sets].reverse().find((x) => x.done);
     setW(cur?.weight ?? lastDone?.weight ?? rec ?? null);
     // Vorbelegung = Satzziel (passt sich der heutigen Leistung an); selbst geänderte Werte bleiben
-    const lexp = ex ? exposures(ex.id, prior)[0] : undefined;
+    const lexp = ex ? memoStore(() => exposures(ex.id, prior)[0]) : undefined;
     const le = lexp?.sets[setIndex];
     const goal =
       cur && ex
@@ -196,7 +197,7 @@ export function FocusPlayer({ session, startUid, onClose }: { session: Session; 
     setNoWeight(false);
     unlockAudio();
     const doneRir = fail ? 0 : rir;
-    const pr = setPR(s.sessions, session, ex, { id: cur.id, w: w ?? 0, reps: effReps, rir: doneRir });
+    const pr = memoStore(() => setPR(s.sessions, session, ex, { id: cur.id, w: w ?? 0, reps: effReps, rir: doneRir }));
     if (pr) setTimeout(() => usePRCelebration.getState().show({ title: pr.title, sub: pr.sub, exercise: ex.name }), 150);
     else {
       const fb = setFeedback(ex, se, setIndex, { w: w ?? 0, reps: effReps, rir: doneRir }, prior, advice?.repTarget ?? se.repMin);

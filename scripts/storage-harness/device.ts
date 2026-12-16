@@ -4,7 +4,7 @@
 // Aufruf: node --import tsx --import ./register.mjs --import ./ls-shim.mjs device.ts '<Programm als JSON>'
 // Umgebung: DEV_DIR (Gerätespeicher), SERVER (Cloud-Datei), ROOT (Quellstand, Standard: dieses Repository)
 // @ts-expect-error – Node-Typen sind im Projekt nicht installiert
-import { writeSync } from 'node:fs';
+import { existsSync as fsExists, readFileSync as fsRead, writeSync } from 'node:fs';
 import type { AppData, Session } from '../../src/lib/types';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const process = (globalThis as any).process as { env: Record<string, string | undefined>; argv: string[]; execPath: string; exitCode?: number; exit: (c: number) => never };
@@ -42,11 +42,18 @@ type Op =
   | { op: 'history'; weeks: number; spw?: number }
   | { op: 'delUndo'; title: string }
   | { op: 'undo' }
+  | { op: 'swap'; ex: number; id: string }
+  | { op: 'rmSet'; ex: number; set: number }
   | { op: 'complete'; date: string; v: boolean }
   | { op: 'sleep'; date: string; h?: number }
   | { op: 'wipeLocal' }
   | { op: 'wipeAll' }
-  | { op: 'login' }
+  | { op: 'login'; email?: string; password?: string }
+  | { op: 'signup'; email: string; password: string }
+  | { op: 'expireAuth' }
+  | { op: 'rawUpdate'; user: string; data: unknown; updated_at?: number; ifAt?: number }
+  | { op: 'whoami' }
+  | { op: 'readRow' }
   | { op: 'pending' }
   | { op: 'stash' }
   | { op: 'sync' }
@@ -66,6 +73,11 @@ const g = globalThis as unknown as { __idbPending: number };
 const early = program.some((o) => o.op === 'mutateDuringLoad');
 const storeMod = await import(`${root}/src/lib/store.ts`);
 const { useStore, exportData } = storeMod as typeof import('../../src/lib/store');
+// wie in der App (tabLock.ts): abgelehnter veralteter Schreibvorgang → gespeicherten Stand zusammenführen (ältere Stände: fehlt)
+if ('setStaleHandler' in storeMod) {
+  const tl = (await import(`${root}/src/lib/tabLock.ts`)) as typeof import('../../src/lib/tabLock');
+  (storeMod as typeof import('../../src/lib/store')).setStaleHandler(tl.mergeStoredState);
+}
 if (early) useStore.getState().mutate((d) => void (d.profile.name = 'früh'));
 await new Promise<void>((r) => (useStore.persist.hasHydrated() ? r() : useStore.persist.onFinishHydration(() => r())));
 
@@ -81,7 +93,10 @@ for (const o of program) {
     case 'seed': {
       const d = storeMod.defaultData() as AppData;
       d.settings.onboarded = true;
-      d.settings.supabase = { url: 'https://fake.supabase.local', anonKey: 'test-anon', autoSync: false };
+      d.settings.supabase =
+        process.env.REAL_SUPABASE === '1'
+          ? { url: process.env.SUPABASE_URL!, anonKey: process.env.SUPABASE_ANON_KEY ?? 'injected-by-proxy', autoSync: false }
+          : { url: 'https://fake.supabase.local', anonKey: 'test-anon', autoSync: false };
       st().replaceAll({ ...d, ...(o.state ?? {}) } as AppData);
       break;
     }
@@ -105,6 +120,18 @@ for (const o of program) {
     case 'done': {
       const s = ex(o.ex).sets[o.set];
       st().updateSet(act().id, ex(o.ex).uid, s.id, { done: true, weight: s.weight ?? 40, reps: s.reps ?? 10, rir: 1, rirSet: true });
+      break;
+    }
+    case 'swap': {
+      // Übung tauschen (wie „Übung ersetzen“)
+      st().swapExercise(act().id, ex(o.ex).uid, st().exercises.find((e) => e.id === o.id)!);
+      break;
+    }
+    case 'rmSet': {
+      // Satz entfernen mit „Rückgängig“-Hinweis (wie im Training); mit undo: true sofort zurücknehmen (nach optionalem Abgleich)
+      const { withUndo } = (await import(`${root}/src/lib/undo.ts`)) as typeof import('../../src/lib/undo');
+      const e = ex(o.ex);
+      withUndo('Satz gelöscht', ['sessions'], () => st().removeSet(act().id, e.uid, e.sets[o.set].id));
       break;
     }
     case 'undone':
@@ -206,7 +233,54 @@ for (const o of program) {
     }
     case 'login': {
       const m = (await import(`${root}/src/lib/sync.ts`)) as typeof import('../../src/lib/sync');
-      await m.signIn('test@example.invalid', 'x');
+      try {
+        await m.signIn(o.email ?? process.env.TEST_EMAIL ?? 'test@example.invalid', o.password ?? process.env.TEST_PASSWORD ?? 'x');
+        out.push({ login: 'ok' });
+      } catch (e) {
+        out.push({ login: 'error', message: (e as Error).message });
+      }
+      break;
+    }
+    case 'signup': {
+      // nur Testprojekt: Konto anlegen (E-Mail-Bestätigung im Testprojekt ausgeschaltet)
+      const m = (await import(`${root}/src/lib/sync.ts`)) as typeof import('../../src/lib/sync');
+      const c = await m.getClient();
+      const r = await c!.auth.signUp({ email: o.email, password: o.password });
+      out.push({ signup: r.error ? 'error' : r.data.session ? 'ok' : 'confirm', message: r.error?.message });
+      break;
+    }
+    case 'expireAuth': {
+      // gespeicherte Anmeldung unbrauchbar machen (wie ein abgelaufenes, nicht erneuerbares Token)
+      const lsFile = `${process.env.DEV_DIR}/ls.json`;
+      const keys = fsExists(lsFile) ? Object.keys(JSON.parse((fsRead as unknown as (p: string, e: string) => string)(lsFile, 'utf8'))) : [];
+      for (const k of keys) if (/auth|sb-/.test(k)) {
+        let v: { access_token: string } | null = null;
+        try { v = JSON.parse(localStorage.getItem(k) ?? 'null'); } catch { continue; }
+        if (v && typeof v === 'object' && 'access_token' in v) localStorage.setItem(k, JSON.stringify({ ...v, access_token: v.access_token.slice(0, -4) + 'xxxx', refresh_token: 'ungueltig', expires_at: 1 }));
+      }
+      break;
+    }
+    case 'rawUpdate': {
+      // direkter Schreibversuch über die Datenbank-Schnittstelle (wie ein fremdes oder veraltetes Gerät)
+      const m = (await import(`${root}/src/lib/sync.ts`)) as typeof import('../../src/lib/sync');
+      const c = await m.getClient();
+      const q = c!.from('app_state').update({ data: o.data, updated_at: o.updated_at ?? Date.now() }).eq('user_id', o.user);
+      const r = await (o.ifAt != null ? q.eq('updated_at', o.ifAt) : q).select('updated_at');
+      out.push({ raw: r.error ? 'error' : `rows:${r.data?.length ?? 0}`, message: r.error?.message });
+      break;
+    }
+    case 'whoami': {
+      const m = (await import(`${root}/src/lib/sync.ts`)) as typeof import('../../src/lib/sync');
+      const c = await m.getClient();
+      const u = await c!.auth.getUser();
+      out.push({ user: u.data.user?.id ?? null });
+      break;
+    }
+    case 'readRow': {
+      const m = (await import(`${root}/src/lib/sync.ts`)) as typeof import('../../src/lib/sync');
+      const c = await m.getClient();
+      const r = await c!.from('app_state').select('data, updated_at, user_id');
+      out.push({ rows: r.data ?? [], message: r.error?.message });
       break;
     }
     case 'pending': {
@@ -269,7 +343,11 @@ for (const o of program) {
       await new Promise((r) => setTimeout(r, o.ms));
       break;
     case 'flush':
-      while (g.__idbPending > 0) await new Promise((r) => setTimeout(r, 5));
+      // bis alle Schreibvorgänge angekommen sind (auch ein nachfolgendes Zusammenführen nach abgelehntem Schreiben)
+      for (let quiet = 0; quiet < 4; ) {
+        await new Promise((r) => setTimeout(r, 25));
+        quiet = g.__idbPending > 0 ? 0 : quiet + 1;
+      }
       break;
     case 'crash':
       // sofort beenden: LocalStorage ist (synchron) geschrieben, verzögerte IndexedDB-Schreibvorgänge kommen nie an
@@ -282,7 +360,11 @@ for (const o of program) {
       out.push({ dump: exportData() });
       break;
     case 'status': {
-      while (g.__idbPending > 0) await new Promise((r) => setTimeout(r, 5));
+      // wie flush: auch verzögerte Schreibvorgänge (nach der Darstellung) abwarten
+      for (let quiet = 0; quiet < 4; ) {
+        await new Promise((r) => setTimeout(r, 25));
+        quiet = g.__idbPending > 0 ? 0 : quiet + 1;
+      }
       const { useSaveStatus } = (await import(`${root}/src/lib/saveStatus.ts`)) as typeof import('../../src/lib/saveStatus');
       out.push({ status: useSaveStatus.getState() });
       break;

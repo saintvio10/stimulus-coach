@@ -24,3 +24,9 @@ globalThis.localStorage = {
   key: () => null,
   length: 0,
 };
+
+// echter Supabase-Client (REAL_SUPABASE=1) ohne Netz: jeder Abruf scheitert wie bei fehlender Verbindung
+if (process.env.REAL_SUPABASE === '1' && process.env.OFFLINE === '1') globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
+
+// Prüfstand: jedes Speichern vergleicht den zusammengesetzten Speichertext mit JSON.stringify (store.ts, persistJSON)
+globalThis.__verifyPersist = true;

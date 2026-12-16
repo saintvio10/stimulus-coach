@@ -112,11 +112,16 @@ export function muscleGrowth(
   data: AppData,
   now = Date.now(),
 ): { muscles: MuscleGrowth[]; weight: ReturnType<typeof weightTrend>; deficit: boolean; weeks: number; signals: GrowthSignals } {
+  const span = 21 * DAY;
+  // Gezählt werden nur Reize der letzten 21 Tage (Zeitpunkt = Ende bzw. Beginn des Trainings): nur Trainings, deren
+  // Zeitpunkt im Fenster liegen kann, liefern Reize – dieselben Reize in derselben Reihenfolge wie aus der ganzen Historie
   const events = eventsFromSessions(
-    data.sessions.filter((s) => s.status === 'done' && s.startedAt <= now),
+    data.sessions.filter((s) => s.status === 'done' && s.startedAt <= now && (s.endedAt ?? s.startedAt) > now - span),
     data.exercises,
   );
-  const span = 21 * DAY;
+  // je Muskel in einem Durchlauf summiert (gleiche Summanden je Muskel in gleicher Reihenfolge wie zuvor)
+  const setsIn = new Map<string, number>();
+  for (const e of events) if (e.t > now - span && e.t <= now) setsIn.set(e.muscle, (setsIn.get(e.muscle) ?? 0) + e.sets);
   const done3 = data.sessions.filter((s) => s.status === 'done' && s.startedAt > now - span && s.startedAt <= now);
   const firstDone = data.sessions.filter((s) => s.status === 'done').map((s) => s.startedAt).sort((a, b) => a - b)[0];
   // Bei kurzer Historie nicht über 3 Wochen mitteln (sonst zählen leere Wochen vor Trackingbeginn mit)
@@ -130,7 +135,7 @@ export function muscleGrowth(
   for (const meta of MUSCLES) {
     if (meta.indirectOnly) continue;
     const m = meta.id;
-    const sets = events.filter((e) => e.muscle === m && e.t > now - span && e.t <= now).reduce((a, e) => a + e.sets, 0);
+    const sets = setsIn.get(m) ?? 0;
     const weekly = sets / weeks;
     const target = personalTarget(data, m, spw);
     const maintain = Math.max(2, target / 3);

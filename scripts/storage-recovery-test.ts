@@ -15,7 +15,7 @@ const mem = new Map<string, string>();
   length: 0,
 } as Storage;
 
-const { defaultData, idbStorage, useStore, revOf } = await import('../src/lib/store');
+const { defaultData, idbStorage, useStore, revOf, flushIdb } = await import('../src/lib/store');
 const { useSaveStatus } = await import('../src/lib/saveStatus');
 // erst die Start-Hydrierung des Stores abwarten (sie schreibt einmal den leeren Anfangsstand)
 await new Promise<void>((r) => (useStore.persist.hasHydrated() ? r() : useStore.persist.onFinishHydration(() => r())));
@@ -68,6 +68,8 @@ ok(!raw2.state.sessions.some((x) => x.id === 'zombie'), 'uralte Ersatzkopie brin
 
 // Schreiben spiegelt in beide Speicher
 await idbStorage.setItem('stimulus-data', wrap(idbState));
+// IndexedDB wird direkt nach der Darstellung geschrieben (zusammengefasst) – hier auf den Abschluss warten
+await flushIdb();
 // (gespeichert wird mit angehängter Revisionsnummer: {"state":…,"version":5,"rev":N} – in beiden Speichern dieselbe)
 const lsVal = mem.get('stimulus-data') ?? '';
 const idbVal = (await idbGet<string>('stimulus-data')) ?? '';

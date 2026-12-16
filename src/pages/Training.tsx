@@ -1,4 +1,5 @@
 import { lastSetsFor, setGoals } from '../components/FocusProgress';
+import { memoStore, without } from '../engine/memo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { haptic, useLongPress, useScrub } from '../lib/gestures';
 import { SwipeComplete } from '../components/SwipeComplete';
@@ -388,15 +389,16 @@ function ExerciseCard({
   const [exDone, setExDone] = useState(false);
   const [missing, setMissing] = useState<string | null>(null);
   const toast = useToast((t) => t.show);
-  const prior = useMemo(() => s.sessions.filter((x) => x.id !== session.id), [s.sessions, session.id]);
-  const last = useMemo(() => exposures(ex.id, prior)[0], [prior, ex.id]);
+  // gleiche Vorhistorie für alle Karten; Auswertungen je Datenstand nur einmal (Store ist unveränderlich, siehe memo.ts)
+  const prior = useMemo(() => without(s.sessions, session.id), [s.sessions, session.id]);
+  const last = useMemo(() => memoStore(() => exposures(ex.id, prior)[0]), [prior, ex.id]);
   const advice = useMemo(
-    () => adviseExercise(ex, prior, { settings: s.settings, checkIns: s.checkIns }, se.repMin, se.repMax, se.targetRir),
+    () => memoStore(() => adviseExercise(ex, prior, { settings: s.settings, checkIns: s.checkIns }, se.repMin, se.repMax, se.targetRir)),
     [ex, prior, s.settings, s.checkIns, se.repMin, se.repMax, se.targetRir],
   );
   const rec = se.recWeight ?? advice.weight;
   const painJ = painConflict(ex, s.checkIns[dateKey()]?.pain);
-  const prIds = useMemo(() => prSetIds(s.sessions, session, ex), [s.sessions, session, ex]);
+  const prIds = useMemo(() => memoStore(() => prSetIds(s.sessions, session, ex)), [s.sessions, session, ex]);
   // Ziel für den nächsten offenen Satz: was schlägt das letzte Mal?
   const activeIdx = se.sets.findIndex((x) => !x.done);
   const activeW = activeIdx >= 0 ? se.sets[activeIdx].weight ?? rec ?? 0 : 0;
@@ -447,7 +449,7 @@ function ExerciseCard({
     const doneRir = doneFailure ? 0 : st.rir ?? se.targetRir;
     // Pause: nur aktiv gewähltes Versagen verlängert (die Vorauswahl ist keine Angabe)
     const rest = restAfterSet(se, doneReps, st.rirSet ? doneRir : se.targetRir, st.rirSet ? doneFailure : false, { compound: ex.compound, weight });
-    const pr = setPR(s.sessions, session, ex, { id: setId, w: weight ?? 0, reps: doneReps, rir: doneRir });
+    const pr = memoStore(() => setPR(s.sessions, session, ex, { id: setId, w: weight ?? 0, reps: doneReps, rir: doneRir }));
     if (pr) setTimeout(() => usePRCelebration.getState().show({ title: pr.title, sub: pr.sub, exercise: ex.name }), 150);
     else {
       const fb = setFeedback(ex, se, idx, { w: weight ?? 0, reps: doneReps, rir: doneRir }, prior, advice.repTarget);

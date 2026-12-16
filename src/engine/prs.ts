@@ -1,5 +1,7 @@
 import type { Exercise, Session } from '../lib/types';
 import { e1rm, fmtNum } from '../lib/utils';
+import { memo } from './memo';
+import { occurrences } from './occurrences';
 
 export interface SetPR {
   kind: 'weight' | 'reps' | 'e1rm' | 'bw';
@@ -30,12 +32,15 @@ interface Base {
 
 /** Bisherige Bestwerte einer Übung (nur abgeschlossene Einheiten außer der aktuellen) */
 function baseline(history: Session[], sessionId: string, exId: string): Base {
+  // je Datenstand, Training und Übung nur einmal (Höchstwerte: Reihenfolge der Durchsicht ohne Einfluss)
+  return memo('prBaseline', history, `${sessionId}|${exId}`, () => baselineOf(history, sessionId, exId));
+}
+function baselineOf(history: Session[], sessionId: string, exId: string): Base {
   const b: Base = { any: false, maxW: 0, reps: [], maxE: 0, bwReps: 0 };
   const at = new Map<number, number>();
-  for (const s of history) {
+  for (const [s, se] of occurrences(history, exId)) {
     if (s.id === sessionId || s.status !== 'done') continue;
-    for (const se of s.exercises)
-      if (se.exerciseId === exId && !se.excluded)
+    if (!se.excluded)
         for (const x of se.sets)
           if (x.done && x.reps) {
             b.any = true;

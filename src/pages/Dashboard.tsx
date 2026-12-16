@@ -32,7 +32,8 @@ export default function Dashboard() {
     const st = useStore.getState();
     if (st.demoMode) return;
     const w = weekSnapshot(st as unknown as AppData, plan.spw, todayKey);
-    if (w)
+    // gleicher Schnappschuss schon gespeichert: nicht erneut schreiben
+    if (w && JSON.stringify(st.weekTargets?.[w.start]) !== JSON.stringify(w.snap))
       st.mutate((d) => {
         d.weekTargets = { ...(d.weekTargets ?? {}), [w.start]: w.snap };
       });

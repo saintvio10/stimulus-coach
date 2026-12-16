@@ -1,3 +1,5 @@
+import { occurrences } from './occurrences';
+import { memo } from './memo';
 import type { Exercise, Session, SetLog } from '../lib/types';
 
 /**
@@ -48,10 +50,14 @@ const HALF_LIFE = 4;
 const MIN_N = 3;
 
 export function exerciseStyle(exerciseId: string, sessions: Session[], maxExposures = 12): ExerciseStyle {
+  // je Datenstand und Übung nur einmal (unveränderliche Daten bzw. Berechnungslauf, siehe memo.ts); Kopie zurückgeben
+  return { ...memo('exerciseStyle', sessions, `${exerciseId}|${maxExposures}`, () => styleOf(exerciseId, sessions, maxExposures)) };
+}
+function styleOf(exerciseId: string, sessions: Session[], maxExposures: number): ExerciseStyle {
   const exps: { t: number; sets: SetLog[]; targetRir: number }[] = [];
-  for (const s of sessions) {
+  for (const [s, se] of occurrences(sessions, exerciseId)) {
     if (s.status !== 'done') continue;
-    for (const se of s.exercises) if (se.exerciseId === exerciseId && !se.skipped && !se.excluded) exps.push({ t: s.endedAt ?? s.startedAt, sets: se.sets.filter((x) => x.done && (x.reps ?? 0) > 0), targetRir: se.targetRir });
+    if (!se.skipped && !se.excluded) exps.push({ t: s.endedAt ?? s.startedAt, sets: se.sets.filter((x) => x.done && (x.reps ?? 0) > 0), targetRir: se.targetRir });
   }
   exps.sort((a, b) => b.t - a.t);
   let wsum = 0,

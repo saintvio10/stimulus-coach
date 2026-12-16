@@ -2,8 +2,17 @@ import type { CheckIn } from '../lib/types';
 import { clamp } from '../lib/utils';
 
 /** Trainingsbereitschaft 0–100 aus dem täglichen Check-in (transparente Heuristik, kein Messwert) */
+const scoreCache = new WeakMap<CheckIn, number>();
 export function readinessScore(c: CheckIn | undefined): number | null {
   if (!c) return null;
+  // unveränderlicher (eingefrorener) Check-in aus dem Store: Ergebnis wiederverwenden
+  const hit = scoreCache.get(c);
+  if (hit !== undefined) return hit;
+  const v = readinessOf(c);
+  if (Object.isFrozen(c)) scoreCache.set(c, v);
+  return v;
+}
+function readinessOf(c: CheckIn): number {
   const sleep = clamp((c.sleepHours - 4.5) / (8 - 4.5), 0, 1);
   const quality = (c.sleepQuality - 1) / 4;
   const energy = (c.energy - 1) / 4;

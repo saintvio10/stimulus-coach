@@ -1,6 +1,6 @@
 // Datenbanktest (Punkt 7): echte PostgreSQL 16 mit Supabase-Rollen, auth.uid() und der Tabellen-/RLS-Definition aus der App.
 // Nicht Teil der Pipeline (braucht eine lokale Datenbank). Ablauf: initdb, setup.sql, dann SUPABASE_SQL aus src/lib/sync.ts,
-// danach: npm i pg && node db-test.mjs (Port 54329). Ergebnis vom 15.12.: 11/11 bestanden.
+// danach: npm i pg && node db-test.mjs (Port 54329). Ergebnis vom 15.12.: 11/11 bestanden; mit Generationsschutz 17/17.
 // Echte Datenbank (PostgreSQL 16) mit der Tabellendefinition und RLS-Regel aus der App. Jede Anfrage wie bei PostgREST:
 // eigene Transaktion, Rolle authenticated bzw. anon, Nutzer aus dem Token (request.jwt.claims).
 import pg from 'pg';
@@ -86,5 +86,16 @@ await pool.query('delete from public.app_state where user_id = $1', [U2]);
 const [i1, i2] = await Promise.all([as(U2, 'insert into public.app_state values ($1, $2, 1)', [U2, { a: 1 }]), as(U2, 'insert into public.app_state values ($1, $2, 1)', [U2, { b: 1 }])]);
 const dup = [i1, i2].find((x) => x.error);
 ok(!!dup && /duplicate key/.test(dup.error), `gleichzeitiger erster Upload: zweiter erhält „${dup?.error?.slice(0, 45)}“ – sync.ts erkennt das (/duplicate|conflict/) und führt zusammen`);
+// ── globale Löschung serverseitig abgesichert (Trigger aus SUPABASE_SQL): ältere Datengeneration wird abgewiesen ──
+await as(U1, 'update public.app_state set data = $1, updated_at = 500 where user_id = $2', [{ generation: 0, sessions: [{ id: 's1' }] }, U1]);
+ok(!(await as(U1, 'update public.app_state set data = $1, updated_at = 501 where user_id = $2', [{ generation: 1, sessions: [] }, U1])).error, 'globale Löschung (Generation 0 → 1) wird angenommen');
+const oldDev = await as(U1, 'update public.app_state set data = $1, updated_at = 502 where user_id = $2 and updated_at = 501', [{ sessions: [{ id: 's1' }] }, U1]);
+ok(/stale_generation/.test(oldDev.error ?? ''), `alte App-Version ohne Generation lädt alte Daten hoch → abgewiesen (${(oldDev.error ?? 'ANGENOMMEN').slice(0, 40)})`);
+const staleNew = await as(U1, 'update public.app_state set data = $1, updated_at = 502 where user_id = $2', [{ generation: 0, sessions: [{ id: 's1' }] }, U1]);
+ok(/stale_generation/.test(staleNew.error ?? ''), 'veraltetes Gerät mit Generation 0 → abgewiesen');
+ok(!(await as(U1, 'update public.app_state set data = $1, updated_at = 503 where user_id = $2', [{ generation: 1, sessions: [{ id: 'neu' }] }, U1])).error, 'normaler Abgleich mit gleicher Generation weiterhin möglich');
+ok(!(await as(U1, 'update public.app_state set data = $1, updated_at = 504 where user_id = $2', [{ generation: 2, sessions: [] }, U1])).error, 'weitere globale Löschung (1 → 2) möglich');
+const row = (await pool.query('select data from public.app_state where user_id = $1', [U1])).rows[0].data;
+ok(row.generation === 2 && row.sessions.length === 0, 'Serverstand nach abgewiesenen Uploads unverändert gelöscht');
 console.log(fails ? `\n${fails} FEHLER` : '\nAlle Prüfungen bestanden');
 await pool.end();

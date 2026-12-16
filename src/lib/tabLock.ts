@@ -1,5 +1,5 @@
-import { exportData, MAIN_KEY, migrate, noteRevision, revOf, setWriteGate, useStore } from './store';
-import { syncMerge } from './merge';
+import { exportData, MAIN_KEY, migrate, noteRevision, readStoredMain, revOf, setStaleHandler, setWriteGate, useStore } from './store';
+import { sameContent, syncMerge } from './merge';
 import { useSaveStatus } from './saveStatus';
 import type { AppData } from './types';
 
@@ -31,10 +31,36 @@ export function continueHere() {
   location.reload();
 }
 
+/**
+ * Ein Schreibvorgang wurde abgelehnt, weil inzwischen ein anderer Tab neuer geschrieben hat (z. B. dieser Tab war
+ * eingefroren, oder es gibt weder Web Locks noch BroadcastChannel): nicht überschreiben, sondern den gespeicherten Stand
+ * mit dem eigenen zusammenführen und dann schreiben – so geht in keiner Reihenfolge etwas verloren. Ob diese Instanz
+ * danach weiter schreiben darf, entscheidet die Sperre.
+ */
+let merging = false;
+export async function mergeStoredState() {
+  if (merging) return;
+  merging = true;
+  try {
+    const stored = await readStoredMain();
+    if (!stored) return;
+    const merged = syncMerge(exportData(), migrate((JSON.parse(stored) as { state: AppData }).state));
+    const keepTimer = useStore.getState().timer;
+    useStore.getState().replaceAll(merged);
+    useStore.setState({ timer: keepTimer });
+  } catch {
+    /* unlesbar – eigener Stand bleibt im Speicher, nichts überschrieben */
+  } finally {
+    merging = false;
+  }
+}
+
 export function startWriterLock() {
   if (started || typeof window === 'undefined') return;
   started = true;
   setWriteGate(() => writer);
+  // Speichern hat erkannt, dass ein anderer Tab inzwischen neuer geschrieben hat: zusammenführen statt überschreiben
+  setStaleHandler(mergeStoredState);
 
   let bc: BroadcastChannel | null = null;
   try {
@@ -70,7 +96,10 @@ export function startWriterLock() {
     if (!writer) return;
     try {
       const incoming = migrate((JSON.parse(e.newValue) as { state: AppData }).state);
-      const merged = syncMerge(exportData(), incoming);
+      const current = exportData();
+      const merged = syncMerge(current, incoming);
+      // nichts Neues (z. B. Rückmeldung des eigenen Schreibens über einen zweiten Tab) → nicht erneut schreiben (kein Hin und Her)
+      if (sameContent(merged, current)) return;
       const keepTimer = useStore.getState().timer;
       useStore.getState().replaceAll(merged);
       useStore.setState({ timer: keepTimer });
