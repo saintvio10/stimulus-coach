@@ -28,7 +28,7 @@ const immutable = new WeakSet<object>();
 const isStable = (o: object) => immutable.has(o) || Object.isFrozen(o);
 const lasting: Map<string, WeakMap<object, Map<string, unknown>>> = new Map();
 const MAX_SUB = 32;
-function lookup<T>(store: Map<string, WeakMap<object, Map<string, unknown>>>, name: string, key: object, sub: string, compute: () => T, stableResult: boolean): T {
+function lookup<T>(store: Map<string, WeakMap<object, Map<string, unknown>>>, name: string, key: object, sub: string, compute: () => T, stableResult: boolean, max = MAX_SUB): T {
   let byKey = store.get(name);
   if (!byKey) store.set(name, (byKey = new WeakMap()));
   let bySub = byKey.get(key);
@@ -36,16 +36,17 @@ function lookup<T>(store: Map<string, WeakMap<object, Map<string, unknown>>>, na
   if (bySub.has(sub)) return bySub.get(sub) as T;
   const v = compute();
   // begrenzt (z. B. viele verschiedene Zeitpunkte zu denselben Daten) – ältere Einträge werden neu berechnet
-  if (bySub.size >= MAX_SUB) bySub.clear();
+  if (bySub.size >= max) bySub.clear();
   bySub.set(sub, v);
   if (stableResult && v && typeof v === 'object') immutable.add(v as object);
   return v;
 }
 
-/** Ergebnis zu (name, key, sub) wiederverwenden: im Lauf immer, außerhalb nur bei unveränderlichem Schlüssel */
-export function memo<T>(name: string, key: object, sub: string, compute: () => T): T {
-  if (scope) return lookup(scope, name, key, sub, compute, isStable(key));
-  if (isStable(key)) return lookup(lasting, name, key, sub, compute, true);
+/** Ergebnis zu (name, key, sub) wiederverwenden: im Lauf immer, außerhalb nur bei unveränderlichem Schlüssel.
+ * `max`: so viele Teilschlüssel je Objekt (z. B. eine je Übung), danach wird neu begonnen */
+export function memo<T>(name: string, key: object, sub: string, compute: () => T, max = MAX_SUB): T {
+  if (scope) return lookup(scope, name, key, sub, compute, isStable(key), max);
+  if (isStable(key)) return lookup(lasting, name, key, sub, compute, true, max);
   return compute();
 }
 
@@ -99,4 +100,28 @@ export function without<T extends { id: string }>(list: T[], id: string): T[] {
   let v = m.get(id) as T[] | undefined;
   if (!v) m.set(id, (v = Object.freeze(list.filter((x) => x.id !== id)) as T[]));
   return v;
+}
+
+/**
+ * Nur die abgeschlossenen Trainings einer Liste – als DIESELBE (unveränderliche) Liste, solange sich kein abgeschlossenes
+ * Training ändert. Abhaken im laufenden Training erzeugt zwar eine neue Gesamtliste, die abgeschlossenen Trainings sind
+ * aber dieselben Objekte: Auswertungen, die nur abgeschlossene Trainings lesen (Rekorde, Verlauf einer Übung), werden dann
+ * nicht über die ganze Historie neu berechnet. Gleich heißt: gleiche Objekte in gleicher Reihenfolge – jede Änderung an
+ * einem abgeschlossenen Training erzeugt ein neues Objekt und damit eine neue Liste.
+ */
+const doneCache = new WeakMap<object, unknown[]>();
+let lastDone: unknown[] | null = null;
+export function doneOnly<T extends { status: string }>(list: T[]): T[] {
+  // veränderliche Liste (z. B. Simulationen, die Trainings an Ort und Stelle ergänzen): nie über Aufrufe hinweg merken –
+  // nur innerhalb eines Berechnungslaufs (dort ändern sich die Daten nicht)
+  if (!isStable(list)) return scope ? memo('doneOnly', list, '', () => list.filter((s) => s.status === 'done')) : list.filter((s) => s.status === 'done');
+  const hit = doneCache.get(list);
+  if (hit) return hit as T[];
+  const done = list.filter((s) => s.status === 'done');
+  const prev = lastDone as T[] | null;
+  const same = !!prev && prev.length === done.length && done.every((x, i) => x === prev[i]);
+  const out = same ? prev! : (Object.freeze(done) as T[]);
+  lastDone = out;
+  doneCache.set(list, out);
+  return out;
 }

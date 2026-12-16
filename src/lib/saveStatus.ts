@@ -23,6 +23,8 @@ export const useSaveStatus = create<{
   loadFailed: boolean;
   /** beim Laden aus der Ersatzkopie zurückgeholte Trainings / Essenseinträge */
   recovered: { sessions: number; food: number } | null;
+  /** beim Laden waren gespeicherte Einträge beschädigt (nicht lesbar); ergänzt aus dem letzten Wiederherstellungspunkt? */
+  damaged: { entries: number; fromSnapshot: boolean } | null;
   /** Cloud-Abgleich: Zustand, letzter Erfolg, letzte Fehlermeldung, Fehler seit */
   sync: { state: SyncState; lastOk: number | null; error: string | null; failingSince: number | null };
   /** auf einem anderen Gerät wurden alle Daten gelöscht; der bisherige Stand dieses Geräts liegt zurückgelegt bereit */
@@ -37,6 +39,7 @@ export const useSaveStatus = create<{
   degradedDismissed: false,
   loadFailed: false,
   recovered: null,
+  damaged: null,
   sync: { state: 'off', lastOk: null, error: null, failingSince: null },
   wipedElsewhere: null,
   readOnly: false,
@@ -55,6 +58,10 @@ export function reportSave(ok: boolean, error?: string, degraded?: { missing: 'l
 
 export function reportLoadFailed() {
   useSaveStatus.setState({ loadFailed: true });
+}
+
+export function reportDamaged(entries: number, fromSnapshot: boolean) {
+  useSaveStatus.setState({ damaged: { entries, fromSnapshot } });
 }
 
 export function reportRecovered(sessions: number, food: number) {

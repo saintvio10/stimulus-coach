@@ -73,6 +73,8 @@ unter Authentication → Users die Testkonten löschen. Die produktive App nach 
 | 2.2 | A: App neu öffnen | Satz abgehakt, Werte unverändert |
 | 2.3 | A: Satz korrigieren (Wdh. ändern), Telefon sofort sperren, 1 min warten, entsperren | Korrektur vorhanden |
 | 2.4 | A: Gerät neu starten (Ausschalten), App öffnen | letzter Stand vorhanden |
+| 2.5 | A: Erster Start nach dem Update auf die neue Speicherung (Einzeldatensätze): vorher Anzahl der Trainings notieren, App öffnen, 10 s warten, aus dem App-Umschalter beenden, erneut öffnen | Anzahl der Trainings und letztes Training unverändert (einmalige Umstellung des Speicherformats) |
+| 2.6 | A mit langer Historie (6a.1): Satz abhaken, **sofort** wegwischen, neu öffnen | Satz abgehakt – auch wenn die Historie größer ist als der Sofortspeicher (Prüfbericht 14) |
 
 ## 3. Offline und Status (P1-2)
 
@@ -129,8 +131,8 @@ unter Authentication → Users die Testkonten löschen. Die produktive App nach 
 
 | Nr. | Schritt | Erwartet |
 |---|---|---|
-| 6a.1 | A (Test-Installation): eine Sicherungsdatei mit langer Historie importieren (z. B. eine Kopie deines Backups – nur in der Test-Installation), Training starten, mehrere Sätze schnell hintereinander abhaken | kein Haken geht verloren, nach Neustart alle vorhanden. Reaktionszeit notieren: nach Stufe 1 ist sie bei mehreren Jahren Historie noch spürbar (Messung Prüfbericht 13.6); flüssig wird sie erst mit Stufe 2 |
-| 6a.2 | A: App kalt starten (aus dem App-Umschalter beenden, neu öffnen), Zeit bis zur bedienbaren Startseite stoppen | notieren (Vergleichswert zu Prüfbericht 13.6) |
+| 6a.1 | A (Test-Installation): eine Sicherungsdatei mit langer Historie importieren (z. B. eine Kopie deines Backups – nur in der Test-Installation), Training starten, mehrere Sätze schnell hintereinander abhaken | kein Haken geht verloren, nach Neustart alle vorhanden; jeder Haken reagiert ohne spürbare Verzögerung (Messung Prüfbericht 14) |
+| 6a.2 | A: App kalt starten (aus dem App-Umschalter beenden, neu öffnen), Zeit bis zur bedienbaren Startseite stoppen | notieren (Vergleichswert zu Prüfbericht 14) |
 
 ## 7. Nicht manuell sinnvoll prüfbar
 

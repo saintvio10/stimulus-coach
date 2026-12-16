@@ -1,6 +1,6 @@
 import type { Exercise, Session } from '../lib/types';
 import { e1rm, fmtNum } from '../lib/utils';
-import { memo } from './memo';
+import { doneOnly, memo } from './memo';
 import { occurrences } from './occurrences';
 
 export interface SetPR {
@@ -33,7 +33,9 @@ interface Base {
 /** Bisherige Bestwerte einer Übung (nur abgeschlossene Einheiten außer der aktuellen) */
 function baseline(history: Session[], sessionId: string, exId: string): Base {
   // je Datenstand, Training und Übung nur einmal (Höchstwerte: Reihenfolge der Durchsicht ohne Einfluss)
-  return memo('prBaseline', history, `${sessionId}|${exId}`, () => baselineOf(history, sessionId, exId));
+  // liest nur abgeschlossene Trainings → Schlüssel ist deren (beim Abhaken unveränderte) Liste
+  const done = doneOnly(history);
+  return memo('prBaseline', done, `${sessionId}|${exId}`, () => baselineOf(done, sessionId, exId), 512);
 }
 function baselineOf(history: Session[], sessionId: string, exId: string): Base {
   const b: Base = { any: false, maxW: 0, reps: [], maxE: 0, bwReps: 0 };

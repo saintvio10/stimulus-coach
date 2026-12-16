@@ -4,12 +4,13 @@
 // verschiedenen Check-ins im selben Lauf). Zufallsdaten mit festem Startwert → reproduzierbar.
 import { freeze, produce } from 'immer';
 import { computeMuscleState, eventsInRange, extendEvents, volumeCutoffs, sorenessFor, F_GREEN, F_RED, type StimulusEvent, type MuscleState } from '../src/engine/fatigue';
-import { memoScope } from '../src/engine/memo';
+import { doneOnly, memoScope } from '../src/engine/memo';
 import { exposures } from '../src/engine/progression';
 import { exerciseStyle } from '../src/engine/style';
 import { learnedRest } from '../src/engine/rest';
 import { prSetIds } from '../src/engine/prs';
 import { persistJSON } from '../src/lib/store';
+import { assemble, decompose } from '../src/lib/records';
 import { defaultData } from '../src/lib/store';
 import { generateDemo } from '../src/lib/demo';
 import { MUSCLE, MUSCLE_IDS } from '../src/lib/muscles';
@@ -134,6 +135,25 @@ const ev = (t: number, virtual = false): StimulusEvent => {
     if (ref !== viaFrozen || ref !== viaScope || ref !== again) bad++;
   }
   ok(bad === 0, `Verlauf, Stil, gelernte Pause, Rekorde: zwischengespeichert = direkt (${ids.length} Übungen, ${bad} Abweichungen)`);
+  // Abhaken im laufenden Training (neue Gesamtliste, abgeschlossene Trainings dieselben Objekte) → gleiche Liste der
+  // abgeschlossenen; jede Änderung an einem abgeschlossenen Training → neue Liste und neues Ergebnis
+  {
+    const act = { ...structuredClone(frozen[frozen.length - 1]), id: 'laufend', status: 'active' as const };
+    const s1 = Object.freeze([...frozen, freeze(act, true)]) as Session[];
+    const act2 = freeze({ ...act, exercises: act.exercises.map((e, i) => (i ? e : { ...e, sets: e.sets.map((x, k) => (k ? x : { ...x, weight: (x.weight ?? 0) + 2.5 })) })) }, true);
+    const s2 = Object.freeze([...frozen, act2]) as Session[];
+    const same = doneOnly(s1) === doneOnly(s2);
+    const id0 = ids[0];
+    const before = JSON.stringify(exposures(id0, s2));
+    // abgeschlossenes Training geändert (Korrektur): neue Liste, Ergebnis entspricht der direkten Berechnung
+    const idx = frozen.findIndex((s) => s.status === 'done' && s.exercises.some((e) => e.exerciseId === id0));
+    const corrected = freeze({ ...frozen[idx], exercises: frozen[idx].exercises.map((e) => (e.exerciseId !== id0 ? e : { ...e, sets: e.sets.map((x) => ({ ...x, reps: (x.reps ?? 0) + 1 })) })) }, true);
+    const s3 = Object.freeze(frozen.map((s, i) => (i === idx ? corrected : s)).concat([act2])) as Session[];
+    const changed = doneOnly(s3) !== doneOnly(s2);
+    const plain3 = structuredClone([...s3]);
+    const exact = JSON.stringify(exposures(id0, s3)) === JSON.stringify(exposures(id0, plain3)) && JSON.stringify(exposures(id0, s3)) !== before;
+    ok(same && changed && exact, `Liste abgeschlossener Trainings: beim Abhaken dieselbe (${same}), nach Korrektur eines abgeschlossenen neu (${changed}), Ergebnis = direkte Berechnung (${exact})`);
+  }
   // neuer Datenstand (immer erzeugt neue Objekte) → neues Ergebnis, nie das alte aus dem Zwischenspeicher
   const id0 = ids[0];
   const before = exposures(id0, frozen).length;
@@ -158,6 +178,26 @@ const ev = (t: number, virtual = false): StimulusEvent => {
     if (persistJSON(v) !== JSON.stringify(v) || persistJSON(v) !== JSON.stringify(v)) bad++;
   }
   ok(bad === 0, `Speichertext gleich JSON.stringify (300 Zufallsstände, je zweimal): ${bad} Abweichungen`);
+  // Einzeldatensätze: zerlegt und wieder zusammengesetzt = JSON.stringify – auch mit wiederverwendeter Zerlegung
+  // unveränderter Bereiche über eine Folge von Änderungen (wie beim Abhaken, Notieren, Löschen)
+  let badR = 0;
+  let st = freeze(structuredClone(generateDemo(defaultData(), 20)), true) as unknown as Record<string, unknown>;
+  for (let r = 0; r < 200; r++) {
+    st = produce(st, (d: Record<string, unknown>) => {
+      const ss = d.sessions as Session[];
+      const s = ss[Math.floor(rnd() * ss.length)];
+      const op = Math.floor(rnd() * 5);
+      if (op === 0) s.exercises[0].sets[0].reps = (s.exercises[0].sets[0].reps ?? 0) + 1;
+      else if (op === 1) s.exercises[0].note = 'n' + r;
+      else if (op === 2 && ss.length > 9) ss.splice(ss.indexOf(s), 1);
+      else if (op === 3) (d.nutrition as Record<string, unknown>)[`2027-01-${String((r % 28) + 1).padStart(2, '0')}`] = { entries: [], creatine: r % 2 === 0 };
+      else d.updatedAt = r;
+    });
+    const v = { state: st, version: 5 };
+    const recs = decompose(v);
+    if (assemble((k) => recs.get(k)) !== JSON.stringify(v)) badR++;
+  }
+  ok(badR === 0, `Einzeldatensätze zusammengesetzt = JSON.stringify (200 aufeinanderfolgende Änderungen): ${badR} Abweichungen`);
 }
 
 console.log(fails ? `FEHLER: ${fails} Prüfungen fehlgeschlagen` : 'Alle Prüfungen bestanden');

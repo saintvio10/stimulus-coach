@@ -1,4 +1,5 @@
-// LocalStorage-Nachbau: synchron, gespeichert in DEV_DIR/ls.json. LS_QUOTA: max. Zeichen je Wert (Speicher voll).
+// LocalStorage-Nachbau: synchron, gespeichert in DEV_DIR/ls.json. LS_QUOTA: max. Zeichen je Wert (Speicher voll),
+// LS_TOTAL: max. Zeichen aller Werte zusammen.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 const file = () => `${process.env.DEV_DIR}/ls.json`;
 const load = () => (existsSync(file()) ? JSON.parse(readFileSync(file(), 'utf8')) : {});
@@ -12,6 +13,17 @@ globalThis.localStorage = {
       throw e;
     }
     const d = load();
+    // LS_TOTAL: Gesamtgrenze aller Werte (wie im Browser, etwa 5 Mio. Zeichen je Ursprung)
+    const t = Number(process.env.LS_TOTAL ?? 0);
+    if (t) {
+      let used = String(v).length;
+      for (const [key, val] of Object.entries(d)) if (key !== k) used += key.length + String(val).length;
+      if (used > t) {
+        const e = new Error('The quota has been exceeded.');
+        e.name = 'QuotaExceededError';
+        throw e;
+      }
+    }
     d[k] = String(v);
     writeFileSync(file(), JSON.stringify(d));
   },

@@ -1,5 +1,5 @@
 import { occurrences } from './occurrences';
-import { memo } from './memo';
+import { doneOnly, memo } from './memo';
 import type { Exercise, Session, SetLog } from '../lib/types';
 
 /**
@@ -51,7 +51,9 @@ const MIN_N = 3;
 
 export function exerciseStyle(exerciseId: string, sessions: Session[], maxExposures = 12): ExerciseStyle {
   // je Datenstand und Übung nur einmal (unveränderliche Daten bzw. Berechnungslauf, siehe memo.ts); Kopie zurückgeben
-  return { ...memo('exerciseStyle', sessions, `${exerciseId}|${maxExposures}`, () => styleOf(exerciseId, sessions, maxExposures)) };
+  // liest nur abgeschlossene Trainings → Schlüssel ist deren (beim Abhaken unveränderte) Liste
+  const done = doneOnly(sessions);
+  return { ...memo('exerciseStyle', done, `${exerciseId}|${maxExposures}`, () => styleOf(exerciseId, done, maxExposures), 512) };
 }
 function styleOf(exerciseId: string, sessions: Session[], maxExposures: number): ExerciseStyle {
   const exps: { t: number; sets: SetLog[]; targetRir: number }[] = [];

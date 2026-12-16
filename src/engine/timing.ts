@@ -1,5 +1,6 @@
 import type { Exercise, Session } from '../lib/types';
 import { clamp } from '../lib/utils';
+import { doneOnly } from './memo';
 
 /**
  * Gelernte Zeiten je Übung aus deinen echten Trainings (Zeitstempel der erledigten Sätze):
@@ -24,7 +25,9 @@ const median = (xs: number[]) => {
 
 const cache = new WeakMap<Session[], Map<string, ExTiming>>();
 
-export function learnedTimings(sessions: Session[]): Map<string, ExTiming> {
+export function learnedTimings(all: Session[]): Map<string, ExTiming> {
+  // liest nur abgeschlossene Trainings → Schlüssel ist deren (beim Abhaken unveränderte) Liste
+  const sessions = doneOnly(all);
   const hit = cache.get(sessions);
   if (hit) return hit;
   const per = new Map<string, number[]>();

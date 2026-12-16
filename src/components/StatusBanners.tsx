@@ -100,10 +100,22 @@ export function SaveErrorBanner() {
       <div data-testid="recovered" className="mb-3 flex items-start gap-2.5 rounded-2xl bg-rec-green/15 px-3.5 py-2.5 text-[calc(12.5px*var(--dt))] ring-1 ring-rec-green/40">
         <span className="min-w-0 flex-1 leading-snug">
           <b className="font-semibold">Wiederhergestellt:</b>{' '}
-          {[st.recovered.sessions && `${st.recovered.sessions} ${st.recovered.sessions === 1 ? 'Training' : 'Trainings'}`, st.recovered.food && `${st.recovered.food} Essenseinträge`].filter(Boolean).join(' und ')} aus der Ersatzkopie, die zuvor nicht in der Hauptspeicherung angekommen
+          {[st.recovered.sessions && `${st.recovered.sessions} ${st.recovered.sessions === 1 ? 'Training' : 'Trainings'}`, st.recovered.food && `${st.recovered.food} Essenseinträge`].filter(Boolean).join(' und ')} aus einer Sicherungskopie, die zuvor nicht in der Hauptspeicherung angekommen
           {st.recovered.sessions + st.recovered.food === 1 ? ' ist' : ' sind'}.
         </span>
         <button onClick={() => useSaveStatus.setState({ recovered: null })} className="shrink-0 rounded-full bg-rec-green px-3 py-1.5 text-[calc(12px*var(--dt))] font-semibold text-black">
+          OK
+        </button>
+      </div>
+    );
+  if (st.damaged)
+    return (
+      <div data-testid="damaged" role="alert" className="mb-3 flex items-start gap-2.5 rounded-2xl bg-rec-red/15 px-3.5 py-2.5 text-[calc(12.5px*var(--dt))] ring-1 ring-rec-red/40">
+        <span className="min-w-0 flex-1 leading-snug">
+          <b className="font-semibold">Gespeicherte Daten waren teilweise beschädigt</b> ({st.damaged.entries} {st.damaged.entries === 1 ? 'Eintrag' : 'Einträge'} nicht lesbar).{' '}
+          {st.damaged.fromSnapshot ? 'Alles Lesbare ist geladen und aus dem letzten Wiederherstellungspunkt ergänzt.' : 'Alles Lesbare ist geladen; kein Wiederherstellungspunkt vorhanden.'} Mit Cloud-Abgleich kommen fehlende Einträge vom Server zurück.
+        </span>
+        <button onClick={() => useSaveStatus.setState({ damaged: null })} className="shrink-0 rounded-full bg-rec-red px-3 py-1.5 text-[calc(12px*var(--dt))] font-semibold text-white">
           OK
         </button>
       </div>

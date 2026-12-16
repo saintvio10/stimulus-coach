@@ -3,7 +3,7 @@
 // beim nächsten Öffnen wurde nur die ältere IndexedDB gelesen. Jetzt: beide Kopien zusammenführen, Laden-Fehler sperren das
 // Schreiben, verworfene Trainings landen im Papierkorb.
 import 'fake-indexeddb/auto';
-import { set as idbSet, del as idbDel, get as idbGet } from 'idb-keyval';
+import { set as idbSet, get as idbGet } from 'idb-keyval';
 
 const mem = new Map<string, string>();
 (globalThis as unknown as { localStorage: Storage }).localStorage = {
@@ -15,7 +15,7 @@ const mem = new Map<string, string>();
   length: 0,
 } as Storage;
 
-const { defaultData, idbStorage, useStore, revOf, flushIdb } = await import('../src/lib/store');
+const { defaultData, idbStorage, useStore, flushIdb } = await import('../src/lib/store');
 const { useSaveStatus } = await import('../src/lib/saveStatus');
 // erst die Start-Hydrierung des Stores abwarten (sie schreibt einmal den leeren Anfangsstand)
 await new Promise<void>((r) => (useStore.persist.hasHydrated() ? r() : useStore.persist.onFinishHydration(() => r())));
@@ -66,18 +66,81 @@ mem.set('stimulus-data', wrap(ancient));
 const raw2 = JSON.parse((await idbStorage.getItem('stimulus-data')) as string) as { state: AppData };
 ok(!raw2.state.sessions.some((x) => x.id === 'zombie'), 'uralte Ersatzkopie bringt keine gelöschten Einträge zurück');
 
-// Schreiben spiegelt in beide Speicher
+// Schreiben: Einzeldatensätze in IndexedDB (zusammengesetzt = geschriebener Stand), Journal nach Bestätigung entfernt,
+// kleine Stände zusätzlich als vollständige Kopie in LocalStorage mit derselben Revision
 await idbStorage.setItem('stimulus-data', wrap(idbState));
-// IndexedDB wird direkt nach der Darstellung geschrieben (zusammengefasst) – hier auf den Abschluss warten
 await flushIdb();
-// (gespeichert wird mit angehängter Revisionsnummer: {"state":…,"version":5,"rev":N} – in beiden Speichern dieselbe)
-const lsVal = mem.get('stimulus-data') ?? '';
-const idbVal = (await idbGet<string>('stimulus-data')) ?? '';
-ok(lsVal.startsWith(wrap(idbState).slice(0, -1)) && lsVal === idbVal && revOf(lsVal) != null, `jede Speicherung landet zusätzlich in LocalStorage (zweite Kopie, gleiche Revision ${revOf(lsVal)})`);
+const { assemble, decodeJournal } = await import('../src/lib/records');
+const { createStore } = await import('idb-keyval');
+const kvs = createStore('keyval-store', 'keyval');
+const recs = new Map<string, string>();
+await kvs('readonly', (os) => {
+  const qk = os.getAllKeys(IDBKeyRange.bound('sr:', 'sr:\uffff'));
+  const qv = os.getAll(IDBKeyRange.bound('sr:', 'sr:\uffff'));
+  return new Promise<void>((res) => (os.transaction.oncomplete = () => (qk.result.forEach((k, i) => recs.set(String(k).slice(3), qv.result[i] as string)), res())));
+});
+const idbRev = Number(await idbGet('stimulus-rec-rev'));
+ok(assemble((k) => recs.get(k)) === wrap(idbState) && (await idbGet('stimulus-data')) === undefined, `Speicherung als Einzeldatensätze (${recs.size}), zusammengesetzt identisch; altes Format entfernt`);
+const copy = decodeJournal(mem.get('stimulus-copy'));
+ok(!mem.has('stimulus-journal') && !mem.has('stimulus-data') && !!copy?.full && copy.rev === idbRev, `Journal nach Bestätigung entfernt, vollständige Kopie in LocalStorage (Revision ${copy?.rev} = ${idbRev})`);
 
-// IndexedDB leer + LocalStorage leer = neue Installation (kein Fehler)
-await idbDel('stimulus-data');
-mem.delete('stimulus-data');
+// Wert eines Datensatzes kehrt zum bestätigten Text zurück, während der vorige Schreibvorgang (mit dem Zwischenwert) noch
+// läuft: das Journal muss ihn trotzdem enthalten – sonst ergäbe IndexedDB (Zwischenwert) + Journal nach einem Absturz den
+// Zwischenwert statt des letzten Werts
+{
+  const big = (c: string) => Array.from({ length: 800 }, (_, i) => c + i);
+  const st = (c: string) => JSON.stringify({ state: { ...structuredClone(idbState), updatedAt: 1, extraList: big(c) }, version: 5 });
+  await idbStorage.setItem('stimulus-data', st('a'));
+  await flushIdb();
+  const S = await import('../src/lib/store');
+  // Schreibvorgang mit „b“ genau dann anhalten, wenn er unterwegs ist
+  let release = () => {};
+  let reached = () => {};
+  const atCommit = new Promise<void>((r) => (reached = r));
+  S.storageTestHooks.beforeCommit = () => (reached(), new Promise<void>((r) => (release = r)));
+  await idbStorage.setItem('stimulus-data', st('b'));
+  await atCommit;
+  S.storageTestHooks.beforeCommit = null;
+  const inFlight = S.storageInternals().running.includes('f:extraList');
+  await idbStorage.setItem('stimulus-data', st('a'));
+  release();
+  const j = decodeJournal(mem.get('stimulus-journal'));
+  const t = j?.put.get('f:extraList');
+  ok(inFlight && !!t && t.includes('"a0"'), `zurückgeänderter Wert während laufendem Schreiben steht im Journal (Schreibvorgang unterwegs: ${inFlight}, im Journal: ${!!t})`);
+  await flushIdb();
+}
+
+// Übergabe: Instanz speichert, wird vor dem Abschluss abgelöst, ihr Schreibvorgang wird abgewiesen (eine andere Instanz hat
+// neuer geschrieben) – ihr Stand wird übergeben und beim nächsten Laden zusammengeführt, nicht verworfen
+{
+  const S = await import('../src/lib/store');
+  const base2 = JSON.parse(st0());
+  function st0() {
+    return JSON.stringify({ state: { ...structuredClone(idbState), updatedAt: 2 }, version: 5 });
+  }
+  await idbStorage.setItem('stimulus-data', st0());
+  await flushIdb();
+  // eine andere Instanz hat inzwischen neuer geschrieben (Revision in IndexedDB weit höher)
+  await idbSet('stimulus-rec-rev', 10_000);
+  const mine = structuredClone(base2);
+  mine.state.sessions = [...mine.state.sessions, sess('nur-abgeloest', '2026-12-11', 'done', true)];
+  mine.state.updatedAt = 3;
+  let writer = true;
+  S.setWriteGate(() => writer);
+  await idbStorage.setItem('stimulus-data', JSON.stringify(mine));
+  writer = false; // Übernahme, bevor der Schreibvorgang ankommt
+  await flushIdb();
+  const handed = await idbGet<string>('stimulus-handover');
+  ok(!!handed && handed.includes('nur-abgeloest') && !!mem.get('stimulus-handover-at'), 'abgewiesener Stand einer abgelösten Instanz liegt als Übergabe bereit (mit Signal)');
+  writer = true;
+  const loaded = JSON.parse((await idbStorage.getItem('stimulus-data')) as string) as { state: AppData };
+  ok(loaded.state.sessions.some((x) => x.id === 'nur-abgeloest'), 'beim nächsten Laden zusammengeführt – das Training der abgelösten Instanz ist da');
+  S.setWriteGate(() => true);
+  await idbSet('stimulus-rec-rev', 0);
+}
+
+// alles gelöscht = neue Installation (kein Fehler)
+await idbStorage.removeItem('stimulus-data');
 ok((await idbStorage.getItem('stimulus-data')) === null && !useSaveStatus.getState().loadFailed, 'leer → normaler Neustart, kein Fehler');
 
 // Papierkorb: offenes Training ohne abgehakten Satz wird beim nächsten Start nicht still verworfen

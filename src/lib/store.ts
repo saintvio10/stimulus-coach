@@ -4,7 +4,7 @@ import { persist, type PersistStorage, type StateStorage } from 'zustand/middlew
 import { current, freeze, isDraft, produce } from 'immer';
 import { createStore, get as idbGet, set as idbSet, del as idbDel, keys as idbKeys, promisifyRequest, type UseStore } from 'idb-keyval';
 import { EX_GROUPS, PLAN_KEYS, SESSION_GROUPS, exStructure, mergeTombstones, setMergeDefaults, syncMerge } from './merge';
-import { jsonText } from './jsonText';
+import { assemble, decodeJournal, decompose, depth3Text, encodeJournal, persistJSON, type Journal } from './records';
 import { stampFields } from './fields';
 import { entryFrom, recipeItem, upsertFood } from './foods';
 import type { Activity, AppData, Availability, BodyEntry, CheckIn, Exercise, FoodEntry, Session, SessionExercise, SetLog, Trip, FoodItem } from './types';
@@ -18,7 +18,7 @@ import { adviseExercise } from '../engine/progression';
 import { exerciseStyle, styleTarget } from '../engine/style';
 import { clearDemo } from './demo';
 import { prunePlanLog, slimPlan, type PlanLogEntry } from '../engine/planHistory';
-import { reportLoadFailed, reportRecovered, reportSave } from './saveStatus';
+import { reportDamaged, reportLoadFailed, reportRecovered, reportSave } from './saveStatus';
 
 const DATA_VERSION = 5;
 /** Geräte mit 2,5-kg-Stufen aus der Angabe vom 28.11. – nur Migration bestehender Daten, kein Standard für neue Profile */
@@ -115,11 +115,9 @@ let lastSnapDay = '';
 type Persisted = { state: Partial<AppData>; version?: number };
 
 // ───── Revisionsnummer des gespeicherten Gesamtstands ─────
-// Beide Speicher (LocalStorage sofort, IndexedDB kurz danach) erhalten bei jedem Speichern denselben Stand mit derselben,
-// streng steigenden Nummer – auch über Neustarts hinweg (beim Laden wird mit der höchsten vorhandenen weitergezählt).
-// Weichen die Kopien ab (z. B. App beendet, bevor IndexedDB fertig geschrieben hat), ist die höhere Revision der spätere
-// Stand derselben Geräte-Historie und enthält alle früheren Änderungen einschließlich Löschungen. Nicht die Art des
-// Speichers entscheidet, sondern welcher Stand tatsächlich neuer ist.
+// Jeder gespeicherte Stand erhält eine streng steigende Nummer – auch über Neustarts und Tabs hinweg (beim Laden wird mit
+// der höchsten vorhandenen weitergezählt). Liegen zwei Stände vor (Datensätze in IndexedDB, Journal in LocalStorage oder
+// eine Kopie im alten Format), entscheidet die Nummer, welcher neuer ist – nicht die Art des Speichers.
 let rev = 0;
 /** Die Nummer steht am Ende des gespeicherten Texts: {"state":…,"version":5,"rev":123} (ältere Versionen: ohne) */
 const REV_TAIL = /,"rev":(\d+)\}$/;
@@ -127,7 +125,10 @@ export const revOf = (x: string | null | undefined): number | null => {
   const m = x ? REV_TAIL.exec(x.slice(-32)) : null;
   return m ? Number(m[1]) : null;
 };
-const withRev = (value: string, r: number) => (value.endsWith('}') ? `${value.slice(0, -1)},"rev":${r}}` : value);
+const withRev = (value: string, r: number) => {
+  const base = REV_TAIL.test(value.slice(-32)) ? value.replace(REV_TAIL, '}') : value;
+  return base.endsWith('}') ? `${base.slice(0, -1)},"rev":${r}}` : base;
+};
 const readable = (x: string | null): x is string => {
   if (!x) return false;
   try {
@@ -149,8 +150,10 @@ export function noteRevision(r: number | null) {
   if (r != null && r > rev) rev = r;
 }
 /** zuletzt geschriebene Revision (klein, synchron lesbar) – ein veralteter Tab erkennt daran, dass er nicht mehr schreiben darf */
-const REV_KEY = 'stimulus-rev';
+export const REV_KEY = 'stimulus-rev';
 const IDB_REV = 'stimulus-data-rev';
+/** Revision der Einzeldatensätze – eigener Vermerk, denn ältere App-Versionen schreiben IDB_REV für ihr altes Format mit */
+const REC_REV = 'stimulus-rec-rev';
 const storedRev = () => {
   try {
     return Number(localStorage.getItem(REV_KEY) ?? 0) || 0;
@@ -163,26 +166,121 @@ let onStale: () => void = () => {};
 export function setStaleHandler(fn: () => void) {
   onStale = fn;
 }
+
+// ───── Einzeldatensätze in IndexedDB + Änderungsjournal in LocalStorage (Stufe 3, siehe records.ts) ─────
+/** Präfix der Datensätze in IndexedDB */
+const REC = 'sr:';
+/** Änderungsjournal in LocalStorage */
+export const JOURNAL_KEY = 'stimulus-journal';
+/** Vermerk „Stand bestätigt“ (Revision) – eine andere, schreibende Instanz führt einen verspätet angekommenen Stand zusammen */
+export const COMMIT_KEY = 'stimulus-committed';
+/** Übergabe: Stand einer abgelösten Instanz, der in IndexedDB nicht mehr ankam (IndexedDB-Text + Signal in LocalStorage) */
+const HANDOVER = 'stimulus-handover';
+export const HANDOVER_SIGNAL = 'stimulus-handover-at';
+/** zuletzt beim Laden übernommene Übergabe – wird beim nächsten bestätigten Speichern entfernt (nur, wenn unverändert) */
+let handoverSeen: string | null = null;
+const recRange = () =>
+  (typeof IDBKeyRange !== 'undefined' ? IDBKeyRange.bound(REC, REC + '￿') : { lower: REC, upper: REC + '￿' }) as IDBKeyRange;
+
+/** in IndexedDB bestätigter Inhalt (Schlüssel ohne Präfix → Text) und seine Revision */
+let confirmed = new Map<string, string>();
+let confirmedRev = 0;
+/** Bestätigter Inhalt unbekannt (IndexedDB beim Laden nicht lesbar): beim nächsten Schreiben verwaiste Datensätze entfernen */
+let sweepNeeded = false;
+/** nach dem Laden einmal gleiche Texte durch die eigenen ersetzen (danach genügt der schnelle Vergleich gleicher Texte) */
+let canonical = true;
+/** Schlüssel des gerade laufenden IndexedDB-Schreibvorgangs (können dort schon geändert sein, bevor er bestätigt ist) */
+let running = new Set<string>();
+/** zuletzt gespeicherter Stand dieser Instanz (Datensätze) */
+let latest: { r: number; recs: Map<string, string>; lsOk: boolean; lsErr: string; journalFull: boolean } | null = null;
+/** noch nicht in IndexedDB geschriebene Revision */
+let pending: number | null = null;
+/** IndexedDB-Schreiben zuletzt gescheitert → Journal enthält bis zur nächsten Bestätigung den ganzen Stand */
+let idbBroken = false;
+/** Daten im Format älterer Versionen (ein Gesamttext) vorhanden – nach der ersten bestätigten Speicherung entfernen */
+const legacy = { idb: false, ls: false };
 /**
- * Hauptstand in IndexedDB nur schreiben, wenn dort keine gleich neue oder neuere Revision steht – Prüfung und Schreiben in
- * EINER Transaktion. So kann ein Schreibvorgang eines alten (z. B. eingefrorenen) Tabs, der erst nach der Übernahme
- * ankommt, den neueren Stand nicht überschreiben.
+ * Vollständige Ersatzkopie in LocalStorage – nur solange der Stand klein genug ist (sonst bliebe für das Journal kein Platz)
+ * und nur im Leerlauf bzw. nach bestätigtem Speichern, nie bei jeder Eingabe. Sie wird ausschließlich verwendet, wenn
+ * IndexedDB beim Start nicht lesbar ist, und nur, wenn sie nachweislich dem neuesten Stand entspricht.
  */
-function idbPutIfNewer(name: string, value: string, r: number): Promise<boolean> {
+export const COPY_KEY = 'stimulus-copy';
+const COPY_MAX = 2_000_000;
+/** kleine Stände sofort kopieren (kostet kaum Zeit), größere verzögert im Leerlauf */
+const COPY_NOW = 300_000;
+let copyTimer: ReturnType<typeof setTimeout> | null = null;
+/** Journal scheiterte an der Speichergrenze bei dieser Länge – größere Journale nicht erneut versuchen */
+let lsTooBig = 0;
+let lsQuotaMsg = '';
+
+/** Lesen und Schreiben des Hauptstands nacheinander (ein Lesevorgang darf nie zwischen Berechnung und Schreiben fallen) */
+let ioChain: Promise<unknown> = Promise.resolve();
+function withLock<T>(fn: () => Promise<T>): Promise<T> {
+  const p = ioChain.then(fn, fn);
+  ioChain = p.catch(() => {});
+  return p;
+}
+
+/** Datensätze, Revision und (falls vorhanden) Hauptstand im alten Format in EINER Lesetransaktion */
+function idbReadMain(): Promise<{ recs: Map<string, string>; rev: number | null; anyRev: number; legacy: string | null; handover: string | null }> {
+  kv ??= createStore('keyval-store', 'keyval');
+  return kv('readonly', (os) => {
+    const qk = os.getAllKeys(recRange());
+    const qv = os.getAll(recRange());
+    const qr = os.get(REC_REV);
+    const qa = os.get(IDB_REV);
+    const ql = os.get(MAIN);
+    const qh = os.get(HANDOVER);
+    return promisifyRequest(os.transaction).then(() => {
+      const recs = new Map<string, string>();
+      const ks = qk.result as IDBValidKey[];
+      const vs = qv.result as unknown[];
+      ks.forEach((k, i) => typeof vs[i] === 'string' && recs.set(String(k).slice(REC.length), vs[i] as string));
+      const r = qr.result == null ? null : Number(qr.result) || 0;
+      return { recs, rev: r, anyRev: Number(qa.result ?? 0) || 0, legacy: typeof ql.result === 'string' ? ql.result : null, handover: typeof qh.result === 'string' ? qh.result : null };
+    });
+  });
+}
+
+/**
+ * Geänderte Datensätze schreiben – nur, wenn in IndexedDB keine gleich neue oder neuere Revision steht. Prüfung, Schreiben,
+ * Löschen und neue Revision in EINER Transaktion: Entweder ist der neue Stand vollständig da oder gar nicht; ein später
+ * Schreibvorgang eines alten (z. B. eingefrorenen) Tabs kann den neueren Stand nicht überschreiben.
+ */
+function idbCommit(puts: [string, string][], dels: string[], r: number, opts: { dropLegacy: boolean; keep?: Set<string>; dropHandover?: string | null }): Promise<boolean> {
   kv ??= createStore('keyval-store', 'keyval');
   return kv('readwrite', (os) =>
     new Promise<boolean>((res, rej) => {
-      const q = os.get(IDB_REV);
-      q.onsuccess = () => {
-        if ((Number(q.result ?? -1) || 0) >= r) return res(false);
-        os.put(value, name);
+      // neuer geschrieben – von dieser App (Datensätze) oder von einer älteren Version (altes Format)?
+      const q = os.get(REC_REV);
+      const qa = os.get(IDB_REV);
+      qa.onsuccess = () => {
+        if (Math.max(Number(q.result ?? -1) || 0, Number(qa.result ?? -1) || 0) >= r) return res(false);
+        for (const [k, t] of puts) os.put(t, REC + k);
+        for (const k of dels) os.delete(REC + k);
+        if (opts.dropLegacy) os.delete(MAIN);
+        // übernommene Übergabe entfernen – nur, wenn inzwischen keine neue hinzugekommen ist
+        if (opts.dropHandover) {
+          const qh = os.get(HANDOVER);
+          qh.onsuccess = () => qh.result === opts.dropHandover && os.delete(HANDOVER);
+        }
+        os.put(r, REC_REV);
         os.put(r, IDB_REV);
-        res(true);
+        if (!opts.keep) return res(true);
+        // Inhalt war unbekannt: alle nicht mehr verwendeten Datensätze entfernen
+        const qk = os.getAllKeys(recRange());
+        qk.onsuccess = () => {
+          for (const k of qk.result as IDBValidKey[]) if (!opts.keep!.has(String(k).slice(REC.length))) os.delete(k);
+          res(true);
+        };
+        qk.onerror = () => rej(qk.error);
       };
-      q.onerror = () => rej(q.error);
+      qa.onerror = () => rej(qa.error);
     }).then((ok) => (ok ? promisifyRequest(os.transaction).then(() => ok) : ok)),
   );
 }
+
+
 export const MAIN_KEY = 'stimulus-data';
 const STASH_KEY = 'stimulus-before-wipe';
 
@@ -190,7 +288,7 @@ const STASH_KEY = 'stimulus-before-wipe';
 export async function clearLocalCopies() {
   // noch ausstehenden Hauptstand verwerfen und laufenden Schreibvorgang abwarten – sonst könnte er danach einen
   // Sicherungspunkt mit den gelöschten Daten anlegen
-  idbQueue = null;
+  pending = null;
   await flushIdb();
   try {
     const keys = (await withIdb((s) => idbKeys(s))).map(String);
@@ -256,28 +354,55 @@ export function combine(a: string, b: string): string {
   }
 }
 
+
 export const idbStorage: StateStorage = {
   getItem: async (name) => {
-    if (name !== MAIN) return readItem(name);
+    if (name !== MAIN) return readSide(name);
     loadingMain = true;
     try {
-      return await readItem(name);
+      return await readMain();
     } finally {
       loadingMain = false;
     }
   },
   setItem: async (name, value) => {
-    if (name === MAIN && readFailed) return reportSave(false, 'Gespeicherte Daten konnten nicht geladen werden – Schreiben gesperrt, damit nichts überschrieben wird.');
-    if (name === MAIN && loadingMain) return;
-    // diese Instanz ist nicht die schreibende (App in einem anderen Tab/Fenster geöffnet) – nie überschreiben (P1-1)
-    if (name === MAIN && !canWrite()) return;
-    if (name !== MAIN) return writeItem(name, value);
-    // fortlaufende Revision dieser Instanz; hat ein anderer Tab inzwischen eine gleich hohe oder höhere geschrieben,
-    // ist diese Instanz veraltet (writeItem prüft und schreibt dann nicht)
-    rev += 1;
-    return writeItem(name, withRev(value, rev), rev);
+    if (name !== MAIN) return writeSide(name, value);
+    if (readFailed) return reportSave(false, 'Gespeicherte Daten konnten nicht geladen werden – Schreiben gesperrt, damit nichts überschrieben wird.');
+    // Gesamttext (Prüfstand, ältere Aufrufer): wie ein Speichern des Store-Stands behandeln
+    let parsed: { state: Record<string, unknown> } & Record<string, unknown>;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object' || !parsed.state) return;
+    delete parsed.rev;
+    return writeMain(parsed);
   },
   removeItem: async (name) => {
+    if (name === MAIN) {
+      await flushIdb();
+      try {
+        await withLock(() =>
+          withIdb(async () => {
+            const r = Math.max(rev, confirmedRev) + 1;
+            rev = r;
+            await idbCommit([], [], r, { dropLegacy: true, keep: new Set() });
+          }),
+        );
+      } catch {
+        /* ignore */
+      }
+      confirmed = new Map();
+      latest = null;
+      for (const k of [MAIN, JOURNAL_KEY, COPY_KEY])
+        try {
+          localStorage.removeItem(k);
+        } catch {
+          /* ignore */
+        }
+      return;
+    }
     try {
       await withIdb((s) => idbDel(name, s));
     } catch {
@@ -291,16 +416,517 @@ export const idbStorage: StateStorage = {
   },
 };
 
-/** gespeicherter Hauptstand (neueste Revision aus IndexedDB/Ersatzkopie); setzt die Revision dieser Instanz darüber */
+/**
+ * Gespeicherter Hauptstand (neueste Revision aus IndexedDB, Journal bzw. altem Format); setzt die Revision dieser Instanz
+ * darüber. Vorher werden eigene ausstehende Schreibvorgänge abgeschlossen – danach entspricht der bekannte bestätigte
+ * Inhalt wieder genau IndexedDB.
+ */
 export async function readStoredMain(): Promise<string | null> {
-  return readItem(MAIN);
+  await flushIdb();
+  return readMain();
+}
+
+const verifyJSON = () => {
+  const o = (globalThis as unknown as { __verifyPersist?: boolean }).__verifyPersist;
+  return o !== undefined ? !!o : !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV;
+};
+/** zuletzt geschriebener bzw. geladener Stand (Bereiche als Objekte – der Store ist unveränderlich, gleich = identisch) */
+let lastPersisted: Record<string, unknown> | null = null;
+/** nach dem Laden sofort schreiben (Journal noch nicht in IndexedDB, altes Format umzustellen, zusammengeführter Stand) */
+let needsRewrite = false;
+const persistedFields = (s: object) => Object.fromEntries(Object.entries(s).filter(([k, v]) => k !== 'hydrated' && typeof v !== 'function'));
+const persistStorage: PersistStorage<Store> = {
+  getItem: async (name) => {
+    const str = await idbStorage.getItem(name);
+    return str == null ? null : JSON.parse(str);
+  },
+  setItem: (name, value) => {
+    // Daten unverändert (z. B. nur die Markierung „geladen“ gesetzt): nichts schreiben
+    const st = value.state as unknown as Record<string, unknown>;
+    if (lastPersisted && Object.keys(st).length === Object.keys(lastPersisted).length && Object.keys(st).every((k) => st[k] === lastPersisted![k])) return;
+    lastPersisted = { ...st };
+    if (name !== MAIN) return idbStorage.setItem(name, persistJSON(value));
+    return writeMain(value as unknown as { state: Record<string, unknown> } & Record<string, unknown>);
+  },
+  removeItem: (name) => idbStorage.removeItem(name),
+};
+
+/** Nebenstände (Sicherungspunkte, zurückgelegter Stand): ein Text, IndexedDB, sonst LocalStorage */
+async function readSide(name: string): Promise<string | null> {
+  try {
+    const v = await withIdb((s) => idbGet<string>(name, s));
+    if (v != null) return v;
+  } catch {
+    /* LocalStorage versuchen */
+  }
+  try {
+    return localStorage.getItem(name);
+  } catch {
+    return null;
+  }
+}
+async function writeSide(name: string, value: string): Promise<void> {
+  let idbErr = '';
+  try {
+    await withIdb((s) => idbSet(name, value, s));
+    return;
+  } catch (e) {
+    idbErr = (e as Error)?.message ?? String(e);
+  }
+  try {
+    localStorage.setItem(name, value);
+  } catch (e) {
+    throw new Error(`IndexedDB: ${idbErr || '–'} · LocalStorage: ${(e as Error)?.message ?? String(e)}`);
+  }
+}
+
+/** Hauptstand im alten Format (ein Text in IndexedDB, Ersatzkopie in LocalStorage) – Regeln wie bisher */
+function readLegacy(fromIdb: string | null, fromLs: string | null): string | null {
+  const ri = revOf(fromIdb);
+  const rl = revOf(fromLs);
+  if (fromIdb && fromLs && fromIdb !== fromLs) {
+    if (ri != null && rl != null && ri !== rl) {
+      // höhere Revision = späterer Gesamtstand derselben Geräte-Historie → gilt vollständig (inkl. Löschungen)
+      const [newer, older] = rl > ri ? [fromLs, fromIdb] : [fromIdb, fromLs];
+      if (!readable(newer)) return older;
+      if (newer === fromLs) reportGained(fromIdb, fromLs);
+      return newer;
+    }
+    // Reihenfolge nicht belegbar – gleiche Nummer mit anderem Inhalt (z. B. zwei gleichzeitig geöffnete Tabs) oder eine
+    // Kopie ohne Nummer (ältere App-Version): pro Datensatz zusammenführen, damit nichts verloren geht. Nur eine aktuelle
+    // Ersatzkopie einbeziehen (neuer oder höchstens 14 Tage älter) – ein uralter Stand könnte sonst längst gelöschte Einträge zurückbringen
+    const at = (x: string) => {
+      try {
+        return (JSON.parse(x) as Persisted).state?.updatedAt ?? 0;
+      } catch {
+        return 0;
+      }
+    };
+    if (at(fromLs) >= at(fromIdb) - 14 * 86_400_000) return combine(fromIdb, fromLs);
+  }
+  return fromIdb ?? fromLs;
 }
 
 /**
- * Gespeicherter Text des Gesamtstands, zusammengesetzt aus zwischengespeicherten Teilstücken: Ein Training, ein Tag, ein
- * Eintrag wird nur neu in Text umgewandelt, wenn er sich geändert hat (der Store ist unveränderlich – geänderte Daten sind
- * neue Objekte). Ergebnis identisch zu JSON.stringify (im Entwicklungsmodus und im Prüfstand bei jedem Speichern geprüft).
+ * Hauptstand laden: Datensätze aus IndexedDB, darüber das Journal (falls neuer), sonst bzw. zusätzlich Daten im alten
+ * Format. Setzt den bekannten bestätigten Inhalt neu (= was jetzt in IndexedDB steht).
  */
+async function readMain(): Promise<string | null> {
+  let recs: Map<string, string> | null = null;
+  let idbRev: number | null = null;
+  let anyRev = 0;
+  let handover: string | null = null;
+  let legacyIdb: string | null = null;
+  let idbFailed = false;
+  try {
+    const x = await withLock(() => withIdb(() => idbReadMain()));
+    recs = x.recs;
+    idbRev = x.rev;
+    anyRev = x.anyRev;
+    legacyIdb = x.legacy;
+    handover = x.handover;
+  } catch {
+    idbFailed = true;
+  }
+  let journal: Journal | null = null;
+  let legacyLs: string | null = null;
+  try {
+    journal = decodeJournal(localStorage.getItem(JOURNAL_KEY));
+    legacyLs = localStorage.getItem(MAIN);
+  } catch {
+    /* LocalStorage nicht verfügbar */
+  }
+  const iRev = idbRev ?? 0;
+  const hasRecs = !!recs?.has('h');
+  // Journal gilt, wenn es neuer ist als IndexedDB und auf einem dort vorhandenen Stand aufbaut (oder den ganzen Stand enthält)
+  const useJournal = !!journal && journal.rev > iRev && (journal.full || (hasRecs && journal.base <= iRev));
+  const view = new Map(recs ?? []);
+  if (useJournal) {
+    for (const [k, t] of journal!.put) view.set(k, t);
+    for (const k of journal!.del) view.delete(k);
+  }
+  let text: string | null = null;
+  let r = 0;
+  let inconsistent = false;
+  try {
+    text = assemble((k) => view.get(k));
+    r = useJournal ? journal!.rev : iRev;
+  } catch {
+    inconsistent = true;
+    // Journal unbrauchbar → IndexedDB allein
+    if (useJournal && recs)
+      try {
+        text = assemble((k) => recs!.get(k));
+        r = iRev;
+        inconsistent = false;
+      } catch {
+        text = null;
+      }
+  }
+
+  // bestätigter Inhalt = IndexedDB, wie eben gelesen
+  confirmed = idbFailed ? new Map() : (recs ?? new Map());
+  confirmedRev = iRev;
+  sweepNeeded = idbFailed;
+  canonical = false;
+  idbBroken = idbFailed;
+  running = new Set();
+  latest = null;
+  pending = null;
+  legacy.idb = !!legacyIdb;
+  legacy.ls = !!legacyLs;
+  rev = Math.max(rev, iRev, anyRev, journal?.rev ?? 0, revOf(legacyIdb) ?? 0, revOf(legacyLs) ?? 0, storedRev());
+
+  let repaired = false;
+  if (text === null && inconsistent && !idbFailed) {
+    // Datensätze unvollständig (beschädigt): lesbare Datensätze mit dem letzten Wiederherstellungspunkt zusammenführen –
+    // nichts wird verworfen, was einer der beiden Stände enthält; danach wird der Speicher vollständig neu geschrieben
+    let partial: string | null = null;
+    let missing = 0;
+    try {
+      partial = assemble((k) => {
+        const t = view.get(k);
+        if (t === undefined) missing++;
+        return t;
+      }, true);
+    } catch {
+      partial = null;
+    }
+    const snap = await newestSnapshot();
+    const base = partial ?? snap;
+    if (base) {
+      text = partial && snap ? combine(partial, snap) : base;
+      r = iRev;
+      sweepNeeded = true;
+      inconsistent = false;
+      repaired = true;
+      reportDamaged(Math.max(1, missing), !!snap);
+    }
+  }
+  // Übergabe einer abgelösten Instanz (ihr letzter Stand kam nicht mehr in IndexedDB an): zusammenführen, nichts verwerfen
+  handoverSeen = null;
+  if (readable(handover)) {
+    handoverSeen = handover;
+    if (text !== null) {
+      text = combine(text, handover!);
+      repaired = true;
+    }
+  }
+  if (text !== null) {
+    // Daten im alten Format neben den Datensätzen: Rest der Umstellung (nicht neuer → nur entfernen) oder später von einer
+    // älteren App-Version geschrieben (neuer bzw. ohne Nummer → zusammenführen, nichts geht verloren)
+    for (const old of [legacyIdb, legacyLs]) {
+      if (!readable(old)) continue;
+      const lr = revOf(old);
+      if (lr === null || lr > r) text = combine(text, old);
+    }
+    needsRewrite = useJournal || repaired || legacy.idb || legacy.ls;
+    return withRev(text, rev);
+  }
+  if (inconsistent && !legacyIdb && !legacyLs) {
+    // Datensätze unvollständig und nichts anderes vorhanden: NICHT als „leer“ behandeln – sonst würde Schreiben alles überschreiben
+    readFailed = true;
+    reportLoadFailed();
+    return null;
+  }
+  if (idbFailed) {
+    // IndexedDB nicht lesbar: vollständige Ersatzkopie (+ Journal auf genau ihrem Stand) – nur wenn das nachweislich der
+    // neueste gespeicherte Stand ist; ein älterer Stand dürfte später nie neuere Daten in IndexedDB überschreiben
+    let copy: Journal | null = null;
+    try {
+      copy = decodeJournal(localStorage.getItem(COPY_KEY));
+    } catch {
+      /* ignore */
+    }
+    if (copy?.full) {
+      const v = new Map(copy.put);
+      let cr = copy.rev;
+      if (journal && journal.rev > copy.rev && journal.base === copy.rev) {
+        for (const [k, t] of journal.put) v.set(k, t);
+        for (const k of journal.del) v.delete(k);
+        cr = journal.rev;
+      }
+      let t: string | null = null;
+      try {
+        t = assemble((k) => v.get(k));
+      } catch {
+        t = null;
+      }
+      if (t !== null && cr >= storedRev()) {
+        needsRewrite = true;
+        return withRev(t, rev);
+      }
+    }
+    if (!legacyLs) {
+      // weder IndexedDB lesbar noch eine sicher aktuelle Kopie in LocalStorage: nicht als „leer“ behandeln
+      readFailed = true;
+      reportLoadFailed();
+      return null;
+    }
+  }
+  // altes Format (erste Speicherung stellt auf Datensätze um)
+  let old = readLegacy(legacyIdb, legacyLs);
+  if (old && handoverSeen) old = combine(old, handoverSeen);
+  needsRewrite = !!old;
+  return old;
+}
+
+/** nur für Prüfungen: gerade an IndexedDB unterwegs befindliche Datensätze und bestätigte Revision (liest nur) */
+export const storageInternals = () => ({ running: [...running], confirmedRev });
+/** nur für Prüfungen: einen Schreibvorgang genau zwischen „unterwegs“ und IndexedDB anhalten (in der App nie gesetzt) */
+export const storageTestHooks: { beforeCommit: null | (() => Promise<void>) } = { beforeCommit: null };
+
+/** Stand einer abgelösten Instanz übergeben (vorhandene Übergabe einbeziehen), schreibende Instanz benachrichtigen */
+async function handOver(text: string) {
+  try {
+    const prev = await withIdb((s) => idbGet<string>(HANDOVER, s));
+    await withIdb((s) => idbSet(HANDOVER, readable(prev ?? null) ? combine(prev!, text) : text, s));
+    localStorage.setItem(HANDOVER_SIGNAL, String(Date.now()));
+  } catch {
+    /* IndexedDB/LocalStorage nicht verfügbar – Journal bleibt die letzte Kopie */
+  }
+}
+
+/** neuester täglicher Wiederherstellungspunkt (Gesamttext) oder null */
+async function newestSnapshot(): Promise<string | null> {
+  try {
+    const keys = (await withIdb((s) => idbKeys(s))).map(String).filter((k) => k.startsWith(SNAP_PREFIX)).sort();
+    for (const k of keys.reverse()) {
+      const v = await withIdb((s) => idbGet<string>(k, s));
+      if (readable(v ?? null)) return v!;
+    }
+  } catch {
+    /* keine Sicherungspunkte lesbar */
+  }
+  return null;
+}
+
+/** Text des Gesamtstands aus Datensätzen (für Sicherungspunkte) */
+const fullText = (recs: Map<string, string>, r: number) => withRev(assemble((k) => recs.get(k)) ?? 'null', r);
+
+/**
+ * Speichern: Stand in Datensätze zerlegen, sofort (synchron) das Journal der gegenüber IndexedDB geänderten Datensätze in
+ * LocalStorage schreiben, dann – direkt nach der Darstellung, schnelle Folgen zusammengefasst – nur die geänderten
+ * Datensätze in IndexedDB.
+ */
+function writeMain(value: { state: Record<string, unknown> } & Record<string, unknown>): Promise<void> | void {
+  if (readFailed) return reportSave(false, 'Gespeicherte Daten konnten nicht geladen werden – Schreiben gesperrt, damit nichts überschrieben wird.');
+  if (loadingMain) return;
+  // diese Instanz ist nicht die schreibende (App in einem anderen Tab/Fenster geöffnet) – nie überschreiben (P1-1)
+  if (!canWrite()) return;
+  rev += 1;
+  const r = rev;
+  const recs = decompose(value);
+  if (verifyJSON() && assemble((k) => recs.get(k)) !== JSON.stringify(value)) throw new Error('Speichertext weicht von JSON.stringify ab (Zwischenspeicher veraltet)');
+  // hat inzwischen ein anderer Tab neuer geschrieben? Dann ist diese Instanz veraltet → nichts überschreiben
+  if (storedRev() >= r) {
+    onStale();
+    return;
+  }
+  try {
+    localStorage.setItem(REV_KEY, String(r));
+  } catch {
+    /* Vermerk passt fast immer; sonst gilt die Prüfung in IndexedDB */
+  }
+  // Journal: alles, was sich von IndexedDB unterscheidet (oder gerade dorthin unterwegs ist) – bzw. der ganze Stand, solange
+  // IndexedDB nichts Bestätigtes enthält oder zuletzt scheiterte
+  const full = idbBroken || confirmed.size === 0;
+  const put: [string, string][] = [];
+  const del: string[] = [];
+  if (full) for (const e of recs) put.push(e);
+  else {
+    for (const [k, t] of recs) {
+      const c = confirmed.get(k);
+      if (c !== t) put.push([k, t]);
+      else if (!canonical) confirmed.set(k, t);
+      if (c === t && running.has(k)) put.push([k, t]);
+    }
+    canonical = true;
+    for (const k of confirmed.keys()) if (!recs.has(k)) del.push(k);
+    for (const k of running) if (!recs.has(k) && !confirmed.has(k)) del.push(k);
+  }
+  const text = encodeJournal({ rev: r, base: confirmedRev, full, put, del });
+  let lsOk = false;
+  let lsErr = '';
+  if (lsTooBig && text.length >= lsTooBig) lsErr = lsQuotaMsg;
+  else
+    try {
+      localStorage.setItem(JOURNAL_KEY, text);
+      lsOk = true;
+      lsTooBig = 0;
+    } catch (e) {
+      lsErr = (e as Error)?.message ?? String(e);
+      if (/quota/i.test(lsErr) || (e as Error)?.name === 'QuotaExceededError') {
+        lsTooBig = text.length;
+        lsQuotaMsg = lsErr || 'QuotaExceededError';
+      }
+    }
+  latest = { r, recs, lsOk, lsErr, journalFull: full };
+  pending = r;
+  // ohne Journal sofort, da IndexedDB dann die einzige Kopie der Änderung ist
+  if (!lsOk) return flushIdb();
+  scheduleIdb();
+}
+
+let idbTimer: ReturnType<typeof setTimeout> | null = null;
+let idbRunning: Promise<void> | null = null;
+function scheduleIdb() {
+  if (idbTimer) return;
+  idbTimer = setTimeout(() => {
+    idbTimer = null;
+    void flushIdb();
+  }, 0);
+}
+/** ausstehenden Stand jetzt in IndexedDB schreiben (auch beim Verlassen der App) */
+export async function flushIdb(): Promise<void> {
+  if (idbTimer) {
+    clearTimeout(idbTimer);
+    idbTimer = null;
+  }
+  while (pending !== null || idbRunning) {
+    if (idbRunning) {
+      await idbRunning;
+      continue;
+    }
+    pending = null;
+    idbRunning = withLock(commitLatest).finally(() => (idbRunning = null));
+  }
+}
+/** Journal entfernen, wenn es nicht neuer ist als der bestätigte Stand (ein anderer Tab könnte inzwischen eines geschrieben haben) */
+function dropJournalUpTo(r: number) {
+  try {
+    const head = (localStorage.getItem(JOURNAL_KEY) ?? '').slice(0, 40);
+    const m = /^J1 (\d+) /.exec(head);
+    if (!m || Number(m[1]) <= r) localStorage.removeItem(JOURNAL_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+async function commitLatest(): Promise<void> {
+  const snap = latest;
+  if (!snap) return;
+  const r = snap.r;
+  // Unterschied zum bestätigten Inhalt – erst jetzt berechnet, damit er bereits bestätigte Schreibvorgänge berücksichtigt
+  const puts: [string, string][] = [];
+  const dels: string[] = [];
+  for (const [k, t] of snap.recs) if (confirmed.get(k) !== t) puts.push([k, t]);
+  for (const k of confirmed.keys()) if (!snap.recs.has(k)) dels.push(k);
+  const dropLegacy = legacy.idb;
+  const sweep = sweepNeeded;
+  running = new Set([...puts.map((p) => p[0]), ...dels]);
+  if (storageTestHooks.beforeCommit) await storageTestHooks.beforeCommit();
+  let idbOk = false;
+  let idbErr = '';
+  try {
+    const dropHandover = handoverSeen;
+    if (!(await withIdb(() => idbCommit(puts, dels, r, { dropLegacy, dropHandover, keep: sweep ? new Set(snap.recs.keys()) : undefined })))) {
+      running = new Set();
+      // Inzwischen hat eine andere Instanz neuer geschrieben. Ist diese abgelöst (nicht mehr schreibend), ihren Stand
+      // übergeben statt verwerfen; sonst selbst zusammenführen
+      if (!canWrite()) await handOver(fullText(snap.recs, r));
+      else onStale();
+      return;
+    }
+    if (dropHandover) handoverSeen = null;
+    try {
+      localStorage.setItem(COMMIT_KEY, String(r));
+    } catch {
+      /* nur Hinweis an andere Tabs */
+    }
+    idbOk = true;
+    for (const [k, t] of puts) confirmed.set(k, t);
+    for (const k of dels) confirmed.delete(k);
+    confirmedRev = r;
+    if (dropLegacy) legacy.idb = false;
+    sweepNeeded = false;
+    idbBroken = false;
+  } catch (e) {
+    idbErr = (e as Error)?.message ?? String(e);
+    idbBroken = true;
+  }
+  running = new Set();
+  if (idbOk && latest?.r === r) {
+    // IndexedDB enthält genau den letzten Stand: Journal nicht mehr nötig; Ersatzkopie älterer Versionen freigeben
+    dropJournalUpTo(r);
+    scheduleCopy(snap.recs, r);
+    if (legacy.ls)
+      try {
+        localStorage.removeItem(MAIN);
+        legacy.ls = false;
+      } catch {
+        /* ignore */
+      }
+  }
+  const { lsOk, lsErr, journalFull } = snap;
+  // Beide gescheitert: nicht still schlucken – sichtbarer Hinweis + Export möglich. Nur eines geschrieben: gespeichert, aber
+  // eingeschränkt – ebenfalls sichtbar (Befund S1/S2). Ein großes Journal (erste Speicherung im neuen Format, Import) darf
+  // an der Speichergrenze scheitern, wenn IndexedDB den Stand bestätigt hat – das ist kein Dauerzustand.
+  const ok = idbOk || lsOk;
+  const degraded = idbOk
+    ? !lsOk && !journalFull
+      ? { missing: 'ls' as const, reason: /quota/i.test(lsErr) ? 'Sofortkopie voll (Browser-Speichergrenze)' : `Sofortkopie nicht schreibbar (${lsErr || '–'})` }
+      : null
+    : lsOk
+      ? { missing: 'idb' as const, reason: `Hauptspeicher (IndexedDB) nicht verfügbar (${idbErr || '–'})` }
+      : null;
+  reportSave(ok, ok ? undefined : `IndexedDB: ${idbErr || '–'} · LocalStorage: ${lsErr || '–'}`, degraded);
+  // täglicher Wiederherstellungspunkt (die letzten 7 Tage), unabhängig vom laufenden Stand – im Leerlauf
+  const day = dateKey();
+  if (idbOk && lastSnapDay !== day) {
+    lastSnapDay = day;
+    const idle = (globalThis as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;
+    const go = () => void saveSnapshot(day, fullText(snap.recs, r));
+    if (idle) idle(go);
+    else go();
+  }
+}
+/** vollständige Ersatzkopie des in IndexedDB bestätigten Stands (klein: sofort, sonst im Leerlauf) */
+let copyJob: { recs: Map<string, string>; r: number } | null = null;
+function scheduleCopy(recs: Map<string, string>, r: number) {
+  copyJob = { recs, r };
+  let size = 0;
+  for (const t of recs.values()) size += t.length;
+  if (size > COPY_MAX) {
+    copyJob = null;
+    try {
+      localStorage.removeItem(COPY_KEY);
+    } catch {
+      /* ignore */
+    }
+    return;
+  }
+  if (size <= COPY_NOW) return writeCopy();
+  if (copyTimer) clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => {
+    copyTimer = null;
+    const idle = (globalThis as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;
+    if (idle) idle(writeCopy);
+    else writeCopy();
+  }, 1500);
+}
+function writeCopy() {
+  const job = copyJob;
+  copyJob = null;
+  // nur den bestätigten Stand kopieren (sonst passt das Journal nicht dazu)
+  if (!job || job.r !== confirmedRev) return;
+  try {
+    localStorage.setItem(COPY_KEY, encodeJournal({ rev: job.r, base: 0, full: true, put: job.recs, del: [] }));
+  } catch {
+    try {
+      localStorage.removeItem(COPY_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void flushIdb().then(() => copyJob && writeCopy());
+  });
+  window.addEventListener('pagehide', () => void flushIdb());
+}
+
+
 /**
  * Geladener bzw. übernommener Stand wird – wie jeder von immer erzeugte Stand nach einer Änderung – tief eingefroren
  * (unveränderlich). Erst dann dürfen Auswertungen zu diesen Objekten dauerhaft zwischengespeichert werden (engine/memo.ts);
@@ -358,245 +984,6 @@ function warmPersistCache() {
   };
   setTimeout(() => (idle ? idle(step) : step()), 2000);
 }
-/** Text eines Teilstücks: zwischengespeichert, solange sich das Objekt nicht ändert (der Store ist unveränderlich; noch
- * nicht eingefrorene Objekte werden hier zusätzlich gemerkt – sie werden von der App nie an Ort und Stelle verändert) */
-const localText = new WeakMap<object, string>();
-function depth3Text(v: object): string {
-  let c = localText.get(v);
-  if (c === undefined) {
-    c = jsonText(v);
-    localText.set(v, c);
-  }
-  return c;
-}
-/** Teilstücke in eine Liste schreiben und einmal zusammenfügen (statt auf jeder Ebene neu zu kopieren) */
-function enc(v: unknown, depth: number, out: string[]): boolean {
-  if (v === null || typeof v !== 'object') {
-    const p = JSON.stringify(v);
-    if (p === undefined) return false;
-    out.push(p);
-    return true;
-  }
-  if (depth >= 3) {
-    out.push(depth3Text(v));
-    return true;
-  }
-  if (Array.isArray(v)) {
-    out.push('[');
-    v.forEach((x, i) => {
-      if (i) out.push(',');
-      if (!enc(x, depth + 1, out)) out.push('null');
-    });
-    out.push(']');
-    return true;
-  }
-  out.push('{');
-  let first = true;
-  for (const k of Object.keys(v)) {
-    const val = (v as Record<string, unknown>)[k];
-    if (val === undefined || typeof val === 'function' || typeof val === 'symbol') continue;
-    out.push(first ? JSON.stringify(k) + ':' : ',' + JSON.stringify(k) + ':');
-    first = false;
-    enc(val, depth + 1, out);
-  }
-  out.push('}');
-  return true;
-}
-export function persistJSON(value: unknown): string {
-  const out: string[] = [];
-  return enc(value, 0, out) ? out.join('') : 'null';
-}
-const verifyJSON = () =>
-  !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV || !!(globalThis as unknown as { __verifyPersist?: boolean }).__verifyPersist;
-/** zuletzt geschriebener bzw. geladener Stand (Bereiche als Objekte – der Store ist unveränderlich, gleich = identisch) */
-let lastPersisted: Record<string, unknown> | null = null;
-/** beim Laden fehlte die Ersatzkopie oder wich ab → erster Schreibvorgang soll sie in jedem Fall erneuern */
-let mirrorStale = false;
-const persistedFields = (s: object) => Object.fromEntries(Object.entries(s).filter(([k, v]) => k !== 'hydrated' && typeof v !== 'function'));
-const persistStorage: PersistStorage<Store> = {
-  getItem: async (name) => {
-    const str = await idbStorage.getItem(name);
-    return str == null ? null : JSON.parse(str);
-  },
-  setItem: (name, value) => {
-    // Daten unverändert (z. B. nur die Markierung „geladen“ gesetzt): nicht erneut den ganzen Stand schreiben
-    const st = value.state as unknown as Record<string, unknown>;
-    if (lastPersisted && Object.keys(st).length === Object.keys(lastPersisted).length && Object.keys(st).every((k) => st[k] === lastPersisted![k])) return;
-    lastPersisted = { ...st };
-    const json = persistJSON(value);
-    if (verifyJSON() && json !== JSON.stringify(value)) throw new Error('Speichertext weicht von JSON.stringify ab (Zwischenspeicher veraltet)');
-    return idbStorage.setItem(name, json);
-  },
-  removeItem: (name) => idbStorage.removeItem(name),
-};
-
-async function readItem(name: string): Promise<string | null> {
-  let fromIdb: string | null = null;
-  let idbFailed = false;
-  try {
-    fromIdb = (await withIdb((s) => idbGet<string>(name, s))) ?? null;
-  } catch {
-    idbFailed = true;
-  }
-  let fromLs: string | null = null;
-  try {
-    fromLs = localStorage.getItem(name);
-  } catch {
-    /* LocalStorage nicht verfügbar */
-  }
-  if (name !== MAIN) return fromIdb ?? fromLs;
-  if (idbFailed && !fromLs) {
-    // weder IndexedDB lesbar noch Ersatzkopie: NICHT als „leer“ behandeln, sonst würden Schreibvorgänge alles überschreiben
-    readFailed = true;
-    reportLoadFailed();
-    return null;
-  }
-  mirrorStale = !fromLs || (fromIdb != null && fromIdb !== fromLs);
-  const ri = revOf(fromIdb);
-  const rl = revOf(fromLs);
-  // weiterzählen ab der höchsten vorhandenen Revision (auch wenn die Kopie gleich verworfen wird)
-  rev = Math.max(rev, ri ?? 0, rl ?? 0, storedRev());
-  if (fromIdb && fromLs && fromIdb !== fromLs) {
-    if (ri != null && rl != null && ri !== rl) {
-      // höhere Revision = späterer Gesamtstand derselben Geräte-Historie → gilt vollständig (inkl. Löschungen)
-      const [newer, older] = rl > ri ? [fromLs, fromIdb] : [fromIdb, fromLs];
-      if (!readable(newer)) return older;
-      if (newer === fromLs) reportGained(fromIdb, fromLs);
-      return newer;
-    }
-    // Reihenfolge nicht belegbar – gleiche Nummer mit anderem Inhalt (z. B. zwei gleichzeitig geöffnete Tabs) oder eine
-    // Kopie ohne Nummer (ältere App-Version): pro Datensatz zusammenführen, damit nichts verloren geht. Nur eine aktuelle Ersatzkopie einbeziehen (neuer oder höchstens 14 Tage älter) –
-    // ein uralter Stand könnte sonst längst gelöschte Einträge zurückbringen
-    const at = (x: string) => {
-      try {
-        return (JSON.parse(x) as Persisted).state?.updatedAt ?? 0;
-      } catch {
-        return 0;
-      }
-    };
-    if (at(fromLs) >= at(fromIdb) - 14 * 86_400_000) return combine(fromIdb, fromLs);
-  }
-  return fromIdb ?? fromLs;
-}
-
-async function writeItem(name: string, value: string, r = 0): Promise<void> {
-  if (name !== MAIN) {
-    // Nebenstände (Sicherungspunkte, zurückgelegter Stand): IndexedDB, sonst LocalStorage
-    let idbErr = '';
-    try {
-      await withIdb((s) => idbSet(name, value, s));
-      return;
-    } catch (e) {
-      idbErr = (e as Error)?.message ?? String(e);
-    }
-    try {
-      localStorage.setItem(name, value);
-      return;
-    } catch (e) {
-      throw new Error(`IndexedDB: ${idbErr || '–'} · LocalStorage: ${(e as Error)?.message ?? String(e)}`);
-    }
-  }
-  // hat inzwischen ein anderer Tab neuer geschrieben? Dann ist diese Instanz veraltet → nichts überschreiben
-  if (storedRev() >= r) {
-    onStale();
-    return;
-  }
-  // Hauptdaten zuerst synchron in LocalStorage (sofort sicher, auch wenn iOS den Tab gleich danach beendet) …
-  let lsOk = false;
-  let lsErr = '';
-  try {
-    localStorage.setItem(REV_KEY, String(r));
-  } catch {
-    /* Vermerk passt fast immer; sonst gilt die Prüfung in IndexedDB */
-  }
-  // Ersatzkopie zuletzt wegen Speichergrenze gescheitert und der Stand ist nicht kleiner geworden: erneuter Versuch kostet
-  // nur Zeit (ganzer Stand wird kopiert) und scheitert wieder – Hinweis „eingeschränkt“ bleibt bestehen
-  if (lsTooBig && value.length >= lsTooBig) lsErr = lsQuotaMsg;
-  else
-    try {
-      localStorage.setItem(MAIN, value);
-      lsOk = true;
-      lsTooBig = 0;
-    } catch (e) {
-      lsErr = (e as Error)?.message ?? String(e);
-      if (/quota/i.test(lsErr) || (e as Error)?.name === 'QuotaExceededError') {
-        lsTooBig = value.length;
-        lsQuotaMsg = lsErr || 'QuotaExceededError';
-      }
-    }
-  // … dann IndexedDB: direkt nach der Darstellung (Eingaben reagieren sofort), schnelle Folgen zusammengefasst – nur der
-  // neueste Stand wird geschrieben. Ohne Ersatzkopie (LocalStorage voll) sofort, da IndexedDB dann die einzige Kopie ist.
-  idbQueue = { value, r, lsOk, lsErr };
-  if (!lsOk) await flushIdb();
-  else scheduleIdb();
-}
-
-let idbQueue: { value: string; r: number; lsOk: boolean; lsErr: string } | null = null;
-let lsTooBig = 0;
-let lsQuotaMsg = '';
-let idbTimer: ReturnType<typeof setTimeout> | null = null;
-let idbRunning: Promise<void> | null = null;
-function scheduleIdb() {
-  if (idbTimer) return;
-  idbTimer = setTimeout(() => {
-    idbTimer = null;
-    void flushIdb();
-  }, 0);
-}
-/** ausstehenden Hauptstand jetzt in IndexedDB schreiben (auch beim Verlassen der App) */
-export async function flushIdb(): Promise<void> {
-  if (idbTimer) {
-    clearTimeout(idbTimer);
-    idbTimer = null;
-  }
-  while (idbQueue || idbRunning) {
-    if (idbRunning) {
-      await idbRunning;
-      continue;
-    }
-    const job = idbQueue!;
-    idbQueue = null;
-    idbRunning = writeIdbJob(job).finally(() => (idbRunning = null));
-  }
-}
-async function writeIdbJob(job: { value: string; r: number; lsOk: boolean; lsErr: string }) {
-  // nur, wenn dort nichts Neueres steht (Prüfung und Schreiben in einer Transaktion); bei Verbindungsverlust neu verbinden
-  let idbOk = false;
-  let idbErr = '';
-  try {
-    if (!(await withIdb(() => idbPutIfNewer(MAIN, job.value, job.r)))) {
-      onStale();
-      return;
-    }
-    idbOk = true;
-  } catch (e) {
-    idbErr = (e as Error)?.message ?? String(e);
-  }
-  const { lsOk, lsErr } = job;
-  const ok = idbOk || lsOk;
-  // beide Speicher fehlgeschlagen: nicht still schlucken – sichtbarer Hinweis + Export möglich.
-  // Nur eine Kopie geschrieben: gespeichert, aber eingeschränkt – ebenfalls sichtbar (vorher unbemerkt, Befund S1/S2)
-  const degraded =
-    ok && !lsOk
-      ? { missing: 'ls' as const, reason: /quota/i.test(lsErr) ? 'Ersatzkopie voll (Browser-Speichergrenze)' : `Ersatzkopie nicht schreibbar (${lsErr || '–'})` }
-      : ok && !idbOk
-        ? { missing: 'idb' as const, reason: `Hauptspeicher (IndexedDB) nicht verfügbar (${idbErr || '–'})` }
-        : null;
-  reportSave(ok, ok ? undefined : `IndexedDB: ${idbErr || '–'} · LocalStorage: ${lsErr || '–'}`, degraded);
-  // täglicher Wiederherstellungspunkt (die letzten 7 Tage), unabhängig vom laufenden Stand
-  const day = dateKey();
-  if (idbOk && lastSnapDay !== day) {
-    lastSnapDay = day;
-    void saveSnapshot(day, job.value);
-  }
-}
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void flushIdb();
-  });
-  window.addEventListener('pagehide', () => void flushIdb());
-}
-
 async function saveSnapshot(day: string, value: string) {
   try {
     await withIdb((s) => idbSet(SNAP_PREFIX + day, value, s));
@@ -1552,8 +1939,8 @@ export const useStore = create<Store>()(
       },
       merge: (persisted, current) => ({ ...current, ...migrate((persisted ?? {}) as Partial<AppData>) }),
       onRehydrateStorage: () => () => {
-        // geladener Stand liegt schon in beiden Speichern – nicht sofort wieder schreiben (außer die Ersatzkopie fehlte)
-        if (!mirrorStale) lastPersisted = persistedFields(useStore.getState());
+        // geladener Stand liegt schon gespeichert vor – nicht sofort wieder schreiben (außer Journal/altes Format sind nachzutragen)
+        if (!needsRewrite) lastPersisted = persistedFields(useStore.getState());
         useStore.setState({ hydrated: true });
         freezeLater();
         warmPersistCache();
@@ -1632,3 +2019,4 @@ export const quick = {
 
 // nur im Entwicklungsserver: Store für automatisierte Browser-Tests erreichbar (im Produktions-Build entfernt)
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __store?: typeof useStore }).__store = useStore;
+export { persistJSON } from './records';

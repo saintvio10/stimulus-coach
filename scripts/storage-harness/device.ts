@@ -371,6 +371,18 @@ for (const o of program) {
     }
   }
 }
+// normales Ende wie beim Schließen der Seite (pagehide): ausstehende Schreibvorgänge anstoßen und abwarten
+await (storeMod as { flushIdb?: () => Promise<void> }).flushIdb?.();
 while (g.__idbPending > 0) await new Promise((r) => setTimeout(r, 5));
-writeSync(1, JSON.stringify(out) + '\n');
+// große Ausgaben (mehrjährige Bestände) vollständig schreiben – eine Pipe nimmt je Aufruf nur einen Teil an
+{
+  const buf = new TextEncoder().encode(JSON.stringify(out) + '\n');
+  for (let off = 0; off < buf.length; ) {
+    try {
+      off += writeSync(1, buf, off);
+    } catch (e) {
+      if ((e as { code?: string }).code !== 'EAGAIN') throw e;
+    }
+  }
+}
 process.exit(0);

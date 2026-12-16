@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 // @ts-expect-error – Node-Typen sind im Projekt nicht installiert
 import { join } from 'node:path';
 import type { AppData, Session } from '../src/lib/types';
+import { idbState, storedState } from './storage-harness/stored';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const process = (globalThis as any).process as { env: Record<string, string | undefined>; argv: string[]; execPath: string; exitCode?: number; exit: (c: number) => never };
 
@@ -37,9 +38,13 @@ const newDir = (name: string) => {
   return d;
 };
 function run(dir: string, server: string, program: Op[], env: Record<string, string> = {}): Out {
-  const r = spawnSync(process.execPath, ['--import', 'tsx', '--import', join(H, 'register.mjs'), '--import', join(H, 'ls-shim.mjs'), '--import', join(H, 'clock.mjs'), join(H, 'device.ts'), JSON.stringify(program)], {
-    cwd: repo,
+  // OLD_APP=<Pfad>: dieses Gerät läuft mit einer älteren App-Version (eigener Quellstand samt Prüfstand)
+  const root = env.OLD_APP ?? repo;
+  const h = join(root, 'scripts/storage-harness');
+  const r = spawnSync(process.execPath, ['--import', 'tsx', '--import', join(h, 'register.mjs'), '--import', join(h, 'ls-shim.mjs'), '--import', join(h, 'clock.mjs'), join(h, 'device.ts'), JSON.stringify(program)], {
+    cwd: root,
     encoding: 'utf8',
+    maxBuffer: 1 << 29,
     env: { ...process.env, DEV_DIR: dir, SERVER: server, ...env },
   });
   if (r.status !== 0) throw new Error(`Gerät ${dir} beendet mit ${r.status}: ${r.stderr.slice(-1500)}`);
@@ -75,6 +80,8 @@ const content = (d: AppData | null) =>
 const BASE: Op[] = [{ op: 'seed' }, { op: 'start' }, { op: 'flush' }];
 
 function scenario(id: string, title: string, fn: () => void) {
+  // ONLY=<Muster>: nur passende Szenarien (zur Fehlersuche)
+  if (process.env.ONLY && !new RegExp(process.env.ONLY).test(id)) return;
   try {
     fn();
   } catch (e) {
@@ -169,8 +176,8 @@ scenario('7', 'Beenden während Speichervorgang', () => {
   const sv = join(a, 'server.json');
   run(a, sv, BASE);
   run(a, sv, [{ op: 'addEx', id: 'lat-pulldown' }, { op: 'wait', ms: 100 }, { op: 'crash' }], { IDB_WRITE_MS: '400' });
-  const idb = JSON.parse(JSON.parse(readFileSync(join(a, 'idb.json'), 'utf8'))['stimulus-data']) as { state: AppData };
-  const idbHas = !!active(idb.state)?.exercises.some((e) => e.exerciseId === 'lat-pulldown');
+  const idb = idbState(a);
+  const idbHas = !!(idb && active(idb)?.exercises.some((e) => e.exerciseId === 'lat-pulldown'));
   const d = dump(a, sv);
   ok('7', !idbHas && !!active(d)?.exercises.some((e) => e.exerciseId === 'lat-pulldown'), `IndexedDB-Schreibvorgang lief noch (dort fehlt die Übung: ${!idbHas}) → nach Neustart vorhanden`);
 });
@@ -294,7 +301,7 @@ scenario('14', 'Ältere App-Versionen', () => {
   const a = newDir('s14a');
   const sv = join(a, 'server.json');
   run(a, sv, BASE);
-  const legacy = JSON.parse(JSON.parse(readFileSync(join(a, 'ls.json'), 'utf8'))['stimulus-data']) as { state: AppData; version: number };
+  const legacy = { state: storedState(a)!, version: 5 };
   // Format älterer Versionen: nur { state, version }, keine Revisions- und Änderungszeitpunkte
   const strip = (st: AppData) => {
     const c = structuredClone(st) as AppData & Record<string, unknown>;
@@ -399,7 +406,7 @@ scenario('Z8', 'Kopie ohne Revisionsnummer', () => {
   const sv = join(a, 'server.json');
   run(a, sv, BASE);
   const lsAll = JSON.parse(readFileSync(join(a, 'ls.json'), 'utf8'));
-  const cur = JSON.parse(lsAll['stimulus-data']) as { state: AppData; version: number };
+  const cur = { state: storedState(a)!, version: 5 };
   const extra = structuredClone(active(cur.state)!);
   Object.assign(extra, { id: 'nur-ersatzkopie', title: 'Gestern', status: 'done', startedAt: extra.startedAt - 86_400_000, endedAt: extra.startedAt - 82_800_000, date: '2026-12-01' });
   extra.exercises[0].sets[0] = { ...extra.exercises[0].sets[0], done: true, doneAt: extra.startedAt + 60_000 };
@@ -696,10 +703,10 @@ scenario('P2', 'Speicher- und Abgleichsstatus', () => {
   const a = newDir('p2');
   const sv = join(a, 'server.json');
   run(a, sv, BASE);
-  const ls = statusOf(run(a, sv, [{ op: 'addEx', id: 'lat-pulldown' }, { op: 'status' }], { LS_QUOTA: '1000' }));
-  ok('P2', ls.degraded?.missing === 'ls' && !ls.error, `Ersatzkopie voll → „lokal gespeichert, eingeschränkt“ (fehlend: ${ls.degraded?.missing ?? '–'}), kein Fehler`);
   const idb = statusOf(run(a, sv, [{ op: 'note', ex: 0, text: 'x' }, { op: 'status' }], { IDB_FAIL: '1' }));
   ok('P2', idb.degraded?.missing === 'idb' && !idb.error, `Hauptspeicher nicht verfügbar → eingeschränkt (fehlend: ${idb.degraded?.missing ?? '–'})`);
+  const ls = statusOf(run(a, sv, [{ op: 'addEx', id: 'lat-pulldown' }, { op: 'status' }], { LS_QUOTA: '1000' }));
+  ok('P2', ls.degraded?.missing === 'ls' && !ls.error, `LocalStorage voll → „lokal gespeichert, eingeschränkt“ (fehlend: ${ls.degraded?.missing ?? '–'}), kein Fehler`);
   const fine = statusOf(run(a, sv, [{ op: 'note', ex: 0, text: 'y' }, { op: 'status' }]));
   ok('P2', !fine.degraded && !fine.error, 'beide Kopien wieder schreibbar → Hinweis verschwindet');
   const off = run(a, sv, [{ op: 'sync' }, { op: 'status' }], { OFFLINE: '1' });
@@ -771,10 +778,166 @@ scenario('P5c', 'Auf allen Geräten löschen ohne Verbindung / bei Serverfehler'
   ok('P5c', dump(a, sv).sessions.length === 0, '… der Server hatte doch gelöscht: beim nächsten Abgleich wird auch lokal geleert (neuere Generation)');
 });
 
+
+// ───── Stufe 3: Einzeldatensätze + Journal ─────
+const statusFull = (o: Out) => (o.find((x) => x.status)?.status ?? {}) as Status & { loadFailed?: boolean };
+const lsOf = (dir: string) => JSON.parse(readFileSync(join(dir, 'ls.json'), 'utf8')) as Record<string, string>;
+const idbOf = (dir: string) => JSON.parse(readFileSync(join(dir, 'idb.json'), 'utf8')) as Record<string, unknown>;
+const OLD_APP = process.env.OLD_APP_ROOT;
+
+// J1 Bestand größer als LocalStorage (wie nach etwa 3–5 Jahren: 4,5–7,4 Mio. Zeichen bei rund 5 Mio. Grenze; hier maßstäblich
+// 3 Jahre Beispielhistorie bei 1 Mio. Grenze), App direkt nach dem Abhaken beendet
+scenario('J1', 'Großer Bestand: Absturz direkt nach dem Abhaken', () => {
+  const env = { LS_TOTAL: '1000000', LS_QUOTA: '1000000' };
+  const prep = (d: string, extra: Record<string, string> = {}) => {
+    const sv = join(d, 'server.json');
+    run(d, sv, [{ op: 'seed' }, { op: 'history', weeks: 156 }, { op: 'start' }, { op: 'flush' }], { ...env, ...extra });
+    run(d, sv, [{ op: 'done', ex: 0, set: 0 }, { op: 'crash' }], { ...env, IDB_WRITE_MS: '400', ...extra });
+    // gelesen wird immer mit der aktuellen Version (liest auch das alte Format) – entscheidend ist, was gespeichert ist
+    return dump(d, sv, env);
+  };
+  const a = newDir('j1');
+  const d = prep(a);
+  const size = JSON.stringify(d).length;
+  ok('J1', !!active(d)?.exercises[0].sets[0].done, `abgehakter Satz nach Neustart vorhanden (Bestand ${(size / 1e6).toFixed(1)} Mio. Zeichen > LocalStorage-Grenze 1 Mio.)`);
+  if (OLD_APP) {
+    const b = newDir('j1-alt');
+    const db = prep(b, { OLD_APP });
+    ok('J1', !active(db)?.exercises[0].sets[0].done, `Gegenprobe ältere Version: dort geht der Haken verloren (Ersatzkopie passt nicht mehr) → ${active(db)?.exercises[0].sets[0].done ? 'erhalten' : 'verloren'}`);
+  }
+});
+
+// J2 Journal beschädigt (abgeschnitten): wird verworfen, Stand aus IndexedDB lädt ohne Fehler
+scenario('J2', 'Journal beschädigt', () => {
+  const a = newDir('j2');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'weight', ex: 0, set: 0, w: 50 }, { op: 'flush' }]);
+  run(a, sv, [{ op: 'weight', ex: 0, set: 0, w: 55 }, { op: 'crash' }], { IDB_WRITE_MS: '400' });
+  const ls = lsOf(a);
+  const j = ls['stimulus-journal'] ?? '';
+  ls['stimulus-journal'] = j.slice(0, Math.floor(j.length / 2));
+  writeFileSync(join(a, 'ls.json'), JSON.stringify(ls));
+  const o = run(a, sv, [{ op: 'dump' }, { op: 'status' }]);
+  const d = o[0].dump!;
+  ok('J2', !!j && active(d)?.exercises[0].sets[0].weight === 50 && !statusFull(o).loadFailed && !statusFull(o).error, `abgeschnittenes Journal ignoriert, letzter bestätigter Stand geladen (${active(d)?.exercises[0].sets[0].weight} kg), kein Fehler`);
+});
+
+// J3 Journal älter als IndexedDB: wird nicht angewendet (brächte sonst einen alten Wert zurück)
+scenario('J3', 'Journal älter als IndexedDB', () => {
+  const a = newDir('j3');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'weight', ex: 0, set: 0, w: 50 }, { op: 'crash' }], { IDB_WRITE_MS: '400' });
+  const old = lsOf(a)['stimulus-journal'];
+  run(a, sv, [{ op: 'weight', ex: 0, set: 0, w: 60 }, { op: 'flush' }]);
+  const ls = lsOf(a);
+  ls['stimulus-journal'] = old;
+  writeFileSync(join(a, 'ls.json'), JSON.stringify(ls));
+  const d = dump(a, sv);
+  ok('J3', !!old && active(d)?.exercises[0].sets[0].weight === 60, `älteres Journal (50 kg) ignoriert, neuerer Stand bleibt (${active(d)?.exercises[0].sets[0].weight} kg)`);
+});
+
+// J4 Umstellung vom alten Format: Inhalt identisch, altes Format danach entfernt; Absturz während der Umstellung
+scenario('J4', 'Umstellung vom alten Format', () => {
+  const src = newDir('j4-src');
+  const sv = join(src, 'server.json');
+  run(src, sv, [...BASE, { op: 'weight', ex: 0, set: 0, w: 50 }, { op: 'note', ex: 0, text: 'Sitz 4' }, { op: 'flush' }]);
+  const st = storedState(src)!;
+  const legacyText = JSON.stringify({ state: st, version: 5, rev: 7 });
+  const a = newDir('j4');
+  writeFileSync(join(a, 'idb.json'), JSON.stringify({ 'stimulus-data': legacyText, 'stimulus-data-rev': 7 }));
+  writeFileSync(join(a, 'ls.json'), JSON.stringify({ 'stimulus-data': legacyText, 'stimulus-rev': '7' }));
+  const d1 = dump(a, sv);
+  const idb = idbOf(a);
+  const j4 = [content(d1) === content(st), !('stimulus-data' in idb), !('stimulus-data' in lsOf(a)), Object.keys(idb).some((k) => k.startsWith('sr:'))];
+  ok('J4', j4.every(Boolean), `altes Format übernommen, als Einzeldatensätze gespeichert, alte Kopien entfernt (${j4.map((x) => (x ? 'ja' : 'nein')).join('/')})`);
+  if (!j4[0]) console.log(content(d1).slice(0, 400), '\n', content(st).slice(0, 400));
+  const b = newDir('j4b');
+  writeFileSync(join(b, 'idb.json'), JSON.stringify({ 'stimulus-data': legacyText, 'stimulus-data-rev': 7 }));
+  writeFileSync(join(b, 'ls.json'), JSON.stringify({ 'stimulus-data': legacyText, 'stimulus-rev': '7' }));
+  run(b, sv, [{ op: 'note', ex: 0, text: 'neu' }, { op: 'crash' }], { IDB_WRITE_MS: '400' });
+  const d2 = dump(b, sv);
+  ok('J4', active(d2)?.exercises[0].note === 'neu' && d2.sessions.length === st.sessions.length, `Absturz während der Umstellung: Änderung und alle Trainings erhalten („${active(d2)?.exercises[0].note}“)`);
+});
+
+// J5 Ältere App-Version nach der Umstellung (z. B. alte, zwischengespeicherte Fassung): sieht das neue Format nicht;
+// was sie schreibt, wird beim nächsten Start der neuen Version zusammengeführt – vorhandene Trainings bleiben
+scenario('J5', 'Ältere App-Version nach der Umstellung', () => {
+  if (!OLD_APP) return console.log('  (OLD_APP_ROOT nicht gesetzt – J5 übersprungen)');
+  const a = newDir('j5');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'done', ex: 0, set: 0 }, { op: 'finish' }, { op: 'flush' }]);
+  const before = dump(a, sv);
+  run(a, sv, [{ op: 'seed' }, { op: 'body', date: '2026-12-14', weight: 81.5 }, { op: 'flush' }], { OLD_APP });
+  const after = dump(a, sv);
+  const kept = before.sessions.every((s) => after.sessions.some((x) => x.id === s.id && content({ sessions: [x] } as AppData) === content({ sessions: [s] } as AppData)));
+  ok('J5', kept && after.body.some((b) => b.weight === 81.5), `alle ${before.sessions.length} Trainings unverändert, Eintrag der älteren Version übernommen (Körpergewicht 81,5 kg: ${after.body.some((b) => b.weight === 81.5)})`);
+});
+
+// J6 IndexedDB beim Start nicht lesbar und keine sicher aktuelle Kopie: nicht mit altem Stand weiterarbeiten
+scenario('J6', 'IndexedDB nicht lesbar, Kopie veraltet', () => {
+  const a = newDir('j6');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'weight', ex: 0, set: 0, w: 50 }, { op: 'flush' }]);
+  const ls = lsOf(a);
+  ls['stimulus-rev'] = String(Number(ls['stimulus-rev'] ?? 0) + 5); // ein anderer Tab hat inzwischen neuer geschrieben
+  writeFileSync(join(a, 'ls.json'), JSON.stringify(ls));
+  const idbBefore = readFileSync(join(a, 'idb.json'), 'utf8');
+  const o = run(a, sv, [{ op: 'status' }], { IDB_FAIL: '1' });
+  ok('J6', !!statusFull(o).loadFailed && readFileSync(join(a, 'idb.json'), 'utf8') === idbBefore, `Laden gesperrt statt veralteten Stand zu verwenden (Hinweis: ${statusFull(o).loadFailed ? 'ja' : 'nein'}), nichts überschrieben`);
+  const d = dump(a, sv);
+  ok('J6', active(d)?.exercises[0].sets[0].weight === 50, 'nächster Start mit lesbarer IndexedDB: Stand vollständig');
+});
+
+// J7 Wert während eines laufenden IndexedDB-Schreibvorgangs zurückgeändert, Absturz vor dem nächsten
+scenario('J7', 'Zurückgeändert während laufendem Schreiben', () => {
+  const a = newDir('j7');
+  const sv = join(a, 'server.json');
+  run(a, sv, [...BASE, { op: 'weight', ex: 0, set: 0, w: 50 }, { op: 'flush' }]);
+  run(a, sv, [{ op: 'weight', ex: 0, set: 0, w: 65 }, { op: 'wait', ms: 50 }, { op: 'weight', ex: 0, set: 0, w: 50 }, { op: 'wait', ms: 250 }, { op: 'crash' }], { IDB_WRITE_MS: '200' });
+  const inIdb = active(idbState(a)!)?.exercises[0].sets[0].weight;
+  const d = dump(a, sv);
+  ok('J7', inIdb === 65 && active(d)?.exercises[0].sets[0].weight === 50, `IndexedDB hatte den Zwischenwert (${inIdb} kg), nach Neustart gilt der letzte (${active(d)?.exercises[0].sets[0].weight} kg)`);
+});
+
+// J8 Ein Datensatz fehlt (beschädigte IndexedDB): lesbare Datensätze + letzter Wiederherstellungspunkt → nichts verloren,
+// Speicher repariert. Ohne Wiederherstellungspunkt: nicht still gekürzt laden, Schreiben gesperrt, nichts überschrieben
+scenario('J8', 'Datensatz fehlt', () => {
+  const prep = (name: string) => {
+    const a = newDir(name);
+    const sv = join(a, 'server.json');
+    run(a, sv, [{ op: 'seed' }, { op: 'history', weeks: 6 }, { op: 'flush' }]);
+    // nächster Tag/Start: erster Speichervorgang legt den Wiederherstellungspunkt mit der Historie an
+    run(a, sv, [{ op: 'start' }, { op: 'flush' }]);
+    const full = storedState(a)!;
+    const idb = idbOf(a);
+    const victim = Object.keys(idb).find((k) => k.startsWith('sr:e:sessions:'))!;
+    delete idb[victim];
+    return { a, sv, full, idb, victim };
+  };
+  const p1 = prep('j8');
+  writeFileSync(join(p1.a, 'idb.json'), JSON.stringify(p1.idb));
+  const o = run(p1.a, p1.sv, [{ op: 'status' }, { op: 'dump' }]);
+  const d = o[1].dump!;
+  const again = run(p1.a, p1.sv, [{ op: 'dump' }])[0].dump!;
+  const dm = (statusFull(o) as { damaged?: { entries: number; fromSnapshot: boolean } }).damaged;
+  ok('J8', !statusFull(o).loadFailed && d.sessions.length === p1.full.sessions.length && content(again) === content(d) && p1.victim in idbOf(p1.a) && !!dm?.fromSnapshot, `fehlender Datensatz aus dem Wiederherstellungspunkt ergänzt (${d.sessions.length}/${p1.full.sessions.length} Trainings), Speicher repariert, Hinweis angezeigt (${dm?.entries} beschädigt) [${[content(again) === content(d), p1.victim in idbOf(p1.a), !!dm?.fromSnapshot].join('/')}]`);
+  const p2 = prep('j8b');
+  for (const k of Object.keys(p2.idb)) if (k.startsWith('stimulus-snap-')) delete p2.idb[k];
+  writeFileSync(join(p2.a, 'idb.json'), JSON.stringify(p2.idb));
+  const ls = lsOf(p2.a);
+  delete ls['stimulus-copy'];
+  writeFileSync(join(p2.a, 'ls.json'), JSON.stringify(ls));
+  const o2 = run(p2.a, p2.sv, [{ op: 'status' }, { op: 'dump' }]);
+  const d2 = o2[1].dump!;
+  const dm2 = (statusFull(o2) as { damaged?: { entries: number; fromSnapshot: boolean } }).damaged;
+  ok('J8', !statusFull(o2).loadFailed && d2.sessions.length === p2.full.sessions.length - 1 && dm2?.fromSnapshot === false, `ohne Wiederherstellungspunkt: übrige Daten geladen (${d2.sessions.length}/${p2.full.sessions.length} Trainings), nicht als „leer“ behandelt, Hinweis angezeigt`);
+});
+
 ok('Dup', dupes === 0, `in keinem ausgelesenen Stand doppelte Trainings, Übungen oder Sätze (${dupes} Funde)`);
 rmSync(tmp, { recursive: true, force: true });
 const byId = new Map<string, boolean>();
 for (const r of results) byId.set(r.id, (byId.get(r.id) ?? true) && r.ok);
 console.log(`\nSzenarien: ${[...byId.values()].filter(Boolean).length}/${byId.size} bestanden · Einzelprüfungen ${results.length - fails}/${results.length}`);
+
 console.log(fails ? `${fails} FEHLER` : 'Alle Prüfungen bestanden');
 if (fails) process.exitCode = 1;

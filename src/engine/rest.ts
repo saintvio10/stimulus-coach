@@ -1,5 +1,5 @@
 import { occurrences } from './occurrences';
-import { memo2 } from './memo';
+import { doneOnly, memo2 } from './memo';
 import type { Exercise, Session, SessionExercise, SetLog } from '../lib/types';
 import { e1rm } from '../lib/utils';
 
@@ -71,7 +71,9 @@ export interface LearnedRest {
  */
 export function learnedRest(ex: Exercise, sessions: Session[]): LearnedRest {
   // je Datenstand und Übung nur einmal (siehe memo.ts); Kopie zurückgeben
-  return { ...memo2('learnedRest', sessions, ex, '', () => learnedRestOf(ex, sessions)) };
+  // liest nur abgeschlossene Trainings → Schlüssel ist deren (beim Abhaken unveränderte) Liste
+  const done = doneOnly(sessions);
+  return { ...memo2('learnedRest', done, ex, '', () => learnedRestOf(ex, done)) };
 }
 function learnedRestOf(ex: Exercise, sessions: Session[]): LearnedRest {
   const base = ex.restSec;

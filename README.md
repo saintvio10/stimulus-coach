@@ -27,7 +27,8 @@ npx tsx scripts/engine-test.ts   # Planer-Szenarien im Terminal prüfen
 | `src/engine/progression.ts` | Doppelte Progression, Gewichtsstufen, Stagnation/Deload |
 | `src/engine/readiness.ts` | Bereitschaft aus täglichem Check-in |
 | `src/engine/stats.ts` | Rekorde, e1RM-Verläufe, Serien, Gewichtstrend & Kalorienempfehlung |
-| `src/lib/store.ts` | Zustand (zustand + immer), Persistenz in IndexedDB (Fallback LocalStorage) |
+| `src/lib/store.ts` | Zustand (zustand + immer), Persistenz: Einzeldatensätze in IndexedDB, Änderungsjournal (und bei kleinen Ständen vollständige Kopie) in LocalStorage |
+| `src/lib/records.ts` | Zerlegen/Zusammensetzen der Einzeldatensätze, Journalformat |
 | `src/lib/sync.ts` | Optionale Supabase-Synchronisation (SQL im Profil sichtbar) |
 | `src/data/science.ts` | Studienlage mit Evidenzgrad + offengelegte Algorithmusregeln |
 

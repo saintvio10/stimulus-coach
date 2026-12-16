@@ -1,4 +1,4 @@
-import { exportData, MAIN_KEY, migrate, noteRevision, readStoredMain, revOf, setStaleHandler, setWriteGate, useStore } from './store';
+import { COMMIT_KEY, exportData, HANDOVER_SIGNAL, MAIN_KEY, migrate, noteRevision, readStoredMain, REV_KEY, revOf, setStaleHandler, setWriteGate, useStore } from './store';
 import { sameContent, syncMerge } from './merge';
 import { useSaveStatus } from './saveStatus';
 import type { AppData } from './types';
@@ -13,7 +13,7 @@ import type { AppData } from './types';
  * selbst frei – sie kann nicht dauerhaft hängen bleiben; ein eingefrorener Hintergrund-Tab merkt die Übernahme beim
  * Aufwachen. Ohne Web Locks (Safari < 15.4): BroadcastChannel mit derselben Logik; ohne beides keine Sperre (wie bisher).
  * Ein Schreibvorgang, den der alte Tab in den Millisekunden der Übernahme noch absetzt, wird über das storage-Ereignis
- * zusammengeführt statt verloren.
+ * (Revisionsvermerk) erkannt und aus dem Speicher zusammengeführt statt verloren.
  */
 const LOCK = 'stimulus-writer';
 const id = Math.random().toString(36).slice(2);
@@ -44,7 +44,10 @@ export async function mergeStoredState() {
   try {
     const stored = await readStoredMain();
     if (!stored) return;
-    const merged = syncMerge(exportData(), migrate((JSON.parse(stored) as { state: AppData }).state));
+    const current = exportData();
+    const merged = syncMerge(current, migrate((JSON.parse(stored) as { state: AppData }).state));
+    // nichts Neues (z. B. Rückmeldung des eigenen Schreibens) → nicht erneut schreiben (kein Hin und Her)
+    if (sameContent(merged, current)) return;
     const keepTimer = useStore.getState().timer;
     useStore.getState().replaceAll(merged);
     useStore.setState({ timer: keepTimer });
@@ -89,23 +92,13 @@ export function startWriterLock() {
     }
   }
 
-  // Revisionsnummern über Instanzen hinweg steigend halten; späten Schreibvorgang einer abgelösten Instanz zusammenführen
+  // Revisionsnummern über Instanzen hinweg steigend halten; späten Schreibvorgang einer abgelösten Instanz (Revisionsvermerk)
+  // bzw. einer älteren App-Version (Gesamttext im alten Format) aus dem Speicher lesen und zusammenführen
   window.addEventListener('storage', (e) => {
-    if (e.key !== MAIN_KEY || !e.newValue) return;
-    noteRevision(revOf(e.newValue));
-    if (!writer) return;
-    try {
-      const incoming = migrate((JSON.parse(e.newValue) as { state: AppData }).state);
-      const current = exportData();
-      const merged = syncMerge(current, incoming);
-      // nichts Neues (z. B. Rückmeldung des eigenen Schreibens über einen zweiten Tab) → nicht erneut schreiben (kein Hin und Her)
-      if (sameContent(merged, current)) return;
-      const keepTimer = useStore.getState().timer;
-      useStore.getState().replaceAll(merged);
-      useStore.setState({ timer: keepTimer });
-    } catch {
-      /* unlesbar – eigener Stand bleibt */
-    }
+    if (e.key === REV_KEY || e.key === COMMIT_KEY) noteRevision(Number(e.newValue) || null);
+    else if (e.key === MAIN_KEY && e.newValue) noteRevision(revOf(e.newValue));
+    else if (e.key !== HANDOVER_SIGNAL) return;
+    if (writer) void mergeStoredState();
   });
 
   // aus dem Zurück-Cache wiederhergestellte Seite: Zustand und Sperre sind nicht mehr verlässlich → neu laden
